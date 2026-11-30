@@ -1,0 +1,163 @@
+// Org chart layout: every head sits centred over their staff, staff stay side by side, no cards overlap, in both directions.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { layoutPositions, NODE_H, NODE_W, type OrgDir } from '../../resources/js/modules/employee/lib/org-tree.ts';
+
+type Edge = { source: number; target: number };
+
+/** Builds ids + edges from [id, managerId] pairs, walking from the roots like visibleGraph does. */
+function tree(pairs: [number, number | null][]): { ids: number[]; edges: Edge[] } {
+    return {
+        ids: pairs.map(([id]) => id),
+        edges: pairs.filter(([, m]) => m != null).map(([id, m]) => ({ source: m as number, target: id })),
+    };
+}
+
+/** A department shaped like the one that showed the bug: a head with 10 staff, one with 4 staff, one with 1, next to a sister department. */
+function departmentFixture(): { ids: number[]; edges: Edge[] } {
+    const pairs: [number, number | null][] = [
+        [1, null],
+        [2, 1],
+        [3, 1],
+    ];
+    for (let i = 0; i < 10; i++) {
+        pairs.push([100 + i, 2]);
+    }
+    pairs.push([200, 104]);
+    for (let i = 0; i < 4; i++) {
+        pairs.push([210 + i, 107]);
+    }
+    for (let i = 0; i < 6; i++) {
+        pairs.push([300 + i, 3]);
+        pairs.push([400 + i, 300 + i]);
+    }
+    return tree(pairs);
+}
+
+/** A seeded random org of a few hundred people with wide and uneven teams, plus people with no manager. */
+function randomOrgFixture(seed = 7): { ids: number[]; edges: Edge[] } {
+    let s = seed;
+    const rand = () => {
+        s = (s * 1103515245 + 12345) % 2147483648;
+        return s / 2147483648;
+    };
+    const pairs: [number, number | null][] = [
+        [1, null],
+        [2, null],
+        [3, null],
+    ];
+    let next = 4;
+    const grow = (head: number, depth: number) => {
+        if (depth >= 5) {
+            return;
+        }
+        const staff = Math.floor(rand() * (depth === 1 ? 14 : 7));
+        for (let i = 0; i < staff; i++) {
+            const id = next++;
+            pairs.push([id, head]);
+            if (rand() < 0.35) {
+                grow(id, depth + 1);
+            }
+        }
+    };
+    grow(1, 0);
+    grow(2, 1);
+    for (let i = 0; i < 5; i++) {
+        pairs.push([next++, null]);
+    }
+    return tree(pairs);
+}
+
+/** Card centres on the breadth axis (x for TB, y for LR) and the depth axis. */
+function centres(positions: Map<number, { x: number; y: number }>, dir: OrgDir) {
+    const out = new Map<number, { across: number; depth: number }>();
+    for (const [id, p] of positions) {
+        out.set(id, dir === 'TB' ? { across: p.x + NODE_W / 2, depth: p.y } : { across: p.y + NODE_H / 2, depth: p.x });
+    }
+    return out;
+}
+
+function staffOf(edges: Edge[]): Map<number, number[]> {
+    const map = new Map<number, number[]>();
+    for (const e of edges) {
+        map.set(e.source, [...(map.get(e.source) ?? []), e.target]);
+    }
+    return map;
+}
+
+function assertTidy(fixture: { ids: number[]; edges: Edge[] }, dir: OrgDir) {
+    const positions = layoutPositions(fixture.ids, fixture.edges, dir);
+    const c = centres(positions, dir);
+    const breadth = dir === 'TB' ? NODE_W : NODE_H;
+
+    assert.equal(positions.size, fixture.ids.length);
+
+    for (const [head, staff] of staffOf(fixture.edges)) {
+        const across = staff.map((id) => c.get(id)!.across).sort((a, b) => a - b);
+        const mid = (across[0] + across[across.length - 1]) / 2;
+        assert.ok(Math.abs(c.get(head)!.across - mid) < 1, `${dir}: head ${head} is not centred over their staff`);
+
+        const row = c.get(staff[0])!.depth;
+        const between = [...c].filter(
+            ([id, p]) => !staff.includes(id) && p.depth === row && p.across > across[0] && p.across < across[across.length - 1],
+        );
+        assert.deepEqual(
+            between.map(([id]) => id),
+            [],
+            `${dir}: another card sits between the staff of head ${head}`,
+        );
+    }
+
+    const all = [...c.values()];
+    for (let i = 0; i < all.length; i++) {
+        for (let j = i + 1; j < all.length; j++) {
+            if (all[i].depth === all[j].depth) {
+                assert.ok(Math.abs(all[i].across - all[j].across) >= breadth, `${dir}: two cards overlap`);
+            }
+        }
+    }
+}
+
+test('a department head sits centred over their staff and the staff stay side by side (top to bottom)', () => {
+    assertTidy(departmentFixture(), 'TB');
+});
+
+test('a department head sits centred over their staff and the staff stay side by side (left to right)', () => {
+    assertTidy(departmentFixture(), 'LR');
+});
+
+test('a large uneven org keeps every team together with no overlapping cards', () => {
+    assertTidy(randomOrgFixture(), 'TB');
+    assertTidy(randomOrgFixture(), 'LR');
+});
+
+test('each level is one row, one rank step apart', () => {
+    const { ids, edges } = departmentFixture();
+    const tb = layoutPositions(ids, edges, 'TB');
+    assert.equal(tb.get(1)!.y, 0);
+    assert.equal(tb.get(2)!.y - tb.get(1)!.y, tb.get(104)!.y - tb.get(2)!.y);
+    assert.equal(tb.get(200)!.y, tb.get(210)!.y);
+    const lr = layoutPositions(ids, edges, 'LR');
+    assert.equal(lr.get(1)!.x, 0);
+    assert.equal(lr.get(200)!.x, lr.get(210)!.x);
+});
+
+test('separate trees never interleave and people with no manager and no staff come after them', () => {
+    const { ids, edges } = tree([
+        [1, null],
+        [9, null],
+        [2, 1],
+        [3, 1],
+        [4, null],
+        [5, 4],
+        [6, 5],
+        [7, 5],
+    ]);
+    const p = layoutPositions(ids, edges, 'TB');
+    const span = (members: number[]) => [Math.min(...members.map((id) => p.get(id)!.x)), Math.max(...members.map((id) => p.get(id)!.x)) + NODE_W];
+    const [, firstEnd] = span([1, 2, 3]);
+    const [secondStart, secondEnd] = span([4, 5, 6, 7]);
+    const [firstStart] = span([1, 2, 3]);
+    assert.ok(secondStart >= firstEnd || firstStart >= secondEnd, 'two trees overlap');
+    assert.ok(p.get(9)!.x >= Math.max(firstEnd, secondEnd), 'the lone card is not after the trees');
+});

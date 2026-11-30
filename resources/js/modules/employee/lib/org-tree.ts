@@ -1,8 +1,7 @@
 import type { OrgChartNode } from '@/shared/types';
-import * as dagre from '@dagrejs/dagre';
 import type { Node } from '@xyflow/react';
 
-/** Fixed node box used for both rendering and dagre layout. */
+/** Fixed node box used for both rendering and the layout. */
 export const NODE_W = 292;
 export const NODE_H = 106;
 
@@ -136,24 +135,148 @@ export function nodesWithReports(nodes: OrgChartNode[]): Set<number> {
     return result;
 }
 
-/** Dagre positions by id; pass the FULL tree so collapsing never re-packs siblings. */
+/**
+ * Gaps between cards on one row: `staff` between people of the same head, `team` between neighbouring teams
+ * further down, `tree` between separate trees; `rank` is the gap between levels.
+ */
+const GAPS: Record<OrgDir, { staff: number; team: number; tree: number; rank: number }> = {
+    TB: { staff: 36, team: 72, tree: 144, rank: 84 },
+    LR: { staff: 24, team: 48, tree: 96, rank: 110 },
+};
+
+/** A laid-out subtree: centre offsets of the leftmost and rightmost card on each level, relative to its head. */
+type SubtreeShape = { lo: number[]; hi: number[]; size: number };
+
+/**
+ * Tidy tree positions by id (Reingold–Tilford): every head sits centred over their staff, staff stay side by side,
+ * and teams never interleave. Pass the FULL tree so collapsing never re-packs siblings.
+ */
 export function layoutPositions(
     ids: number[],
     edges: { source: number; target: number }[],
     dir: OrgDir = 'TB',
 ): Map<number, { x: number; y: number }> {
-    const g = new dagre.graphlib.Graph();
-    g.setGraph({ rankdir: dir, nodesep: dir === 'TB' ? 36 : 24, ranksep: dir === 'TB' ? 84 : 110 });
-    g.setDefaultEdgeLabel(() => ({}));
+    const gaps = GAPS[dir];
+    const step = dir === 'TB' ? NODE_W : NODE_H;
+    const known = new Set(ids);
+    const staff = new Map<number, number[]>();
+    const hasHead = new Set<number>();
+    for (const e of edges) {
+        if (!known.has(e.source) || !known.has(e.target) || hasHead.has(e.target)) {
+            continue;
+        }
+        hasHead.add(e.target);
+        const team = staff.get(e.source);
+        if (team) {
+            team.push(e.target);
+        } else {
+            staff.set(e.source, [e.target]);
+        }
+    }
 
-    ids.forEach((id) => g.setNode(String(id), { width: NODE_W, height: NODE_H }));
-    edges.forEach((e) => g.setEdge(String(e.source), String(e.target)));
-    dagre.layout(g);
+    // Offset of each card from its head's centre, filled bottom-up
+    const offset = new Map<number, number>();
+    const visited = new Set<number>();
+    const gapAt = (row: number) => (row === 0 ? gaps.staff : gaps.team);
+
+    const layOut = (id: number): SubtreeShape => {
+        visited.add(id);
+        const kids = (staff.get(id) ?? []).filter((k) => !visited.has(k));
+        const shapes = kids.map(layOut);
+        if (shapes.length === 0) {
+            return { lo: [0], hi: [0], size: 1 };
+        }
+
+        // Pack left to right, then right to left, and average so small teams between big ones sit in the middle
+        const fromLeft = packFromLeft(shapes, step, gapAt);
+        const last = fromLeft[shapes.length - 1];
+        const fromRight = packFromRight(shapes, step, gapAt, last);
+        const placed = fromLeft.map((x, i) => (x + fromRight[i]) / 2 - last / 2);
+
+        const lo = [0];
+        const hi = [0];
+        shapes.forEach((shape, i) => {
+            offset.set(kids[i], placed[i]);
+            shape.lo.forEach((v, row) => {
+                lo[row + 1] = Math.min(lo[row + 1] ?? Infinity, v + placed[i]);
+                hi[row + 1] = Math.max(hi[row + 1] ?? -Infinity, shape.hi[row] + placed[i]);
+            });
+        });
+        return { lo, hi, size: 1 + shapes.reduce((sum, s) => sum + s.size, 0) };
+    };
+
+    // Trees biggest first, then people with no head and no staff in one row after them
+    const roots = ids.filter((id) => !hasHead.has(id));
+    const trees = roots.filter((id) => staff.has(id)).map((id) => ({ id, shape: layOut(id) }));
+    trees.sort((a, b) => b.shape.size - a.shape.size);
+    const lone = roots.filter((id) => !staff.has(id));
+    lone.forEach((id) => visited.add(id));
+    // A manager cycle has no root: show its members as lone cards
+    ids.filter((id) => !visited.has(id)).forEach((id) => lone.push(id));
+
+    const across = new Map<number, number>();
+    const depthOf = new Map<number, number>();
+    const place = (id: number, at: number, depth: number) => {
+        across.set(id, at);
+        depthOf.set(id, depth);
+        for (const kid of staff.get(id) ?? []) {
+            if (offset.has(kid) && !across.has(kid)) {
+                place(kid, at + offset.get(kid)!, depth + 1);
+            }
+        }
+    };
+
+    let cursor = step / 2;
+    for (const { id, shape } of trees) {
+        const at = cursor - Math.min(...shape.lo);
+        place(id, at, 0);
+        cursor = at + Math.max(...shape.hi) + step + gaps.tree;
+    }
+    for (const id of lone) {
+        place(id, cursor, 0);
+        cursor += step + gaps.staff;
+    }
 
     const positions = new Map<number, { x: number; y: number }>();
-    ids.forEach((id) => {
-        const p = g.node(String(id));
-        positions.set(id, { x: p.x - NODE_W / 2, y: p.y - NODE_H / 2 });
-    });
+    for (const id of ids) {
+        const a = across.get(id) ?? 0;
+        const depth = depthOf.get(id) ?? 0;
+        positions.set(
+            id,
+            dir === 'TB' ? { x: a - NODE_W / 2, y: depth * (NODE_H + gaps.rank) } : { x: depth * (NODE_W + gaps.rank), y: a - NODE_H / 2 },
+        );
+    }
     return positions;
+}
+
+/** Sibling subtree centres packed as tightly as their shapes allow, the first at 0 and each next one pushed right. */
+function packFromLeft(shapes: SubtreeShape[], step: number, gapAt: (row: number) => number): number[] {
+    const rightEdge: number[] = [];
+    return shapes.map((shape, i) => {
+        let x = i === 0 ? 0 : -Infinity;
+        shape.lo.forEach((v, row) => {
+            if (rightEdge[row] !== undefined) {
+                x = Math.max(x, rightEdge[row] - v + step + gapAt(row));
+            }
+        });
+        shape.hi.forEach((v, row) => (rightEdge[row] = Math.max(rightEdge[row] ?? -Infinity, v + x)));
+        return x;
+    });
+}
+
+/** The mirror of packFromLeft: the last subtree at `lastAt` and each earlier one pushed left. */
+function packFromRight(shapes: SubtreeShape[], step: number, gapAt: (row: number) => number, lastAt: number): number[] {
+    const leftEdge: number[] = [];
+    const out = new Array<number>(shapes.length);
+    for (let i = shapes.length - 1; i >= 0; i--) {
+        let x = i === shapes.length - 1 ? lastAt : Infinity;
+        shapes[i].hi.forEach((v, row) => {
+            if (leftEdge[row] !== undefined) {
+                x = Math.min(x, leftEdge[row] - v - step - gapAt(row));
+            }
+        });
+        shapes[i].lo.forEach((v, row) => (leftEdge[row] = Math.min(leftEdge[row] ?? Infinity, v + x)));
+        out[i] = x;
+    }
+    return out;
 }

@@ -1,4 +1,4 @@
-// Web Worker: runs the dagre org-chart layout off the main thread so the tab stays responsive.
+// Web Worker: runs the org-chart tree layout off the main thread so the tab stays responsive.
 import { layoutPositions, type OrgDir } from './org-tree';
 
 export type OrgLayoutRequest = { id: number; ids: number[]; edges: { source: number; target: number }[]; dir: OrgDir };
