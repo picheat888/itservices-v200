@@ -1,4 +1,4 @@
-// Org chart layout: every head sits centred over their staff, staff stay side by side, no cards overlap, in both directions.
+// Org chart layout: every head sits centred over their staff, staff stay side by side, each team keeps its own band, no cards overlap, in both directions.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { layoutPositions, NODE_H, NODE_W, type OrgDir } from '../../resources/js/modules/employee/lib/org-tree.ts';
@@ -108,6 +108,25 @@ function assertTidy(fixture: { ids: number[]; edges: Edge[] }, dir: OrgDir) {
         );
     }
 
+    // Each team keeps its own band: no card of a neighbouring team sits above or below any of its cards
+    const staffByHead = staffOf(fixture.edges);
+    const band = (id: number): [number, number] => {
+        let lo = c.get(id)!.across - breadth / 2;
+        let hi = lo + breadth;
+        for (const kid of staffByHead.get(id) ?? []) {
+            const [a, b] = band(kid);
+            lo = Math.min(lo, a);
+            hi = Math.max(hi, b);
+        }
+        return [lo, hi];
+    };
+    for (const [head, team] of staffByHead) {
+        const bands = team.map(band).sort((a, b) => a[0] - b[0]);
+        for (let i = 0; i + 1 < bands.length; i++) {
+            assert.ok(bands[i][1] <= bands[i + 1][0], `${dir}: two teams under head ${head} share a band`);
+        }
+    }
+
     const all = [...c.values()];
     for (let i = 0; i < all.length; i++) {
         for (let j = i + 1; j < all.length; j++) {
@@ -129,6 +148,27 @@ test('a department head sits centred over their staff and the staff stay side by
 test('a large uneven org keeps every team together with no overlapping cards', () => {
     assertTidy(randomOrgFixture(), 'TB');
     assertTidy(randomOrgFixture(), 'LR');
+});
+
+test('a small team next to a deep, wide one stays beside it instead of above its lower rows', () => {
+    // Head 1 has a deep team (2 → 20 → 8 staff) and a small one (3 → 30, 31) beside it
+    const pairs: [number, number | null][] = [
+        [1, null],
+        [2, 1],
+        [3, 1],
+        [20, 2],
+        [30, 3],
+        [31, 3],
+    ];
+    for (let i = 0; i < 8; i++) {
+        pairs.push([200 + i, 20]);
+    }
+    const fixture = tree(pairs);
+    assertTidy(fixture, 'TB');
+    assertTidy(fixture, 'LR');
+    const p = layoutPositions(fixture.ids, fixture.edges, 'TB');
+    const deepEnd = Math.max(...[2, 20, ...pairs.filter(([, m]) => m === 20).map(([id]) => id)].map((id) => p.get(id)!.x)) + NODE_W;
+    assert.ok(Math.min(p.get(3)!.x, p.get(30)!.x, p.get(31)!.x) >= deepEnd, 'the small team sits over the deep team');
 });
 
 test('each level is one row, one rank step apart', () => {

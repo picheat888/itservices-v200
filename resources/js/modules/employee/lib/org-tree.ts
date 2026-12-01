@@ -146,12 +146,13 @@ const GAPS: Record<OrgDir, { staff: number; team: number; tree: number; rank: nu
     LR: { staff: 24, team: 48, tree: 96, rank: 110 },
 };
 
-/** A laid-out subtree: centre offsets of the leftmost and rightmost card on each level, relative to its head. */
+/** A laid-out subtree: centre offsets of the leftmost and rightmost card on each level or any level below it, relative to its head. */
 type SubtreeShape = { lo: number[]; hi: number[]; size: number };
 
 /**
  * Tidy tree positions by id (Reingold–Tilford): every head sits centred over their staff, staff stay side by side,
- * and teams never interleave. Pass the FULL tree so collapsing never re-packs siblings.
+ * and each team keeps its own band, so no card of one team sits above or below another team's cards.
+ * Pass the FULL tree so collapsing never re-packs siblings.
  */
 export function layoutPositions(
     ids: number[],
@@ -204,6 +205,11 @@ export function layoutPositions(
                 hi[row + 1] = Math.max(hi[row + 1] ?? -Infinity, shape.hi[row] + placed[i]);
             });
         });
+        // Each level also claims the width of the levels below, so a neighbouring team never sits over this one
+        for (let row = lo.length - 2; row >= 0; row--) {
+            lo[row] = Math.min(lo[row], lo[row + 1]);
+            hi[row] = Math.max(hi[row], hi[row + 1]);
+        }
         return { lo, hi, size: 1 + shapes.reduce((sum, s) => sum + s.size, 0) };
     };
 
