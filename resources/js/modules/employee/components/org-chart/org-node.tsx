@@ -1,7 +1,7 @@
 import { useT } from '@/lang';
 import { initials } from '@/shared/components/user-avatar';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
-import { localName, localPair, otherName } from '@/shared/lib/local-name';
+import { localName, localPair } from '@/shared/lib/local-name';
 import { cn } from '@/shared/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
 import { useUiStore } from '@/stores/ui';
@@ -20,8 +20,7 @@ export function OrgNode({ data }: NodeProps<OrgFlowNode>) {
     const vertical = d.dir === 'TB';
     const targetPos = vertical ? Position.Top : Position.Left;
     const sourcePos = vertical ? Position.Bottom : Position.Right;
-    const primaryName = localName(d, lang);
-    const secondaryName = otherName(d, lang);
+    const name = localName(d, lang);
     const sectionLabel = localPair(d.section, d.section_th, lang);
     const departmentLabel = localPair(d.department, d.department_th, lang);
     const ink = deptInk(d.department_code);
@@ -59,8 +58,8 @@ export function OrgNode({ data }: NodeProps<OrgFlowNode>) {
                             d.isRoot ? 'text-[16px]' : 'text-[14.5px]',
                         )}
                     >
-                        {primaryName}
-                        {secondaryName && <span className="text-muted-foreground ml-2 font-normal">{secondaryName}</span>}
+                        {name}
+                        {d.searchName && <span className="text-muted-foreground ml-2 font-normal">{d.searchName}</span>}
                     </div>
                     <div className="text-muted-foreground truncate text-[12px] leading-[17px]" title={d.title ?? undefined}>
                         {d.title ?? '—'}

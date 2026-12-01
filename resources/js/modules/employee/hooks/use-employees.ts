@@ -1,9 +1,10 @@
 import { overviewPeriodKey, type OverviewPeriod } from '@/shared/components/overview-period';
 import { SIDEBAR_BADGES_KEY } from '@/shared/hooks/use-sidebar-badges';
-import { FRESH_VIEW } from '@/shared/lib/freshness';
+import { FRESH_MS, FRESH_VIEW } from '@/shared/lib/freshness';
 import { ME_KEY } from '@/shared/lib/query-client';
 import { dropNew, markNew } from '@/stores/new-rows';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import { employeeApi, type EmployeePayload, type UpdateCredentialsPayload } from '../api/employeeApi';
 import { DEPT, EMP } from './query-keys';
 
@@ -24,6 +25,22 @@ export const useEmployee = (id: number | null, enabled = true) =>
         enabled: id != null && enabled,
         ...FRESH_VIEW,
     });
+
+/** Reads one employee while their card is pointed at, pressed or focused, so the profile opens filled; fresh data is not asked again. */
+export function usePrefetchEmployee(): (id: number) => void {
+    const qc = useQueryClient();
+    // Keeps the shared retry rule: a profile opened mid-read waits on this same request
+    return useCallback(
+        (id: number) =>
+            void qc.prefetchQuery({
+                queryKey: ['employee', id],
+                queryFn: () => employeeApi.get(id),
+                staleTime: FRESH_MS,
+                meta: { quietServerError: true },
+            }),
+        [qc],
+    );
+}
 
 /** Assets the employee currently holds — powers the Employee detail's read-only Assets tab. */
 export const useEmployeeAssets = (id: number | null, enabled = true) =>
@@ -110,8 +127,7 @@ export function useEmployeeMutations() {
         qc.invalidateQueries({ queryKey: ['employee-tickets'] });
         qc.invalidateQueries({ queryKey: ['employee-requests'] });
         qc.invalidateQueries({ queryKey: ['approval-chain'] });
-        // The signed-in user's own record when they edit themselves — otherwise the topbar
-        // and profile drawer keep showing the old name until a reload.
+        // Own record too, so the topbar and profile drawer show the new name
         qc.invalidateQueries({ queryKey: ME_KEY });
     };
     return {

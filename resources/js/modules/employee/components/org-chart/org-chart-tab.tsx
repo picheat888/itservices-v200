@@ -1,7 +1,9 @@
 import { useT } from '@/lang';
+import { ROW_INTENT_MS } from '@/shared/components/data-table';
 import { EmptyState } from '@/shared/components/empty-state';
 import { LoadFailedPanel } from '@/shared/components/load-failed';
-import { localName } from '@/shared/lib/local-name';
+import { localName, otherName } from '@/shared/lib/local-name';
+import { markMenuItemPicked, rememberMenuTrigger } from '@/shared/lib/menu-return-focus';
 import { matchesAllWords } from '@/shared/lib/search-words';
 import { cn } from '@/shared/lib/utils';
 import type { OrgChartNode } from '@/shared/types';
@@ -10,8 +12,8 @@ import { useUiStore } from '@/stores/ui';
 import { Background, Controls, getNodesBounds, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type NodeChange } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Loader2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useOrgChart } from '../../hooks/use-employees';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useOrgChart, usePrefetchEmployee } from '../../hooks/use-employees';
 import { useOrgLayout } from '../../hooks/use-org-layout';
 import {
     deptColor,
@@ -66,6 +68,11 @@ function orgSearchText(n: {
         .join(' ');
 }
 
+/** The org chart card an event happened in, if any. */
+function cardOf(target: EventTarget | null): HTMLElement | null {
+    return target instanceof Element ? target.closest<HTMLElement>('.react-flow__node') : null;
+}
+
 /** Runs `cb` once the next frame has been painted; returns a cancel function. */
 function afterPaint(cb: () => void): () => void {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -78,7 +85,7 @@ function afterPaint(cb: () => void): () => void {
     };
 }
 
-function OrgChartInner({ data }: { data: OrgChartNode[] }) {
+function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenProfile?: (id: number) => void }) {
     const t = useT();
     const lang = useUiStore((s) => s.lang);
     const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
@@ -166,20 +173,82 @@ function OrgChartInner({ data }: { data: OrgChartNode[] }) {
         }
     }, []);
 
-    // Clicking the selected card again clears it
-    const onNodeClick = useCallback((_: unknown, node: OrgFlowNode) => {
-        if (node.selected) {
-            setSelectedId(null);
+    // The latest opener sits in a ref, so the card handlers stay the same while the page re-renders
+    const canOpenProfile = onOpenProfile != null;
+    const openProfileRef = useRef(onOpenProfile);
+    useLayoutEffect(() => {
+        openProfileRef.current = onOpenProfile;
+    });
+
+    // The profile hands focus back to the card that opened it when it closes
+    const openProfileFrom = useCallback((card: HTMLElement | null, id: number) => {
+        if (card) {
+            rememberMenuTrigger(card);
+            markMenuItemPicked();
         }
+        openProfileRef.current?.(id);
     }, []);
 
-    // Escape always clears (React Flow would select an unselected focused card instead)
-    const onCanvasKeyDownCapture = useCallback((e: React.KeyboardEvent) => {
-        if (e.key === 'Escape') {
-            e.stopPropagation();
-            setSelectedId(null);
-        }
-    }, []);
+    // Clicking a card opens its profile; without one, clicking the selected card again clears it
+    const onNodeClick = useCallback(
+        (e: React.MouseEvent, node: OrgFlowNode) => {
+            if (canOpenProfile) {
+                openProfileFrom(cardOf(e.target), Number(node.id));
+                return;
+            }
+            if (node.selected) {
+                setSelectedId(null);
+            }
+        },
+        [canOpenProfile, openProfileFrom],
+    );
+
+    // The profile is read ahead while a card holds the pointer, is pressed or takes focus
+    const prefetchEmployee = usePrefetchEmployee();
+    const intentTimer = useRef<number | undefined>(undefined);
+    useEffect(() => () => window.clearTimeout(intentTimer.current), []);
+    const onNodeMouseEnter = useCallback(
+        (_: unknown, node: OrgFlowNode) => {
+            window.clearTimeout(intentTimer.current);
+            intentTimer.current = window.setTimeout(() => prefetchEmployee(Number(node.id)), ROW_INTENT_MS);
+        },
+        [prefetchEmployee],
+    );
+    const onNodeMouseLeave = useCallback(() => window.clearTimeout(intentTimer.current), []);
+    const onCanvasPointerDownCapture = useCallback(
+        (e: React.PointerEvent) => {
+            const card = cardOf(e.target);
+            if (card?.dataset.id && !(e.target as Element).closest('button')) {
+                prefetchEmployee(Number(card.dataset.id));
+            }
+        },
+        [prefetchEmployee],
+    );
+    const onCanvasFocusCapture = useCallback(
+        (e: React.FocusEvent) => {
+            const card = e.target as HTMLElement;
+            if (card.classList.contains('react-flow__node') && card.dataset.id) {
+                prefetchEmployee(Number(card.dataset.id));
+            }
+        },
+        [prefetchEmployee],
+    );
+
+    // Escape always clears (React Flow would select an unselected focused card instead); Enter on a card opens its profile
+    const onCanvasKeyDownCapture = useCallback(
+        (e: React.KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                e.stopPropagation();
+                setSelectedId(null);
+                return;
+            }
+            const card = e.target as HTMLElement;
+            if (e.key === 'Enter' && !e.repeat && canOpenProfile && card.classList.contains('react-flow__node') && card.dataset.id) {
+                openProfileFrom(card, Number(card.dataset.id));
+            }
+        },
+        [canOpenProfile, openProfileFrom],
+    );
 
     // Search dims non-matching cards, with the same text the suggestions search
     const q = query.trim().toLowerCase();
@@ -219,6 +288,10 @@ function OrgChartInner({ data }: { data: OrgChartNode[] }) {
                     isRoot: roots.has(n.id),
                     selected: selectedId === n.id,
                     dimmed: matchSet ? !matchSet.has(n.id) : false,
+                    searchName:
+                        matchSet?.has(n.id) && !matchesAllWords(orgSearchText({ ...n, name: localName(n, lang), name_th: null }), q)
+                            ? otherName(n, lang)
+                            : null,
                     dir: layoutDir,
                     color: deptColor(n.department_code),
                     onToggle: toggle,
@@ -239,7 +312,7 @@ function OrgChartInner({ data }: { data: OrgChartNode[] }) {
         });
 
         return { rfNodes: nodes, rfEdges: flowEdges };
-    }, [data, visibleIds, edges, layout, collapsed, withReports, roots, selectedId, matchSet, layoutDir, toggle, lang]);
+    }, [data, visibleIds, edges, layout, collapsed, withReports, roots, selectedId, matchSet, q, layoutDir, toggle, lang]);
 
     // Fit the whole tree, lifted slightly above centre by padding the bottom of the bounds
     const runFit = useCallback(() => {
@@ -252,7 +325,7 @@ function OrgChartInner({ data }: { data: OrgChartNode[] }) {
         rf.fitBounds(lifted, { padding: 0.05, duration: 360 });
     }, [rf]);
 
-    // Debounced refit when the direction or the visible-card count changes
+    // Debounced refit when the direction changes or a branch is folded; a data refresh keeps the view
     useEffect(() => {
         if (skipFit.current) {
             skipFit.current = false;
@@ -267,7 +340,7 @@ function OrgChartInner({ data }: { data: OrgChartNode[] }) {
                 clearTimeout(fitTimer.current);
             }
         };
-    }, [layoutDir, visibleIds.size, runFit]);
+    }, [layoutDir, collapsed, runFit]);
 
     const anyCollapsed = collapsed.size > 0;
     const toggleAll = useCallback(() => {
@@ -328,7 +401,7 @@ function OrgChartInner({ data }: { data: OrgChartNode[] }) {
         <div className="space-y-3">
             <div>
                 <h2 className="text-foreground text-base font-semibold">{t('org_heading')}</h2>
-                <p className="text-muted-foreground mt-0.5 text-xs">{t('org_subtitle')}</p>
+                <p className="text-muted-foreground mt-0.5 text-xs">{t(canOpenProfile ? 'org_subtitle_profile' : 'org_subtitle')}</p>
             </div>
             <div className="border-border flex h-[65dvh] flex-col overflow-hidden rounded-lg border">
                 <OrgChartToolbar
@@ -343,7 +416,13 @@ function OrgChartInner({ data }: { data: OrgChartNode[] }) {
                     onToggleAll={toggleAll}
                     onFit={runFit}
                 />
-                <div ref={paneRef} onKeyDownCapture={onCanvasKeyDownCapture} className="bg-background relative min-h-0 flex-1">
+                <div
+                    ref={paneRef}
+                    onKeyDownCapture={onCanvasKeyDownCapture}
+                    onPointerDownCapture={canOpenProfile ? onCanvasPointerDownCapture : undefined}
+                    onFocusCapture={canOpenProfile ? onCanvasFocusCapture : undefined}
+                    className="bg-background relative min-h-0 flex-1"
+                >
                     {(!shown || pending) && <OrgChartSpinner className="bg-background/70 absolute inset-0 z-10" />}
                     {mountCanvas && (
                         <ReactFlow
@@ -362,10 +441,12 @@ function OrgChartInner({ data }: { data: OrgChartNode[] }) {
                             edgesFocusable={false}
                             onNodesChange={onNodesChange}
                             onNodeClick={onNodeClick}
+                            onNodeMouseEnter={canOpenProfile ? onNodeMouseEnter : undefined}
+                            onNodeMouseLeave={canOpenProfile ? onNodeMouseLeave : undefined}
                             onPaneClick={() => setSelectedId(null)}
                             ariaLabelConfig={{
-                                'node.a11yDescription.default': t('org_node_a11y'),
-                                'node.a11yDescription.keyboardDisabled': t('org_node_a11y'),
+                                'node.a11yDescription.default': t(canOpenProfile ? 'org_node_a11y_profile' : 'org_node_a11y'),
+                                'node.a11yDescription.keyboardDisabled': t(canOpenProfile ? 'org_node_a11y_profile' : 'org_node_a11y'),
                             }}
                             proOptions={{ hideAttribution: true }}
                         >
@@ -421,8 +502,8 @@ function OrgChartSkeleton() {
     );
 }
 
-/** Org chart tab: fetches the node list and renders the React Flow canvas. */
-export function OrgChartTab() {
+/** Org chart tab: fetches the node list and renders the React Flow canvas; `onOpenProfile` (when the viewer may read profiles) opens a clicked card's profile. */
+export function OrgChartTab({ onOpenProfile }: { onOpenProfile?: (id: number) => void }) {
     const t = useT();
     const { data = [], isLoading, isError, refetch } = useOrgChart();
     const [retrying, setRetrying] = useState(false);
@@ -447,7 +528,7 @@ export function OrgChartTab() {
 
     return (
         <ReactFlowProvider>
-            <OrgChartInner data={data} />
+            <OrgChartInner data={data} onOpenProfile={onOpenProfile} />
         </ReactFlowProvider>
     );
 }

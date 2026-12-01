@@ -235,6 +235,8 @@ export default function EmployeesPage() {
     const closeEmp = () => setView(null);
     // A profile link inside the drawer swaps the person in place, so its close button still closes the drawer
     const swapView = (id: number) => dialogs.replace((p) => p.set('view', String(id)));
+    // A card picked while a profile is opening or open swaps it in place, so one close still closes it
+    const openFromChart = (id: number) => (openId != null ? swapView(id) : setView(id));
 
     // Edit lives in ?edit=<id>: from the row menu the form opens alone, from the view ?view stays under it
     const editId = toRecordId(searchParams.get('edit'));
@@ -719,7 +721,7 @@ export default function EmployeesPage() {
 
                     {tab === 'sections' && <SectionsTab canAdd={canSectionAdd} canEdit={canSectionEdit} canDelete={canSectionDelete} />}
 
-                    {tab === 'orgchart' && <OrgChartTab />}
+                    {tab === 'orgchart' && <OrgChartTab onOpenProfile={canViewDirectory ? openFromChart : undefined} />}
                 </div>
             </Card>
 

@@ -15,6 +15,8 @@ export type OrgNodeData = OrgChartNode & {
     isRoot: boolean;
     selected: boolean;
     dimmed: boolean;
+    /** The other-language name, set only while a search matched the card through it. */
+    searchName: string | null;
     dir: OrgDir;
     color: string;
     onToggle: (id: number) => void;
