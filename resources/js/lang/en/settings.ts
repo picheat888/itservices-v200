@@ -141,6 +141,7 @@ export const settings: Dict = {
     set_session_timeout_capped: 'The server applies {n} minutes, the length of its session. Pick a value no longer than that.',
     set_password_expiry: 'Password expiration',
     set_password_expiry_help: 'Force a password change after the selected number of days.',
+    set_password_expiry_info: 'A bell notice at sign-in, {n} days before it expires.',
     unit_minutes: 'minutes',
     unit_days: 'days',
     policy_off: 'Off',

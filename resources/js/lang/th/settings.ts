@@ -139,6 +139,7 @@ export const settings: Dict = {
     set_session_timeout_capped: 'ตอนนี้ใช้จริง {n} นาที เท่ากับอายุ session ของเซิร์ฟเวอร์ เลือกค่าใหม่ที่ไม่เกินนี้',
     set_password_expiry: 'รหัสผ่านหมดอายุ',
     set_password_expiry_help: 'ผู้ใช้ต้องตั้งรหัสผ่านใหม่ทุกกี่วัน',
+    set_password_expiry_info: 'เตือนที่กระดิ่งล่วงหน้า {n} วัน ตอนเข้าสู่ระบบ',
     unit_minutes: 'นาที',
     unit_days: 'วัน',
     policy_off: 'ปิด',

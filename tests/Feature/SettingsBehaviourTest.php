@@ -112,7 +112,7 @@ class SettingsBehaviourTest extends TestCase
         $admin = $this->admin();
         $keys = array_keys($this->actingAs($admin)->getJson('/api/settings/security')->assertOk()->json('data'));
         $this->assertSame([
-            'session_timeout_minutes', 'session_lifetime_minutes', 'session_timeout_effective_minutes', 'password_expiry_days',
+            'session_timeout_minutes', 'session_lifetime_minutes', 'session_timeout_effective_minutes', 'password_expiry_days', 'password_expiry_warning_days',
             'email_log_body_days', 'email_log_days', 'audit_log_days', 'notification_days', 'login_log_days', 'device_limit', 'geoip_updated_at',
         ], $keys);
 

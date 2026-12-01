@@ -147,6 +147,8 @@ export interface SecuritySettings {
     session_lifetime_minutes: number;
     session_timeout_effective_minutes: number;
     password_expiry_days: number;
+    // Read-only: how many days before the expiry a sign-in starts showing the warning
+    password_expiry_warning_days: number;
     // Data-retention windows the nightly prune reads. 0 here reads as "keep forever".
     email_log_body_days: number;
     email_log_days: number;
@@ -160,7 +162,10 @@ export interface SecuritySettings {
 }
 
 // What PUT /settings/security accepts: every setting except the read-only ones.
-export type SecurityPayload = Omit<SecuritySettings, 'geoip_updated_at' | 'session_lifetime_minutes' | 'session_timeout_effective_minutes'>;
+export type SecurityPayload = Omit<
+    SecuritySettings,
+    'geoip_updated_at' | 'session_lifetime_minutes' | 'session_timeout_effective_minutes' | 'password_expiry_warning_days'
+>;
 
 // A security setting the page edits as a number.
 export type SecurityPolicyKey = keyof SecurityPayload;

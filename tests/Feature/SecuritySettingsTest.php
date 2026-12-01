@@ -119,6 +119,26 @@ class SecuritySettingsTest extends TestCase
         $this->getJson('/api/settings/security')->assertJsonPath('data.session_timeout_effective_minutes', 0);
     }
 
+    /** The (i) beside the expiry setting reads the warning lead time from here; it comes from the code and a save cannot change it. */
+    public function test_security_settings_report_the_password_expiry_warning_days_read_only(): void
+    {
+        $this->actingAs($this->super());
+
+        $this->getJson('/api/settings/security')
+            ->assertOk()
+            ->assertJsonPath('data.password_expiry_warning_days', User::PASSWORD_EXPIRY_WARNING_DAYS);
+
+        $this->putJson('/api/settings/security', [
+            'session_timeout_minutes' => 0,
+            'password_expiry_days' => 90,
+            'password_expiry_warning_days' => 3,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.password_expiry_warning_days', User::PASSWORD_EXPIRY_WARNING_DAYS);
+
+        $this->assertNull(AppSetting::get('password_expiry_warning_days'));
+    }
+
     public function test_non_super_cannot_update_security_settings(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'user']));

@@ -7,6 +7,7 @@ namespace App\Services\Settings;
 use App\Console\Commands\UpdateGeoIpDatabase;
 use App\Models\AuditLog;
 use App\Models\Settings\AppSetting;
+use App\Models\User;
 use App\Services\Auth\DeviceService;
 use Closure;
 
@@ -24,7 +25,7 @@ class SecuritySettingsService
     }
 
     /**
-     * @return array{session_timeout_minutes: int, session_lifetime_minutes: int, session_timeout_effective_minutes: int, password_expiry_days: int, email_log_body_days: int, email_log_days: int, audit_log_days: int, notification_days: int, login_log_days: int, device_limit: int, geoip_updated_at: string|null}
+     * @return array{session_timeout_minutes: int, session_lifetime_minutes: int, session_timeout_effective_minutes: int, password_expiry_days: int, password_expiry_warning_days: int, email_log_body_days: int, email_log_days: int, audit_log_days: int, notification_days: int, login_log_days: int, device_limit: int, geoip_updated_at: string|null}
      */
     public function payload(): array
     {
@@ -37,6 +38,8 @@ class SecuritySettingsService
             'session_lifetime_minutes' => $lifetime,
             'session_timeout_effective_minutes' => $timeout > 0 ? min($timeout, $lifetime) : 0,
             'password_expiry_days' => (int) AppSetting::get('password_expiry_days', '0'),
+            // Read-only: how many days before the expiry a sign-in starts showing the warning
+            'password_expiry_warning_days' => User::PASSWORD_EXPIRY_WARNING_DAYS,
             // Defaults live on the service that enforces them, so the screen and the nightly sweep agree
             'email_log_body_days' => $this->retention->days('email_log_body_days'),
             'email_log_days' => $this->retention->days('email_log_days'),

@@ -3,6 +3,7 @@ import { NoAccess, useAuth } from '@/modules/auth';
 import { useLocationMutations, useLocations } from '@/modules/employee';
 import { Column, DataTable } from '@/shared/components/data-table';
 import { Field } from '@/shared/components/field';
+import { InfoHint } from '@/shared/components/info-hint';
 import { ModelPhoto } from '@/shared/components/model-photo';
 import { PageTabs, type PageTab } from '@/shared/components/page-tabs';
 import { SaveButton } from '@/shared/components/save-button';
@@ -1231,6 +1232,7 @@ function SecurityTab({ onDirtyChange }: { onDirtyChange: OnDirtyChange }) {
         session_lifetime_minutes: 1440,
         session_timeout_effective_minutes: 0,
         password_expiry_days: 0,
+        password_expiry_warning_days: 0,
         email_log_body_days: 0,
         email_log_days: 0,
         audit_log_days: 0,
@@ -1313,6 +1315,7 @@ function SecurityTab({ onDirtyChange }: { onDirtyChange: OnDirtyChange }) {
                         <SecurityPolicyRow
                             label={t('set_password_expiry')}
                             sub={t('set_password_expiry_help')}
+                            info={t('set_password_expiry_info').replace('{n}', String(form.password_expiry_warning_days))}
                             value={form.password_expiry_days}
                             presets={[30, 60, 90, 180, 365]}
                             defaultValue={90}
@@ -1459,6 +1462,7 @@ function SecurityPolicyRow({
     unit,
     offLabel,
     controlId,
+    info,
     onChange,
 }: {
     label: string;
@@ -1470,6 +1474,8 @@ function SecurityPolicyRow({
     offLabel?: string;
     /** Id of the preset Select. */
     controlId?: string;
+    /** A note behind an (i) beside the label. */
+    info?: string;
     onChange: (v: number) => void;
 }) {
     const t = useT();
@@ -1481,8 +1487,11 @@ function SecurityPolicyRow({
     return (
         <div className="border-border flex items-center justify-between gap-4 border-b py-3.5">
             <div className="min-w-0">
-                <div id={labelId} className="text-sm font-semibold">
-                    {label}
+                <div className="flex items-center gap-1.5">
+                    <div id={labelId} className="text-sm font-semibold">
+                        {label}
+                    </div>
+                    {info && <InfoHint text={info} />}
                 </div>
                 <div className="text-muted-foreground mt-0.5 text-xs">{sub}</div>
             </div>
