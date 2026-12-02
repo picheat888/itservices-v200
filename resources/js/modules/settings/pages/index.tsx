@@ -1315,7 +1315,11 @@ function SecurityTab({ onDirtyChange }: { onDirtyChange: OnDirtyChange }) {
                         <SecurityPolicyRow
                             label={t('set_password_expiry')}
                             sub={t('set_password_expiry_help')}
-                            info={t('set_password_expiry_info').replace('{n}', String(form.password_expiry_warning_days))}
+                            info={
+                                form.password_expiry_days > 0
+                                    ? t('set_password_expiry_info').replace('{n}', String(form.password_expiry_warning_days))
+                                    : undefined
+                            }
                             value={form.password_expiry_days}
                             presets={[30, 60, 90, 180, 365]}
                             defaultValue={90}

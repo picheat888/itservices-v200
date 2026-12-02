@@ -283,7 +283,7 @@ export const notification: Dict = {
     notification_when_ticket_owner_cancelled: 'เคสของผู้แจ้งถูกยกเลิก',
     notification_who_ticket_owner_cancelled: 'ผู้แจ้ง',
     notification_name_password_expiring: 'รหัสผ่านใกล้หมดอายุ',
-    notification_when_password_expiring: 'เข้าสู่ระบบตอนเหลือไม่ถึง 14 วันก่อนรหัสผ่านหมดอายุ',
+    notification_when_password_expiring: 'เข้าสู่ระบบตอนเหลือ 14 วันหรือน้อยกว่าก่อนรหัสผ่านหมดอายุ',
     notification_who_password_expiring: 'เจ้าของบัญชีเอง',
     notification_name_sla_holidays_missing: 'ยังไม่มีวันหยุด SLA ของปี',
     notification_when_sla_holidays_missing: '1 และ 15 ธ.ค. กับ 2 ม.ค. ถ้าปีนั้นยังไม่มีวันหยุด',

@@ -284,7 +284,7 @@ export const notification: Dict = {
     notification_when_ticket_owner_cancelled: 'Your case is cancelled',
     notification_who_ticket_owner_cancelled: 'The requester',
     notification_name_password_expiring: 'Password expiring',
-    notification_when_password_expiring: 'Signing in with fewer than 14 days left on the password expiry policy',
+    notification_when_password_expiring: 'Signing in with 14 days or fewer left on the password expiry policy',
     notification_who_password_expiring: 'The account itself',
     notification_name_sla_holidays_missing: 'SLA holidays missing',
     notification_when_sla_holidays_missing: '1 and 15 Dec, and 2 Jan, while that year has no holidays',
