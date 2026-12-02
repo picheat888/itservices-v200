@@ -190,11 +190,10 @@ export function layoutPositions(
             return { lo: [0], hi: [0], size: 1 };
         }
 
-        // Pack left to right, then right to left, and average so small teams between big ones sit in the middle
-        const fromLeft = packFromLeft(shapes, step, gapAt);
-        const last = fromLeft[shapes.length - 1];
-        const fromRight = packFromRight(shapes, step, gapAt, last);
-        const placed = fromLeft.map((x, i) => (x + fromRight[i]) / 2 - last / 2);
+        // Pack the teams left to right, then centre the head between the first and the last
+        const packed = packFromLeft(shapes, step, gapAt);
+        const middle = packed[packed.length - 1] / 2;
+        const placed = packed.map((x) => x - middle);
 
         const lo = [0];
         const hi = [0];
@@ -270,21 +269,4 @@ function packFromLeft(shapes: SubtreeShape[], step: number, gapAt: (row: number)
         shape.hi.forEach((v, row) => (rightEdge[row] = Math.max(rightEdge[row] ?? -Infinity, v + x)));
         return x;
     });
-}
-
-/** The mirror of packFromLeft: the last subtree at `lastAt` and each earlier one pushed left. */
-function packFromRight(shapes: SubtreeShape[], step: number, gapAt: (row: number) => number, lastAt: number): number[] {
-    const leftEdge: number[] = [];
-    const out = new Array<number>(shapes.length);
-    for (let i = shapes.length - 1; i >= 0; i--) {
-        let x = i === shapes.length - 1 ? lastAt : Infinity;
-        shapes[i].hi.forEach((v, row) => {
-            if (leftEdge[row] !== undefined) {
-                x = Math.min(x, leftEdge[row] - v - step - gapAt(row));
-            }
-        });
-        shapes[i].lo.forEach((v, row) => (leftEdge[row] = Math.min(leftEdge[row] ?? Infinity, v + x)));
-        out[i] = x;
-    }
-    return out;
 }
