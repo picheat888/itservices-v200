@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { profileSectionFrom } from '../../resources/js/modules/profile/lib/profile-section.ts';
 import { PROFILE_SECTIONS } from '../../resources/js/modules/profile/types.ts';
 
-const all = ['profile', 'assets', 'tickets', 'requests', 'access', 'devices', 'notifications'] as const;
+const all = ['profile', 'org', 'assets', 'tickets', 'requests', 'access', 'devices', 'notifications'] as const;
 
 test('a known, allowed section is returned', () => assert.equal(profileSectionFrom('assets', all), 'assets'));
 test('unknown falls back to profile', () => assert.equal(profileSectionFrom('foo', all), 'profile'));
@@ -15,3 +15,4 @@ test('devices follows access in the tab order', () => assert.deepEqual(PROFILE_S
 test('the notifications section resolves from the full list', () =>
     assert.equal(profileSectionFrom('notifications', PROFILE_SECTIONS), 'notifications'));
 test('notifications is the last tab, after sign-ins', () => assert.deepEqual(PROFILE_SECTIONS.slice(-2), ['devices', 'notifications']));
+test('the organization tab follows personal info', () => assert.deepEqual(PROFILE_SECTIONS.slice(0, 2), ['profile', 'org']));

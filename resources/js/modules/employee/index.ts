@@ -14,10 +14,19 @@ export { locationApi } from './api/locationApi';
 export { positionApi } from './api/positionApi';
 export { sectionApi } from './api/sectionApi';
 export { AccessPane, AssetsPane, IdChip, RAIL_HEADING, RailRow, RequestsPane, TicketsPane } from './components/employee-panes';
+export { OrgPane, type OrgPaneNode } from './components/org-pane';
 export { PhotoCropDialog } from './components/photo-crop-dialog';
 export { useDepartmentMembers, useDepartmentMutations, useDepartments } from './hooks/use-departments';
 export { useEmployeePicker, useEmployeesByIds, useEmployeeSearch } from './hooks/use-employee-pickers';
-export { useApprovalChain, useEmployee, useEmployeeDirectory, useEmployeeMutations, useEmployeeSummary, useOrgChart } from './hooks/use-employees';
+export {
+    useApprovalChain,
+    useEmployee,
+    useEmployeeDirectory,
+    useEmployeeMutations,
+    useEmployeeSummary,
+    useMyOrgChart,
+    useOrgChart,
+} from './hooks/use-employees';
 export { useLocationMutations, useLocations } from './hooks/use-locations';
 export { usePositionMembers, usePositionMutations, usePositions } from './hooks/use-positions';
 export { useSectionMembers, useSectionMutations, useSections } from './hooks/use-sections';

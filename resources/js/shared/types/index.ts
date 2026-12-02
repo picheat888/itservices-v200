@@ -120,6 +120,30 @@ export interface OrgChartNode {
     reports_count: number;
 }
 
+/** One person in My Profile's Organization tab; the counts are company-wide. No code or contact fields. */
+export interface MyOrgNode {
+    id: number;
+    name: string;
+    name_th: string | null;
+    title: string | null;
+    section: string | null;
+    section_th: string | null;
+    department: string | null;
+    department_th: string | null;
+    department_code: string | null;
+    photo_url: string | null;
+    manager_id: number | null;
+    reports_direct: number;
+    reports_total: number;
+}
+
+/** The signed-in person's manager line and department, and the department's name. */
+export interface MyOrgChart {
+    nodes: MyOrgNode[];
+    department: string | null;
+    department_th: string | null;
+}
+
 export interface LocationItem {
     id: number;
     name: string;

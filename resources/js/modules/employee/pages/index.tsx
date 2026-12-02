@@ -302,7 +302,7 @@ export default function EmployeesPage() {
     // Directory, sections and the org chart own their queries inside their tab components
     const directoryFresh = useKeyFreshness(['employees-directory']);
     const sectionsFresh = useKeyFreshness(['sections', 'all']);
-    const orgFresh = useKeyFreshness(['org-chart']);
+    const orgFresh = useKeyFreshness(['org-chart'], { exact: true });
     const marks = useTabFreshness(tab, {
         overview: [summaryQuery, departmentsQuery, positionsQuery],
         directory: [directoryFresh],

@@ -93,6 +93,11 @@ export function useOrgChart(enabled = true) {
     return useQuery({ queryKey: ['org-chart'], queryFn: employeeApi.orgChart, enabled, ...FRESH_VIEW });
 }
 
+/** The signed-in person's manager line and department; under 'org-chart', so every change that refreshes the chart refreshes it too. */
+export function useMyOrgChart(enabled = true) {
+    return useQuery({ queryKey: ['org-chart', 'mine'], queryFn: employeeApi.myOrgChart, enabled, ...FRESH_VIEW });
+}
+
 /** Paginated directory query — search and department filter are server-side. */
 export const useEmployeeDirectory = (params: { page: number; per_page: number; search: string; department_id: string; status: string }) =>
     useQuery({

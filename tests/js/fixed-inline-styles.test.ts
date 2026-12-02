@@ -21,8 +21,17 @@ test('month bar keeps its 3px floor as a class and its height inline', () => {
     assert.match(src, /style=\{\{ height: `\$\{\(d\.count \/ max\) \* 100\}%` \}\}/);
 });
 
+test('the org pane sets only the department colour inline, as a CSS variable the classes read', () => {
+    const src = read('modules/employee/components/org-pane.tsx');
+    assert.doesNotMatch(src, /borderColor:|boxShadow:|background: deptFill/);
+    assert.match(src, /style=\{\{ '--dept': dc \} as React\.CSSProperties\}/);
+    assert.match(src, /style=\{\{ '--dept-fill': deptFill\(node\.department_code\) \} as React\.CSSProperties\}/);
+    assert.match(src, /border-\[var\(--dept\)\]/);
+    assert.match(src, /bg-\[var\(--dept-fill\)\]/);
+});
+
 test('org NodeAvatar takes a size variant with the same px box and initials size', () => {
-    const src = read('modules/employee/components/employee-view-drawer.tsx');
+    const src = read('modules/employee/components/org-pane.tsx');
     assert.doesNotMatch(src, /style=\{\{ width: size, height: size \}\}|fontSize: size/);
     assert.match(src, /sm: \{ box: 'size-\[20px\]', text: 'text-\[7\.2px\]' \}/);
     assert.match(src, /md: \{ box: 'size-\[32px\]', text: 'text-\[11\.52px\]' \}/);

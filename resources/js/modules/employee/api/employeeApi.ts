@@ -8,6 +8,8 @@ import type {
     Employee,
     EmployeeAccess,
     EmployeeOption,
+    MyOrgChart,
+    MyOrgNode,
     OrgChartNode,
     ServiceRequestOrigin,
     ServiceRequestStatus,
@@ -293,6 +295,11 @@ export const employeeApi = {
     },
     approvalChain: (id: number) => http.get<ApiEnvelope<ApproverNode[]>>(`/employees/${id}/approval-chain`).then((r) => r.data.data),
     orgChart: () => http.get<ApiEnvelope<OrgChartNode[]>>('/employees/org-chart').then((r) => r.data.data),
+    /** The signed-in person's manager line and department (My Profile's Organization tab). */
+    myOrgChart: (): Promise<MyOrgChart> =>
+        http
+            .get<{ data: MyOrgNode[]; meta: { department: string | null; department_th: string | null } }>('/employees/org-chart/mine')
+            .then((r) => ({ nodes: r.data.data, department: r.data.meta.department, department_th: r.data.meta.department_th })),
     resign: (id: number, reason: string, lastDay: string | null) =>
         mutate<Employee>('post', `/employees/${id}/resign`, { reason, last_day: lastDay }),
     cancelResign: (id: number) => mutate<Employee>('post', `/employees/${id}/cancel-resign`),

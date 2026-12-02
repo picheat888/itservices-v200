@@ -1,9 +1,19 @@
-// My Profile drawer: cover, read-only rail, and tabs (details form, assets, tickets, requests, access, sign-ins, notifications) held in ?section=.
+// My Profile drawer: cover, read-only rail, and tabs (details form, organization, assets, tickets, requests, access, sign-ins, notifications) held in ?section=.
 import { useT } from '@/lang';
 import { useMyAccess } from '@/modules/access';
 import { useMyAssets } from '@/modules/asset';
 import { useAuth, useUpdateProfile } from '@/modules/auth';
-import { AccessPane, IdChip, PhotoCropDialog, RAIL_HEADING, RailRow, RequestsPane, TicketsPane, useEmployee } from '@/modules/employee';
+import {
+    AccessPane,
+    IdChip,
+    PhotoCropDialog,
+    RAIL_HEADING,
+    RailRow,
+    RequestsPane,
+    TicketsPane,
+    useEmployee,
+    useMyOrgChart,
+} from '@/modules/employee';
 import { DeviceNotificationSettings } from '@/modules/notification';
 import { useRequests } from '@/modules/request';
 import { useTickets } from '@/modules/ticket';
@@ -49,6 +59,7 @@ import { useProfileSection } from '../hooks/use-profile-section';
 import { PROFILE_SECTIONS, type ProfileSection } from '../types';
 import { MyAssetsTab } from './my-assets-tab';
 import { MyDevicesTab } from './my-devices-tab';
+import { MyOrgTab } from './my-org-tab';
 import { ProfileDetailsTab, type ProfileFormKey } from './profile-details-tab';
 
 // Names are stored as one space-joined string: the first word is the given name, the rest the surname
@@ -107,9 +118,10 @@ export function ProfileDrawer({ open, onClose, onChangePassword }: { open: boole
 
     const canEdit = can('profile.edit');
     const linked = user?.employee_id != null;
-    // Assets and Access show for any linked employee; Tickets and Requests answer to their page's permission; Sign-ins and Notifications are everyone's own
+    // Organization, Assets and Access show for any linked employee; Tickets and Requests answer to their page's permission; Sign-ins and Notifications are everyone's own
     const sees: Record<ProfileSection, boolean> = {
         profile: true,
+        org: linked,
         assets: linked,
         tickets: can('tickets.my'),
         requests: can('requests.submit'),
@@ -126,6 +138,7 @@ export function ProfileDrawer({ open, onClose, onChangePassword }: { open: boole
     }, [open, urlTab]);
     const tab = open ? urlTab : lastTab.current;
 
+    const orgQuery = useMyOrgChart(open && sees.org);
     const assetsQuery = useMyAssets(open && sees.assets);
     const accessQuery = useMyAccess(open && sees.access);
     const devicesQuery = useMyDevices(open && sees.devices);
@@ -137,11 +150,12 @@ export function ProfileDrawer({ open, onClose, onChangePassword }: { open: boole
     const { data: myTickets, isLoading: ticketsLoading } = ticketsQuery;
     const { data: myRequests, isLoading: requestsLoading } = requestsQuery;
     // Assets and devices poll on their own; the rest ask again when the drawer opens
-    useRefetchOnOpen(open, empQuery, accessQuery, ticketsQuery, requestsQuery);
+    useRefetchOnOpen(open, empQuery, orgQuery, accessQuery, ticketsQuery, requestsQuery);
     // The devices tab owns its login-events query; the polled lists carry no mark
     const loginEventsFresh = useKeyFreshness(['my-login-events']);
     const marks = useTabFreshness(tab, {
         profile: [empQuery],
+        org: [orgQuery],
         assets: [],
         tickets: [ticketsQuery],
         requests: [requestsQuery],
@@ -285,6 +299,7 @@ export function ProfileDrawer({ open, onClose, onChangePassword }: { open: boole
     // Tab bar, in PROFILE_SECTIONS order
     const tabMeta: Record<ProfileSection, Omit<DialogTab<ProfileSection>, 'id'>> = {
         profile: { label: t('profile_tab_details'), icon: UserRound },
+        org: { label: t('emp_v_tab_org'), icon: Users },
         assets: {
             label: t('emp_v_tab_assets'),
             icon: Box,
@@ -437,8 +452,15 @@ export function ProfileDrawer({ open, onClose, onChangePassword }: { open: boole
                             role="tabpanel"
                             id={panelId}
                             aria-labelledby={dialogTabId(panelId, tab)}
-                            // Ticket and request tables size their rows to the pane (fillHeight), like the Employee viewer
-                            className={cn('min-h-0 flex-1 p-4 xl:p-5', tab === 'tickets' || tab === 'requests' ? 'flex flex-col' : 'overflow-y-auto')}
+                            // The org pane sits flush and scrolls itself; ticket and request tables size their rows to the pane (fillHeight), like the Employee viewer
+                            className={cn(
+                                'min-h-0 flex-1',
+                                tab === 'org'
+                                    ? 'flex flex-col'
+                                    : tab === 'tickets' || tab === 'requests'
+                                      ? 'flex flex-col p-4 xl:p-5'
+                                      : 'overflow-y-auto p-4 xl:p-5',
+                            )}
                         >
                             {tab === 'profile' && (
                                 <ProfileDetailsTab
@@ -454,6 +476,15 @@ export function ProfileDrawer({ open, onClose, onChangePassword }: { open: boole
                                 />
                             )}
 
+                            {tab === 'org' && user.employee_id != null && (
+                                <MyOrgTab
+                                    chart={orgQuery.data}
+                                    loading={orgQuery.isLoading}
+                                    isError={orgQuery.isError}
+                                    onRetry={() => void orgQuery.refetch()}
+                                    rootFocus={{ id: user.employee_id, name: user.name, nameTh: user.name_th, title: emp?.position }}
+                                />
+                            )}
                             {tab === 'assets' && <MyAssetsTab assets={myAssets} loading={assetsLoading} canReturn={can('profile.return_assets')} />}
                             {tab === 'tickets' && (
                                 <TicketsPane

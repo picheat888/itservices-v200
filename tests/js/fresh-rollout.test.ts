@@ -61,7 +61,7 @@ const SITES: Site[] = [
     { file: 'modules/employee/hooks/use-departments.ts', freshList: 1, freshView: 1 },
     { file: 'modules/employee/hooks/use-positions.ts', freshList: 1, freshView: 1 },
     { file: 'modules/employee/hooks/use-sections.ts', freshList: 1, freshView: 1 },
-    { file: 'modules/employee/hooks/use-employees.ts', freshView: 9 },
+    { file: 'modules/employee/hooks/use-employees.ts', freshView: 10 },
     { file: 'modules/employee/pages/index.tsx', marks: 6, refresh: 1, focus: 2, openRefetch: 2 },
     { file: 'modules/employee/components/sections-tab.tsx', refresh: 1, focus: 1 },
     { file: 'modules/employee/components/edit-employee-dialog.tsx', refresh: 3, flagRemoved: 2, rebase: 1 },

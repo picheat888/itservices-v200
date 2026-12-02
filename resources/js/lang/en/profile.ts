@@ -1,7 +1,7 @@
 import type { Dict } from '@/lang/types';
 
 /**
- * My Profile drawer: details, assets, tickets, requests, access, sign-ins, notifications tabs
+ * My Profile drawer: details, organization, assets, tickets, requests, access, sign-ins, notifications tabs
  */
 export const profile: Dict = {
     // profile-drawer.tsx — cover, rail, footer
@@ -18,6 +18,10 @@ export const profile: Dict = {
     profile_tab_notifications: 'Notifications',
     // profile-details-tab.tsx — แท็บข้อมูลส่วนตัว
     profile_unlinked_note: 'This account is not linked to an employee, so only the English name can be edited.',
+    // my-org-tab.tsx — แท็บองค์กร
+    profile_org_home: 'Back to you',
+    profile_org_partial: 'Showing {n} of {total}, only people linked to {department}',
+    profile_org_partial_line: 'Showing {n} of {total}, only people in your line',
     // my-assets-tab.tsx — แท็บทรัพย์สิน
     my_assets_new: 'New',
     my_assets_return_confirm: 'Send this asset back to IT? It will show as pending return until IT confirms receipt.',

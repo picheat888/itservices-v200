@@ -83,6 +83,7 @@ export function useUpdateProfile() {
         onSuccess: (user) => {
             qc.setQueryData(ME_KEY, user);
             qc.invalidateQueries({ queryKey: ['employees-directory'] });
+            qc.invalidateQueries({ queryKey: ['org-chart'] });
         },
     });
 }
