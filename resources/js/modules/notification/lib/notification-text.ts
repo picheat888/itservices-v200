@@ -98,7 +98,11 @@ export function notificationMessage(n: AppNotification, t: Translate, lang: Lang
             ? t('notif_contract_expired').replaceAll('{days}', () => fmtN(-days))
             : t('notif_contract_expiring').replaceAll('{days}', () => fmtN(days));
     }
-    if (n.data.type === 'password_expiring') return t('notif_password_expiring').replaceAll('{days}', () => fmtN(n.data.days_remaining ?? 0));
+    if (n.data.type === 'password_expiring') {
+        const days = n.data.days_remaining ?? 0;
+        const key = days === 0 ? 'notif_password_expiring_today' : days === 1 ? 'notif_password_expiring_tomorrow' : 'notif_password_expiring';
+        return t(key).replaceAll('{days}', () => fmtN(days));
+    }
     if (n.data.type === 'sla_holidays')
         return t(n.data.subtype === 'started' ? 'notif_sla_holidays_started' : 'notif_sla_holidays_missing').replaceAll('{year}', () =>
             String(n.data.year ?? ''),

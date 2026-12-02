@@ -1317,7 +1317,10 @@ function SecurityTab({ onDirtyChange }: { onDirtyChange: OnDirtyChange }) {
                             sub={t('set_password_expiry_help')}
                             info={
                                 form.password_expiry_days > 0
-                                    ? t('set_password_expiry_info').replace('{n}', String(form.password_expiry_warning_days))
+                                    ? t('set_password_expiry_info').replace(
+                                          '{n}',
+                                          String(Math.min(form.password_expiry_days, form.password_expiry_warning_days)),
+                                      )
                                     : undefined
                             }
                             value={form.password_expiry_days}
