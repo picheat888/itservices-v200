@@ -36,7 +36,7 @@ class ThinControllersTest extends TestCase
             'Email/EmailTemplateController', 'Notification/NotificationTemplateController', 'Email/EmailLogController',
             'Asset/AssetController',
             'Stock/StockItemController', 'Stock/StockMovementController', 'Stock/StockRequestController', 'Stock/StockCountController',
-            'Employee/EmployeeController',
+            'Employee/EmployeeController', 'Employee/MyOrgChartController',
             'Contract/ContractController', 'Notification/NotificationController', 'Settings/RequestOptionController',
             'Access/SoftwareController', 'Workflow/WorkflowController',
             'Settings/BrandController', 'Settings/VendorController', 'Settings/CategoryController', 'Settings/AssetModelController',

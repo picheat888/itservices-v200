@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\Email\EmailLogController;
 use App\Http\Controllers\Api\Email\EmailTemplateController;
 use App\Http\Controllers\Api\Employee\DepartmentController;
 use App\Http\Controllers\Api\Employee\EmployeeController;
+use App\Http\Controllers\Api\Employee\MyOrgChartController;
 use App\Http\Controllers\Api\Employee\PositionController;
 use App\Http\Controllers\Api\Employee\SectionController;
 use App\Http\Controllers\Api\Monitor\MonitorController;
@@ -289,6 +290,8 @@ Route::middleware(['auth:sanctum', CheckSessionTimeout::class, TrackDevice::clas
     Route::get('employees/{employee}/tickets', [EmployeeController::class, 'tickets'])->name('api.employees.tickets');
     Route::get('employees/{employee}/requests', [EmployeeController::class, 'requests'])->name('api.employees.requests');
     Route::get('employees/org-chart', [EmployeeController::class, 'orgChart'])->name('api.employees.org-chart');
+    // The profile drawer's Organization tab: a linked employee needs no permission — see MyOrgChartController.
+    Route::get('employees/org-chart/mine', [MyOrgChartController::class, 'index'])->name('api.employees.org-chart.mine');
     // destroy is for a mis-entry only — a duplicate or test row nothing refers to yet. An
     // employee who leaves is resigned, never deleted: the record keeps their name so every
     // ticket, request and asset they touched still reads correctly, and deleting one would
