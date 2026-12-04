@@ -222,7 +222,7 @@ export const settings: Dict = {
     set_sla_sum_repair: 'Sent for repair',
     set_sla_sum_request: 'From a request',
     set_sla_sum_repair_n: '{n} set',
-    set_sla_sum_repair_none: 'None yet',
+    set_sla_sum_repair_none: 'None',
     set_sla_sum_request_all: 'All types {n} h',
     set_sla_range_hours: '{from}–{to} h',
     set_sla_hours_short: '{n} h',
