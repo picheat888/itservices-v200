@@ -3,6 +3,7 @@ import { Clock, X } from 'lucide-react';
 import * as React from 'react';
 
 import { useT } from '@/lang';
+import { useCloseOnScroll } from '@/shared/hooks/use-close-on-scroll';
 import { cn } from '@/shared/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 
@@ -99,6 +100,9 @@ export function TimeInput({ value, onChange, id, disabled, className, placeholde
     const triggerRef = React.useRef<HTMLButtonElement>(null);
     // Inside a modal dialog the picker must portal INTO the dialog content, or its clicks are swallowed by the modal guard.
     const [container, setContainer] = React.useState<HTMLElement | null>(null);
+    const contentRef = React.useRef<HTMLDivElement>(null);
+    const close = React.useCallback(() => setOpen(false), []);
+    const returnFocus = useCloseOnScroll(open, container, contentRef, triggerRef, close);
 
     const [hour = '', minute = ''] = value ? value.split(':') : [];
     const showClear = clearable && !!value && !disabled;
@@ -148,7 +152,14 @@ export function TimeInput({ value, onChange, id, disabled, className, placeholde
                     </button>
                 )}
             </div>
-            <PopoverContent container={container} align="start" className="w-40 p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
+            <PopoverContent
+                ref={contentRef}
+                container={container}
+                align="start"
+                className="w-40 p-0"
+                onOpenAutoFocus={(e) => e.preventDefault()}
+                onCloseAutoFocus={returnFocus}
+            >
                 <div className="divide-border grid grid-cols-2 divide-x">
                     {/* Picking an hour keeps the picker open (a minute usually follows); picking a minute closes it. */}
                     <TimeColumn label={t('time_hour')} options={HOURS} selected={hour} onPick={(h) => onChange(`${h}:${minute || '00'}`)} autoFocus />

@@ -4,6 +4,7 @@ import { Calendar as CalendarIcon } from 'lucide-react';
 import * as React from 'react';
 
 import { useT } from '@/lang';
+import { useCloseOnScroll } from '@/shared/hooks/use-close-on-scroll';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { cn } from '@/shared/lib/utils';
 import { Calendar } from '@/shared/ui/calendar';
@@ -59,10 +60,11 @@ export function DateInput({
     const fmt = useDateFormat();
     const [open, setOpen] = React.useState(false);
     const triggerRef = React.useRef<HTMLButtonElement>(null);
-    // When inside a modal dialog the calendar must portal INTO the dialog content
-    // (pointer-events: auto) or its clicks are swallowed by the modal guard. Resolve
-    // the nearest dialog on open; null → PopoverContent falls back to <body>.
+    // Inside a modal dialog the calendar must portal INTO the dialog content, or its clicks are swallowed by the modal guard.
     const [container, setContainer] = React.useState<HTMLElement | null>(null);
+    const contentRef = React.useRef<HTMLDivElement>(null);
+    const close = React.useCallback(() => setOpen(false), []);
+    const returnFocus = useCloseOnScroll(open, container, contentRef, triggerRef, close);
     const selected = toDate(value);
 
     const handleOpenChange = (next: boolean) => {
@@ -95,7 +97,7 @@ export function DateInput({
                     <CalendarIcon className="h-4 w-4 shrink-0 opacity-60" aria-hidden="true" />
                 </button>
             </PopoverTrigger>
-            <PopoverContent container={container} align="start" className="w-auto">
+            <PopoverContent ref={contentRef} container={container} align="start" className="w-auto" onCloseAutoFocus={returnFocus}>
                 <Calendar
                     selected={selected}
                     min={toDate(min ?? '')}
