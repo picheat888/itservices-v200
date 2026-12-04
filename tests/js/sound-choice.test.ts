@@ -33,8 +33,12 @@ test('the section scrolls the list once on arrival, before paint, and never move
     const section = readFileSync(new URL('../../resources/js/modules/settings/components/sound-section.tsx', import.meta.url), 'utf8');
     assert.match(
         section,
-        /useLayoutEffect\(\(\) => \{\s*const list = listRef\.current;\s*if \(!seeded \|\| shownPick\.current \|\| !list\) return;\s*shownPick\.current = true;/,
+        /useLayoutEffect\(\(\) => \{\s*const list = listRef\.current;\s*if \(storedSound === undefined \|\| shownPick\.current \|\| !list\) return;\s*shownPick\.current = true;/,
     );
+    // The rows show the saved choice from the first render with data, and an odd stored key can't break the selector
+    assert.match(section, /const shown = seeded \? draft : \(stored \?\? draft\);/);
+    assert.match(section, /selected=\{shown\.sound === key\}/);
+    assert.match(section, /\[data-sound="\$\{CSS\.escape\(storedSound\)\}"\]/);
     assert.match(section, /list\.scrollTop = centredScrollTop\(/);
     assert.match(section, /data-sound=\{soundKey\}/);
     assert.doesNotMatch(section, /scrollIntoView/);

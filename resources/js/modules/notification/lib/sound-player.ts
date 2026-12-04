@@ -135,8 +135,11 @@ const GESTURES = ['pointerdown', 'pointerup', 'keydown', 'touchend'] as const;
 /** How long the master chain's echo keeps ringing after the last note. */
 const ECHO_TAIL_S = 0.4;
 
-/** Upper bound for a recorded file, in case its ended event never arrives. */
+/** Upper bound for a recorded file once it plays, in case its ended event never arrives. */
 const FILE_MAX_MS = 4000;
+
+/** How long a recorded file may take to load and start before its wait ends anyway. */
+const FILE_LOAD_MAX_MS = 8000;
 
 let unlocked = false;
 let listening = false;
@@ -252,6 +255,7 @@ function playFile(key: string, onEnd: () => void): void {
     endFile?.();
     const el = audio;
     let finished = false;
+    let timer = 0;
     const done = () => {
         if (finished) return;
         finished = true;
@@ -261,15 +265,25 @@ function playFile(key: string, onEnd: () => void): void {
         if (endFile === done) endFile = null;
         onEnd();
     };
-    const timer = window.setTimeout(done, FILE_MAX_MS);
+    // The load guard gives way to the length cap once the file starts playing
+    const started = () => {
+        if (finished) return;
+        window.clearTimeout(timer);
+        timer = window.setTimeout(done, FILE_MAX_MS);
+    };
+    timer = window.setTimeout(done, FILE_LOAD_MAX_MS);
     endFile = done;
     el.addEventListener('ended', done);
     el.addEventListener('error', done);
-    const src = `/sounds/${key}.mp3`;
-    if (!el.src.endsWith(src)) el.src = src;
-    el.muted = false;
-    el.currentTime = 0;
-    void el.play().catch(done);
+    try {
+        const src = `/sounds/${key}.mp3`;
+        if (!el.src.endsWith(src)) el.src = src;
+        el.muted = false;
+        el.currentTime = 0;
+        void el.play().then(started, done);
+    } catch {
+        done();
+    }
 }
 
 // Inside a gesture: start the shared context and let the one audio element play later
@@ -280,14 +294,16 @@ function prime(): void {
             if (ctx.state === 'running' && audioPrimed) stopListening();
         });
     }
-    if (audioPrimed) return;
+    // A file already playing is left alone; a later gesture primes instead
+    if (audioPrimed || endFile) return;
     audio ??= new Audio();
     audio.muted = true;
     audio.src = `/sounds/${DEFAULT_SOUND}.mp3`;
     audio
         .play()
         .then(() => {
-            audio?.pause();
+            // A ▶ that started meanwhile on the same element keeps playing
+            if (!endFile) audio?.pause();
             if (audio) audio.muted = false;
             audioPrimed = true;
             if (!ctx || ctx.state === 'running') stopListening();

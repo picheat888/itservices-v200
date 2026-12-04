@@ -37,6 +37,9 @@ export function SoundSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean
         setBase(stored);
     });
     useFormRebase({ fresh: stored && base ? stored : null, base: base ?? draft, setBase, setForm: setDraft });
+    // Until the seed lands the rows already show the saved choice, so the first paint is never the default
+    const shown = seeded ? draft : (stored ?? draft);
+    const storedSound = stored?.sound;
 
     const dirty = !!base && soundChoiceChanged(draft, base);
     // Report unsaved edits up so the page asks before switching section.
@@ -48,13 +51,13 @@ export function SoundSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean
     // On arrival the saved sound sits mid-box, before paint; the list only, never the page
     useLayoutEffect(() => {
         const list = listRef.current;
-        if (!seeded || shownPick.current || !list) return;
+        if (storedSound === undefined || shownPick.current || !list) return;
         shownPick.current = true;
-        const row = list.querySelector<HTMLElement>(`[data-sound="${draft.sound}"]`);
+        const row = list.querySelector<HTMLElement>(`[data-sound="${CSS.escape(storedSound)}"]`);
         if (!row) return;
         const rowTop = row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
         list.scrollTop = centredScrollTop(rowTop, row.offsetHeight, list.clientHeight);
-    }, [seeded, draft.sound]);
+    }, [storedSound]);
 
     // ▶ is a gesture itself, so the player is armed before its click lands
     useEffect(() => {
@@ -91,7 +94,7 @@ export function SoundSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean
                     <div className="border-border bg-muted/40 flex min-h-11 items-center justify-between gap-4 border-b px-3">
                         <span className="text-sm font-semibold">{t('set_sound_switch')}</span>
                         <Switch
-                            checked={draft.enabled}
+                            checked={shown.enabled}
                             onChange={(enabled) => change({ enabled })}
                             disabled={isLoading}
                             aria-label={t('set_sound_switch')}
@@ -113,8 +116,8 @@ export function SoundSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean
                                 <SoundRow
                                     key={key}
                                     soundKey={key}
-                                    selected={draft.sound === key}
-                                    enabled={draft.enabled}
+                                    selected={shown.sound === key}
+                                    enabled={shown.enabled}
                                     playing={playing === key}
                                     playLabel={t('set_sound_play').replace('{name}', soundName(key))}
                                     onPick={() => change({ sound: key })}

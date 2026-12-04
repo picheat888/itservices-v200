@@ -6,6 +6,7 @@ import { playNotificationSound, recipeLengthMs } from '../../resources/js/module
 
 const section = readFileSync(new URL('../../resources/js/modules/settings/components/sound-section.tsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../../resources/css/app.css', import.meta.url), 'utf8');
+const player = readFileSync(new URL('../../resources/js/modules/notification/lib/sound-player.ts', import.meta.url), 'utf8');
 
 test('a synthesised sound lasts until its last note ends plus the echo tail', () => {
     assert.equal(recipeLengthMs('bell'), 1520);
@@ -31,4 +32,18 @@ test('the row shows the bars for the playing key and only the latest ▶ clears 
 
 test('the bars hold still under reduced motion', () => {
     assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.sound-bar \{\s*animation: none;/);
+});
+
+test('the first ▶ after a reload is not paused by the gesture unlock sharing its audio element', () => {
+    assert.match(player, /if \(audioPrimed \|\| endFile\) return;/);
+    assert.match(player, /if \(!endFile\) audio\?\.pause\(\);/);
+});
+
+test('a recorded file is capped from when it plays, and a throw while starting ends the wait once', () => {
+    assert.match(player, /timer = window\.setTimeout\(done, FILE_LOAD_MAX_MS\);/);
+    assert.match(player, /void el\.play\(\)\.then\(started, done\);\s*\} catch \{\s*done\(\);\s*\}/);
+    assert.match(
+        player,
+        /const started = \(\) => \{\s*if \(finished\) return;\s*window\.clearTimeout\(timer\);\s*timer = window\.setTimeout\(done, FILE_MAX_MS\);/,
+    );
 });
