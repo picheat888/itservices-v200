@@ -7,6 +7,7 @@ use App\Enums\Ticket\TicketPriority;
 use App\Enums\Ticket\TicketStatus;
 use App\Models\Ticket\Ticket;
 use App\Models\User;
+use App\Services\Report\Tabular\ReportColumn;
 use App\Services\Report\TicketLabels;
 use App\Support\Permissions;
 use Illuminate\Database\Eloquent\Builder;
@@ -34,6 +35,25 @@ trait TicketReportScope
     private function levels(User $viewer): array
     {
         return Permissions::ticketLevelsFor($viewer);
+    }
+
+    /**
+     * The Excel columns naming the targets a case was measured by, as stored on it with its deadlines.
+     *
+     * @return array<string, ReportColumn> keyed by the deadline column each follows
+     */
+    private static function targetSheetColumns(): array
+    {
+        return [
+            'take_target_minutes' => ReportColumn::number('take_target_minutes', 'เป้ารับเคส (นาที)', fn (Ticket $t) => $t->sla_response_minutes)->sheetOnly()
+                ->describe('จำนวนนาทีทำการที่ใช้คำนวณวันที่ครบกำหนด SLA รับเคสของเคสนี้ ตามเกณฑ์ ณ ตอนที่ยังไม่มีคนรับ ถ้าแก้เกณฑ์ภายหลัง ค่านี้ไม่เปลี่ยน'),
+            'close_target_hours' => ReportColumn::number('close_target_hours', 'เป้าปิดเคส (ชม.)', fn (Ticket $t) => $t->sla_resolve_hours)->sheetOnly()
+                ->describe('จำนวนชั่วโมงที่ใช้คำนวณวันที่ครบกำหนด SLA ปิดเคสของเคสนี้ ตามเกณฑ์ ณ ตอนที่เคสยังเปิดอยู่ เคสที่ปิดแล้วค่านี้ไม่เปลี่ยน'),
+            'close_target_clock' => ReportColumn::text('close_target_clock', 'วิธีนับ', fn (Ticket $t) => TicketSlaTargetText::clock($t))->sheetOnly()
+                ->describe('วิธีนับเป้าปิดเคส: เวลาทำการ = นับเฉพาะวันและเวลาทำการ ไม่นับช่วงพักและวันหยุด, นับต่อเนื่อง = นับทุกชั่วโมงตามปฏิทิน'),
+            'close_target_rule' => ReportColumn::text('close_target_rule', 'เกณฑ์ที่ใช้', fn (Ticket $t) => TicketSlaTargetText::rule($t))->sheetOnly()
+                ->describe('เกณฑ์ในหน้าตั้งค่า SLA ที่ให้เป้าปิดเคส: งานซ่อม, คำขอตามประเภท, ความสำคัญ หรือค่าเริ่มต้นเมื่อไม่เข้าเกณฑ์ใด'),
+        ];
     }
 
     /** @return array<string, string> */

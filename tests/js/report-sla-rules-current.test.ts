@@ -15,10 +15,7 @@ test('the rules card is titled as the current rules in both languages', () => {
 
 test('the card says a later change leaves closed cases as they were', () => {
     assert.equal(th.rep_rs_rules_frozen, 'เคสที่ปิดแล้ววัดตามกำหนดเวลาตอนที่เคสยังเปิดอยู่ ถ้าแก้เกณฑ์ภายหลัง ผลของเคสเก่าไม่เปลี่ยน');
-    assert.equal(
-        en.rep_rs_rules_frozen,
-        'Closed cases are measured by the deadlines they had while open, so changing the rules later leaves their result as it was',
-    );
+    assert.equal(en.rep_rs_rules_frozen, "Closed cases keep the deadlines they had while open, so a later rule change won't change their result");
 });
 
 test('both SLA reports show the line in the note under their rules', () => {

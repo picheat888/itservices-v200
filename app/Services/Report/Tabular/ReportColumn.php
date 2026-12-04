@@ -220,6 +220,43 @@ final class ReportColumn
         return $value === self::NONE ? null : $value;
     }
 
+    /** @var (Closure(Model): mixed)|null */
+    private ?Closure $noteValue = null;
+
+    /** @var (Closure(Model): ?string)|null */
+    private ?Closure $noteExport = null;
+
+    /**
+     * A small second line under the cell, on the page and in the PDF (the target an SLA verdict was
+     * measured by). $value feeds the page as `{key}_note`, typed so it can be worded per language;
+     * $export is the PDF's Thai. The Excel sheet carries the same facts in columns of their own.
+     *
+     * @param  Closure(Model): mixed  $value
+     * @param  Closure(Model): ?string  $export
+     */
+    public function withNote(Closure $value, Closure $export): self
+    {
+        $this->noteValue = $value;
+        $this->noteExport = $export;
+
+        return $this;
+    }
+
+    public function hasNote(): bool
+    {
+        return $this->noteValue !== null;
+    }
+
+    public function noteValue(Model $row): mixed
+    {
+        return $this->noteValue === null ? null : ($this->noteValue)($row);
+    }
+
+    public function noteExport(Model $row): ?string
+    {
+        return $this->noteExport === null ? null : ($this->noteExport)($row);
+    }
+
     /** Keep this column off the Excel sheet. */
     public function screenOnly(): self
     {

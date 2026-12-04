@@ -4,6 +4,7 @@ namespace App\Exports\Report;
 
 use App\Models\Ticket\Ticket;
 use App\Services\Report\Tabular\CellDate;
+use App\Services\Report\Ticket\TicketSlaTargetText;
 use App\Services\Report\TicketLabels;
 use App\Services\Report\TicketMetrics;
 use Closure;
@@ -72,9 +73,13 @@ class TicketOverviewRawSheet implements FromCollection, ShouldAutoSize, WithColu
             ['heading' => 'วันที่แจ้ง', 'meaning' => 'วันเวลาที่เปิด Ticket', 'format' => CellDate::DATETIME_FORMAT, 'value' => fn (Ticket $t) => CellDate::dateTime($t->created_at)],
             ['heading' => 'รับเคสเมื่อ', 'meaning' => 'วันเวลาที่เจ้าหน้าที่รับเคสครั้งแรก (ตอบรับ)', 'format' => CellDate::DATETIME_FORMAT, 'value' => fn (Ticket $t) => CellDate::dateTime($t->responded_at)],
             ['heading' => 'วันที่ครบกำหนด SLA รับเคส', 'meaning' => 'เวลาที่ต้องรับเคสให้ทันตามข้อตกลงระดับบริการ (SLA)', 'format' => CellDate::DATETIME_FORMAT, 'value' => fn (Ticket $t) => CellDate::dateTime($t->sla_response_due_at)],
+            ['heading' => 'เป้ารับเคส (นาที)', 'meaning' => 'จำนวนนาทีทำการที่ใช้คำนวณวันที่ครบกำหนด SLA รับเคสของเคสนี้ ตามเกณฑ์ ณ ตอนที่ยังไม่มีคนรับ ถ้าแก้เกณฑ์ภายหลัง ค่านี้ไม่เปลี่ยน', 'value' => fn (Ticket $t) => $t->sla_response_minutes],
             ['heading' => 'เวลารอรับเคส (ชม.)', 'meaning' => 'ชั่วโมงตามปฏิทินจากเปิด Ticket ถึงรับเคส ทศนิยม 1 ตำแหน่ง', 'format' => '#,##0.0', 'value' => fn (Ticket $t) => TicketMetrics::responseHours($t)],
             ['heading' => 'รับเคสทัน SLA', 'meaning' => 'ทัน SLA = รับเคสก่อนกำหนด, เกิน SLA = รับช้า หรือยังไม่มีคนรับทั้งที่เลยกำหนดแล้ว, ว่าง = ยังไม่ถึงกำหนดหรือไม่มีกำหนด', 'value' => fn (Ticket $t) => TicketLabels::sla(TicketMetrics::responseSlaState($t, $now))],
             ['heading' => 'วันที่ครบกำหนด SLA ปิดเคส', 'meaning' => 'เวลาที่ต้องปิดเคสให้ทันตาม SLA (งานซ่อมใช้กำหนดของงานซ่อม)', 'format' => CellDate::DATETIME_FORMAT, 'value' => fn (Ticket $t) => CellDate::dateTime($t->sla_resolve_due_at)],
+            ['heading' => 'เป้าปิดเคส (ชม.)', 'meaning' => 'จำนวนชั่วโมงที่ใช้คำนวณวันที่ครบกำหนด SLA ปิดเคสของเคสนี้ ตามเกณฑ์ ณ ตอนที่เคสยังเปิดอยู่ เคสที่ปิดแล้วค่านี้ไม่เปลี่ยน', 'value' => fn (Ticket $t) => $t->sla_resolve_hours],
+            ['heading' => 'วิธีนับ', 'meaning' => 'วิธีนับเป้าปิดเคส: เวลาทำการ = นับเฉพาะวันและเวลาทำการ ไม่นับช่วงพักและวันหยุด, นับต่อเนื่อง = นับทุกชั่วโมงตามปฏิทิน', 'value' => fn (Ticket $t) => TicketSlaTargetText::clock($t)],
+            ['heading' => 'เกณฑ์ที่ใช้', 'meaning' => 'เกณฑ์ในหน้าตั้งค่า SLA ที่ให้เป้าปิดเคส: งานซ่อม, คำขอตามประเภท, ความสำคัญ หรือค่าเริ่มต้นเมื่อไม่เข้าเกณฑ์ใด', 'value' => fn (Ticket $t) => TicketSlaTargetText::rule($t)],
             ['heading' => 'ปิดเคสเมื่อ', 'meaning' => 'วันเวลาที่ปิดเคส (เสร็จสิ้นหรือยกเลิก)', 'format' => CellDate::DATETIME_FORMAT, 'value' => fn (Ticket $t) => CellDate::dateTime($t->resolved_at)],
             ['heading' => 'เวลาปิดเคส (ชม.)', 'meaning' => 'ชั่วโมงตามปฏิทินจากเปิด Ticket ถึงปิดเคส ทศนิยม 1 ตำแหน่ง', 'format' => '#,##0.0', 'value' => fn (Ticket $t) => TicketMetrics::resolveHours($t)],
             ['heading' => 'ปิดทัน SLA', 'meaning' => 'ทัน SLA = ปิดเสร็จก่อนกำหนด, เกิน SLA = ปิดช้า หรือยังเปิดอยู่ทั้งที่เลยกำหนดแล้ว, ว่าง = ยังไม่ถึงกำหนด ไม่มีกำหนด หรือยกเลิก', 'value' => fn (Ticket $t) => TicketLabels::sla(TicketMetrics::resolveSlaState($t, $now))],

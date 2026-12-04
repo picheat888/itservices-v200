@@ -739,6 +739,7 @@ export const report: Dict = {
     rep_rs_sla_met: 'ทัน',
     rep_rs_sla_missed: 'ไม่ทัน',
     rep_rs_sla_over: 'เกิน SLA',
+    rep_sla_target_line: 'เป้า {t}',
     rep_c_taken_at: 'รับเคสเมื่อ',
     rep_c_take_sla: 'รับเคสทัน SLA',
     rep_c_closed_at: 'ปิดเคสเมื่อ',

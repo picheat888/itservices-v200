@@ -8,25 +8,15 @@
  * closes were with the cases still open past SLA, and the SLA rules used. The `by` filter is that
  * switch, so it stays out of the filter bar. Routed by ../routes.tsx.
  */
-import { useT } from '@/lang';
-import { StatusBadge } from '@/shared/components/status-badge';
 import { localPair } from '@/shared/lib/local-name';
 import { useUiStore } from '@/stores/ui';
 import { Link } from 'react-router-dom';
 import { ManualSlaCards } from '../components/manual-sla-cards';
 import { oneDecimal } from '../components/request-sla-cards';
+import { SlaVerdictCell } from '../components/sla-verdict-cell';
 import { TabularReportView } from '../components/tabular-report-view';
 import { TicketPriorityBadge, TicketStatusBadge } from '../components/ticket-badges';
 import { useCanOpen } from '../hooks/use-can-open';
-
-const SLA_TONE: Record<string, 'green' | 'red'> = { met: 'green', missed: 'red', over: 'red' };
-
-/** ทัน / ไม่ทัน / เกิน SLA as pills, beside the moment they judge. */
-function SlaPill({ value }: { value: unknown }) {
-    const t = useT();
-    if (typeof value !== 'string' || !SLA_TONE[value]) return <>—</>;
-    return <StatusBadge tone={SLA_TONE[value]}>{t(`rep_rs_sla_${value}`)}</StatusBadge>;
-}
 
 /** Hours to fix in one decimal ("73.0"), as the grouped table and the summary tiles print them. */
 function FixHours({ value }: { value: unknown }) {
@@ -86,7 +76,7 @@ function manualSlaCell(key: string, row: Row) {
     if (key === 'ticket_status') return <TicketStatusBadge status={row.ticket_status as string | null} />;
     if (key === 'priority') return <TicketPriorityBadge priority={row.priority as string | null} />;
     if (key === 'fix_hours') return <FixHours value={row.fix_hours} />;
-    if (key === 'take_sla' || key === 'close_sla') return <SlaPill value={row[key]} />;
+    if (key === 'take_sla' || key === 'close_sla') return <SlaVerdictCell value={row[key]} note={row[`${key}_note`]} />;
     return undefined;
 }
 

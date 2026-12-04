@@ -58,6 +58,7 @@
         table.data td { border: 0.5px solid #cbd5e1; padding: 3px 5px; font-size: 9.5px; vertical-align: top; }
         table.data th.r, table.data td.r { text-align: right; }
         table.data td.nw { white-space: nowrap; }
+        table.data td .note { color: #64748b; font-size: 8.5px; white-space: nowrap; }
         table.data tr.total td { font-weight: bold; background: #f8fafc; border-top: 1px solid #94a3b8; }
         .late { color: #dc2626; }
         thead { display: table-header-group; }
@@ -146,8 +147,9 @@
                         default => $cell,
                     };
                     $class = trim((in_array($column->type, $numeric, true) ? 'r nw' : '').(in_array($column->type, ['date', 'datetime'], true) || $i === 0 ? ' nw' : '').($late ? ' late' : ''));
+                    $note = $column->hasNote() ? $column->noteExport($row) : null;
                 @endphp
-                <td class="{{ $class }}">{{ $text }}</td>
+                <td class="{{ $class }}">{{ $text }}@if ($note !== null)<div class="note">{{ $note }}</div>@endif</td>
             @endforeach
         </tr>
     @empty

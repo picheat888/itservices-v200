@@ -129,9 +129,11 @@ class TicketManualSlaReport extends TabularReport
             ReportColumn::enum('ticket_status', 'สถานะ', fn (Ticket $t) => $t->status, self::statusKeys(), self::statusTh()),
             ReportColumn::text('assignee', 'ผู้รับผิดชอบ', fn (Ticket $t) => $t->assignee?->name),
             ReportColumn::dateTime('taken_at', 'รับเคสเมื่อ', fn (Ticket $t) => $t->responded_at),
-            ReportColumn::enum('take_sla', 'รับเคสทัน SLA', fn (Ticket $t) => self::takeState($t), self::SLA_KEYS, self::SLA_TH),
+            ReportColumn::enum('take_sla', 'รับเคสทัน SLA', fn (Ticket $t) => self::takeState($t), self::SLA_KEYS, self::SLA_TH)
+                ->withNote(fn (Ticket $t) => self::takeState($t) === null ? null : TicketSlaTargetText::takeValue($t), fn (Ticket $t) => self::takeState($t) === null ? null : TicketSlaTargetText::take($t)),
             ReportColumn::dateTime('closed_at', 'ปิดเคสเมื่อ', fn (Ticket $t) => $t->status === TicketStatus::Completed ? $t->resolved_at : null),
-            ReportColumn::enum('close_sla', 'ปิดทัน SLA', fn (Ticket $t) => self::closeState($t), self::SLA_KEYS, self::SLA_TH),
+            ReportColumn::enum('close_sla', 'ปิดทัน SLA', fn (Ticket $t) => self::closeState($t), self::SLA_KEYS, self::SLA_TH)
+                ->withNote(fn (Ticket $t) => self::closeState($t) === null ? null : TicketSlaTargetText::closeValue($t), fn (Ticket $t) => self::closeState($t) === null ? null : TicketSlaTargetText::close($t)),
             ReportColumn::number('fix_hours', 'เวลาปิดเคส (ชม.)', fn (Ticket $t) => $t->status === TicketStatus::Completed ? TicketMetrics::resolveHours($t) : null, 1),
             // The Excel sheet only ("ข้อมูลดิบ") — every field for working the cases over in a spreadsheet.
             ReportColumn::text('description', 'รายละเอียด', fn (Ticket $t) => $t->description === null ? null : trim($t->description))->sheetOnly(),
@@ -143,6 +145,7 @@ class TicketManualSlaReport extends TabularReport
             ReportColumn::number('take_hours', 'เวลารอรับเคส (ชม.)', fn (Ticket $t) => TicketMetrics::responseHours($t), 1)->sheetOnly(),
             ReportColumn::dateTime('resolve_due_at', 'วันที่ครบกำหนด SLA ปิดเคส', fn (Ticket $t) => $t->sla_resolve_due_at)->sheetOnly(),
             ReportColumn::number('late_hours', 'ปิดช้ากว่ากำหนด (ชม.)', fn (Ticket $t) => self::lateHours($t), 1)->sheetOnly(),
+            ...array_values(self::targetSheetColumns()),
         ];
     }
 
@@ -153,14 +156,15 @@ class TicketManualSlaReport extends TabularReport
             'ticket_no', 'subject', 'description', 'category', 'work_class', 'priority',
             'requester', 'department', 'assignee',
             'ticket_status', 'opened_at', 'opened_month', 'taken_at', 'closed_at', 'canceled_at',
-            'response_due_at', 'take_sla', 'take_hours',
-            'resolve_due_at', 'close_sla', 'fix_hours', 'late_hours',
+            'response_due_at', 'take_target_minutes', 'take_sla', 'take_hours',
+            'resolve_due_at', 'close_target_hours', 'close_target_clock', 'close_target_rule', 'close_sla', 'fix_hours', 'late_hours',
         ];
     }
 
     public function countingNotes(array $filters): array
     {
-        return [...parent::countingNotes($filters), 'เป้าปิดทัน SLA '.TicketSla::goalPercent().'% ตามที่ตั้งในหน้าตั้งค่า SLA กำหนดรับเคสและปิดเคสนับตามเวลาทำการที่ตั้งไว้ในหน้าเดียวกัน'];
+        return [...parent::countingNotes($filters), 'เป้าปิดทัน SLA '.TicketSla::goalPercent().'% ตามที่ตั้งในหน้าตั้งค่า SLA กำหนดรับเคสและปิดเคสนับตามเวลาทำการที่ตั้งไว้ในหน้าเดียวกัน',
+            'เป้าใต้ผล ทัน/ไม่ทัน คือเป้าที่ใช้วัดเคสนั้นตอนเคสยังเปิดอยู่ ถ้าแก้เกณฑ์ SLA ภายหลัง เคสเก่ายังวัดด้วยเป้าเดิม'];
     }
 
     public function summary(Builder $query, array $filters): array

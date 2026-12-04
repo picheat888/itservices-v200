@@ -415,6 +415,9 @@ abstract class TabularReport
         $links = [];
         foreach ($this->screenColumns() as $column) {
             $row[$column->key] = $column->value($model);
+            if ($column->hasNote()) {
+                $row["{$column->key}_note"] = $column->noteValue($model);
+            }
             if (($link = $column->link($model)) !== null) {
                 $links[$column->key] = $link;
             }

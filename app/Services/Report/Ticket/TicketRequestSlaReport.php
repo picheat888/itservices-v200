@@ -112,9 +112,11 @@ class TicketRequestSlaReport extends TabularReport
             ReportColumn::text('assignee', 'ผู้รับผิดชอบ', fn (Ticket $t) => $t->assignee?->name),
             ReportColumn::dateTime('opened_at', 'วันที่แจ้ง', fn (Ticket $t) => $t->created_at),
             ReportColumn::dateTime('taken_at', 'รับเคสเมื่อ', fn (Ticket $t) => $t->responded_at),
-            ReportColumn::enum('take_sla', 'รับเคสทัน SLA', fn (Ticket $t) => self::takeState($t), self::SLA_KEYS, self::SLA_TH),
+            ReportColumn::enum('take_sla', 'รับเคสทัน SLA', fn (Ticket $t) => self::takeState($t), self::SLA_KEYS, self::SLA_TH)
+                ->withNote(fn (Ticket $t) => self::takeState($t) === null ? null : TicketSlaTargetText::takeValue($t), fn (Ticket $t) => self::takeState($t) === null ? null : TicketSlaTargetText::take($t)),
             ReportColumn::dateTime('closed_at', 'ปิดเคสเมื่อ', fn (Ticket $t) => $t->status === TicketStatus::Completed ? $t->resolved_at : null),
-            ReportColumn::enum('close_sla', 'ปิดทัน SLA', fn (Ticket $t) => self::closeState($t), self::SLA_KEYS, self::SLA_TH),
+            ReportColumn::enum('close_sla', 'ปิดทัน SLA', fn (Ticket $t) => self::closeState($t), self::SLA_KEYS, self::SLA_TH)
+                ->withNote(fn (Ticket $t) => self::closeState($t) === null ? null : TicketSlaTargetText::closeValue($t), fn (Ticket $t) => self::closeState($t) === null ? null : TicketSlaTargetText::close($t)),
             ReportColumn::number('fix_hours', 'เวลาปิดเคส (ชม.)', fn (Ticket $t) => $t->status === TicketStatus::Completed ? TicketMetrics::resolveHours($t) : null, 1),
             // The Excel sheet only ("ข้อมูลดิบ") — every field for working the cases over in a spreadsheet.
             ReportColumn::text('subject', 'เรื่อง', fn (Ticket $t) => $t->subject)->sheetOnly(),
@@ -134,6 +136,7 @@ class TicketRequestSlaReport extends TabularReport
             ReportColumn::number('work_hours', 'ลงมือแก้ (ชม.)', fn (Ticket $t) => $t->status === TicketStatus::Completed && $t->responded_at !== null && $t->resolved_at !== null
                 ? round($t->responded_at->diffInMinutes($t->resolved_at, true) / 60, 2)
                 : null, 2)->sheetOnly(),
+            ...array_values(self::targetSheetColumns()),
         ];
     }
 
@@ -150,14 +153,15 @@ class TicketRequestSlaReport extends TabularReport
             'ticket_no', 'request_no', 'request_type', 'subject', 'description', 'category', 'work_class', 'priority',
             'requester', 'requester_code', 'department', 'assignee',
             'ticket_status', 'opened_at', 'opened_month', 'taken_at', 'closed_at', 'canceled_at',
-            'response_due_at', 'take_sla', 'take_hours',
-            'resolve_due_at', 'close_sla', 'work_hours', 'fix_hours',
+            'response_due_at', 'take_target_minutes', 'take_sla', 'take_hours',
+            'resolve_due_at', 'close_target_hours', 'close_target_clock', 'close_target_rule', 'close_sla', 'work_hours', 'fix_hours',
         ];
     }
 
     public function countingNotes(array $filters): array
     {
-        return [...parent::countingNotes($filters), 'เป้าปิดทัน SLA '.TicketSla::goalPercent().'% ตามที่ตั้งในหน้าตั้งค่า SLA กำหนดรับเคสและปิดเคสนับตามเวลาทำการที่ตั้งไว้ในหน้าเดียวกัน'];
+        return [...parent::countingNotes($filters), 'เป้าปิดทัน SLA '.TicketSla::goalPercent().'% ตามที่ตั้งในหน้าตั้งค่า SLA กำหนดรับเคสและปิดเคสนับตามเวลาทำการที่ตั้งไว้ในหน้าเดียวกัน',
+            'เป้าใต้ผล ทัน/ไม่ทัน คือเป้าที่ใช้วัดเคสนั้นตอนเคสยังเปิดอยู่ ถ้าแก้เกณฑ์ SLA ภายหลัง เคสเก่ายังวัดด้วยเป้าเดิม'];
     }
 
     public function summary(Builder $query, array $filters): array
@@ -177,15 +181,13 @@ class TicketRequestSlaReport extends TabularReport
             ReportSummary::make('rs_take_rate', 'รับเคสทัน SLA (%)', self::percent($tally['take_met'], $tally['take_total']), null, 'percent')
                 ->withGoal($goal)
                 ->withNote(['label_key' => 'rep_rs_note_take', 'values' => ['met' => $tally['take_met'], 'n' => $tally['take_total']]]),
-            // Where the average time went, all over the same completed cases: waiting to be taken (the
-            // per-type table's "รอคนรับ (เฉลี่ย)" too), then the work after it — the two add up to the tile.
+            // Where the average time went: waiting to be taken, then the work; the two add up to the tile
             ReportSummary::make('rs_fix_avg', 'เวลาปิดเคสเฉลี่ย (ชม.)', $tally['fix_avg_hours'], null, 'hours')
                 ->withSplit($tally['take_avg_hours'] === null || $tally['fix_avg_hours'] === null ? [] : [
                     ['key' => 'wait', 'label_key' => 'rep_rs_split_wait', 'tone' => 'soft-amber', 'value' => round($tally['take_avg_hours'], 1)],
                     ['key' => 'work', 'label_key' => 'rep_rs_split_work', 'tone' => 'soft-blue', 'value' => round(max(0, $tally['fix_avg_hours'] - round($tally['take_avg_hours'], 1)), 1)],
                 ]),
-            // Its share of the cases still open, and which deadline each one missed — nobody has
-            // taken it yet, or it was taken but not closed in time — so the reader knows whom to chase.
+            // Its share of the cases still open, and which deadline each one missed
             ReportSummary::make('rs_over_sla', 'เกิน SLA ตอนนี้', $tally['over_now'], 'soft-red')
                 ->withShareOf($tally['open'])
                 ->withSplit([
