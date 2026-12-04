@@ -111,6 +111,17 @@ test('network names sit under security, with the network name as the edit chip',
     assert.match(src, /code=\{network\?\.name\}/, 'edit chip');
 });
 
+test('the network dialog asks for the name first, then the IP or range', () => {
+    const src = read('modules/settings/components/network-name-modal.tsx');
+    assert.ok(src.indexOf("label={t('net_col_name')}") < src.indexOf("label={t('net_col_cidr')}"), 'name field above the IP field');
+    const nameInput = src.slice(src.indexOf('ref={nameRef}'), src.indexOf('/>', src.indexOf('ref={nameRef}')));
+    assert.match(nameInput, /autoFocus/, 'the name field takes the cursor');
+    assert.doesNotMatch(src.slice(src.indexOf('ref={cidrRef}')), /autoFocus/);
+    // A missing or refused field puts the cursor on the first one in that order
+    assert.match(src, /\(missingName \? nameRef : cidrRef\)\.current\?\.focus\(\);/);
+    assert.match(src, /\(hasFieldError\(err, 'name'\) \? nameRef : cidrRef\)\.current\?\.focus\(\);/);
+});
+
 test('ticket small forms use the shared shell', () => TICKET_4B.forEach(assertSmallForm));
 
 test('settings small forms use the 4ข look', () => SETTINGS_4A.forEach(assertSmallForm));

@@ -1,4 +1,4 @@
-// Add or edit one network name (IP or range + name); saves on its own and shows the server's refusal under the field it names.
+// Add or edit one network name (name + IP or range); saves on its own and shows the server's refusal under the field it names.
 import { useT } from '@/lang';
 import { FocusDialogHeader } from '@/shared/components/dialog-header';
 import { Field, FormErrorBanner } from '@/shared/components/field';
@@ -55,7 +55,7 @@ export function NetworkNameModal({ open, network, onClose }: { open: boolean; ne
         setCidrError(missingCidr ? t('set_err_required') : undefined);
         setNameError(missingName ? t('set_err_required') : undefined);
         if (missingCidr || missingName) {
-            (missingCidr ? cidrRef : nameRef).current?.focus();
+            (missingName ? nameRef : cidrRef).current?.focus();
             return;
         }
         const payload = { cidr: cidr.trim(), name: name.trim() };
@@ -71,7 +71,7 @@ export function NetworkNameModal({ open, network, onClose }: { open: boolean; ne
             if (hasFieldError(err, 'cidr') || hasFieldError(err, 'name')) {
                 setCidrError(fieldError(err, 'cidr'));
                 setNameError(fieldError(err, 'name'));
-                (hasFieldError(err, 'cidr') ? cidrRef : nameRef).current?.focus();
+                (hasFieldError(err, 'name') ? nameRef : cidrRef).current?.focus();
             } else {
                 formError.show(serverMessage(err) ?? t('cd_error'));
             }
@@ -96,6 +96,21 @@ export function NetworkNameModal({ open, network, onClose }: { open: boolean; ne
                 />
                 <DialogBody>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
+                    <Field label={t('net_col_name')} required error={nameError}>
+                        <Input
+                            ref={nameRef}
+                            autoComplete="off"
+                            value={name}
+                            onChange={(e) => {
+                                setName(e.target.value);
+                                setNameError(undefined);
+                            }}
+                            autoFocus
+                            maxLength={100}
+                            placeholder={t('net_name_ph')}
+                            onKeyDown={onEnter}
+                        />
+                    </Field>
                     <Field label={t('net_col_cidr')} required error={cidrError}>
                         <Input
                             ref={cidrRef}
@@ -106,23 +121,8 @@ export function NetworkNameModal({ open, network, onClose }: { open: boolean; ne
                                 setCidr(e.target.value);
                                 setCidrError(undefined);
                             }}
-                            autoFocus
                             maxLength={64}
                             placeholder={t('net_cidr_ph')}
-                            onKeyDown={onEnter}
-                        />
-                    </Field>
-                    <Field label={t('net_col_name')} required error={nameError}>
-                        <Input
-                            ref={nameRef}
-                            autoComplete="off"
-                            value={name}
-                            onChange={(e) => {
-                                setName(e.target.value);
-                                setNameError(undefined);
-                            }}
-                            maxLength={100}
-                            placeholder={t('net_name_ph')}
                             onKeyDown={onEnter}
                         />
                     </Field>
