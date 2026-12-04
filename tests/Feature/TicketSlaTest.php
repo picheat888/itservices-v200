@@ -37,17 +37,26 @@ class TicketSlaTest extends TestCase
         ]);
     }
 
+    /** A case as the desk files it: both deadlines stamped from the targets in force today. */
+    private function stamped(array $attributes): Ticket
+    {
+        $ticket = Ticket::factory()->create($attributes);
+        $ticket->update(['sla_response_due_at' => TicketSla::responseDueAt($ticket), 'sla_resolve_due_at' => TicketSla::resolveDueAt($ticket)]);
+
+        return $ticket;
+    }
+
     public function test_sla_met_pct_uses_priority_resolution_targets(): void
     {
         $this->actingAs($this->super());
 
         // Critical target = 4 working hours. Closed in 1.5h → met; a ticket from
         // Tuesday closed Wednesday → missed (its business due passed Tuesday noon).
-        Ticket::factory()->create([
+        $this->stamped([
             'priority' => 'critical', 'status' => 'completed',
             'created_at' => '2026-01-14 08:30:00', 'resolved_at' => '2026-01-14 10:00:00',
         ]);
-        Ticket::factory()->create([
+        $this->stamped([
             'priority' => 'critical', 'status' => 'completed',
             'created_at' => '2026-01-13 08:30:00', 'resolved_at' => '2026-01-14 09:00:00',
         ]);
@@ -76,12 +85,48 @@ class TicketSlaTest extends TestCase
         // Tighten critical resolution to 1h, then a 2h close should now miss. Targets are rows
         // now (sla_targets), not a JSON blob in app_settings — see SlaTargetTest.
         SlaTarget::create(['scope' => SlaScope::Priority->value, 'match_value' => 'critical', 'resolve_hours' => 1]);
-        Ticket::factory()->create([
+        $this->stamped([
             'priority' => 'critical', 'status' => 'completed',
             'created_at' => '2026-01-14 08:00:00', 'resolved_at' => '2026-01-14 10:00:00',
         ]);
 
         $this->getJson('/api/tickets/summary')->assertOk()->assertJsonPath('sla_met_pct', 0);
+    }
+
+    /** A closed case keeps the verdict of the deadlines it ran under, so old periods hold when the targets change. */
+    public function test_the_overview_judges_closed_cases_by_their_stored_deadlines(): void
+    {
+        $this->actingAs($this->super());
+
+        // Ran under 4 working hours to close and 120 minutes to take: taken 08:30, closed 10:00
+        Ticket::factory()->create([
+            'priority' => 'critical', 'status' => 'completed',
+            'created_at' => '2026-01-14 08:00:00', 'responded_at' => '2026-01-14 08:30:00', 'resolved_at' => '2026-01-14 10:00:00',
+            'sla_response_due_at' => '2026-01-14 10:00:00', 'sla_resolve_due_at' => '2026-01-14 12:30:00',
+        ]);
+        // Tightened afterwards to 1 hour to close and 15 minutes to take
+        SlaTarget::create(['scope' => SlaScope::Priority->value, 'match_value' => 'critical', 'resolve_hours' => 1]);
+        AppSetting::put(TicketSla::RESPONSE_KEY, '15');
+        TicketSla::flush();
+
+        $this->getJson('/api/tickets/summary')->assertOk()
+            ->assertJsonPath('sla_met_pct', 100)
+            ->assertJsonPath('response_sla_met_pct', 100);
+    }
+
+    /** Like the reports: a case with no deadline on record has nothing to be measured against. */
+    public function test_the_overview_leaves_out_a_closed_case_with_no_deadline_on_record(): void
+    {
+        $this->actingAs($this->super());
+
+        Ticket::factory()->create([
+            'priority' => 'critical', 'status' => 'completed',
+            'created_at' => '2026-01-14 08:00:00', 'responded_at' => '2026-01-14 08:30:00', 'resolved_at' => '2026-01-14 10:00:00',
+        ]);
+
+        $this->getJson('/api/tickets/summary')->assertOk()
+            ->assertJsonPath('sla_met_pct', null)
+            ->assertJsonPath('response_sla_met_pct', null);
     }
 
     public function test_response_sla_met_pct_uses_business_time(): void
@@ -90,12 +135,12 @@ class TicketSlaTest extends TestCase
 
         // Medium response target = 120 working minutes.
         // Filed Friday 16:30, taken Monday 08:03 → only 33 working minutes → met.
-        Ticket::factory()->create([
+        $this->stamped([
             'status' => 'in_progress',
             'created_at' => '2026-01-09 16:30:00', 'responded_at' => '2026-01-12 08:03:00',
         ]);
         // Filed Wednesday 08:00, taken 11:00 → 180 working minutes → missed.
-        Ticket::factory()->create([
+        $this->stamped([
             'status' => 'in_progress',
             'created_at' => '2026-01-14 08:00:00', 'responded_at' => '2026-01-14 11:00:00',
         ]);
@@ -190,7 +235,8 @@ class TicketSlaTest extends TestCase
             ->assertJsonCount(6, 'flow');
     }
 
-    public function test_summary_reads_request_types_in_one_query(): void
+    /** The stored deadlines already carry each case's target, so no request type is looked up, per case or at all. */
+    public function test_summary_looks_up_no_request_types(): void
     {
         $this->actingAs($this->super());
         Ticket::factory()->count(5)->create([
@@ -201,7 +247,7 @@ class TicketSlaTest extends TestCase
         $this->getJson('/api/tickets/summary')->assertOk();
         $lookups = collect(DB::getQueryLog())->filter(fn (array $q) => str_contains($q['query'], 'service_requests'));
 
-        $this->assertCount(1, $lookups);
+        $this->assertCount(0, $lookups);
     }
 
     public function test_period_sla_counts_like_the_overview_report_and_splits_by_source(): void
@@ -303,18 +349,43 @@ class TicketSlaTest extends TestCase
     public function test_completed_ticket_reports_the_final_verdict(): void
     {
         // Critical filed 08:00 Wednesday → business due 12:00 the same day.
+        $dues = ['sla_response_due_at' => '2026-01-14 10:00:00', 'sla_resolve_due_at' => '2026-01-14 12:00:00'];
         $met = TicketSla::forTicket(Ticket::factory()->make([
             'status' => 'completed', 'priority' => 'critical',
-            'created_at' => '2026-01-14 08:00:00', 'resolved_at' => '2026-01-14 10:00:00',
+            'created_at' => '2026-01-14 08:00:00', 'resolved_at' => '2026-01-14 10:00:00', ...$dues,
         ]));
         $this->assertSame('met', $met['state']);
         $this->assertSame(100, $met['pct_elapsed']);
 
         $missed = TicketSla::forTicket(Ticket::factory()->make([
             'status' => 'completed', 'priority' => 'critical',
-            'created_at' => '2026-01-14 08:00:00', 'resolved_at' => '2026-01-14 13:00:00',
+            'created_at' => '2026-01-14 08:00:00', 'resolved_at' => '2026-01-14 13:00:00', ...$dues,
         ]));
         $this->assertSame('missed', $missed['state']);
+    }
+
+    /** The list badge, the drawer and the monitor read a closed case the way the reports do. */
+    public function test_a_closed_case_keeps_its_verdict_and_deadlines_when_the_targets_change(): void
+    {
+        $ticket = Ticket::factory()->make([
+            'status' => 'completed', 'priority' => 'critical',
+            'created_at' => '2026-01-14 08:00:00', 'responded_at' => '2026-01-14 08:30:00', 'resolved_at' => '2026-01-14 10:00:00',
+            'sla_response_due_at' => '2026-01-14 10:00:00', 'sla_resolve_due_at' => '2026-01-14 12:30:00',
+        ]);
+        SlaTarget::create(['scope' => SlaScope::Priority->value, 'match_value' => 'critical', 'resolve_hours' => 1]);
+        AppSetting::put(TicketSla::RESPONSE_KEY, '15');
+        TicketSla::flush();
+
+        $sla = TicketSla::forTicket($ticket);
+        $this->assertSame('met', $sla['state']);
+        $this->assertSame(Carbon::parse('2026-01-14 12:30:00')->toIso8601String(), $sla['resolve_due_at']);
+        $this->assertSame(Carbon::parse('2026-01-14 10:00:00')->toIso8601String(), $sla['response_due_at']);
+
+        // No deadline on record: nothing to judge, as in the reports
+        $this->assertNull(TicketSla::forTicket(Ticket::factory()->make([
+            'status' => 'completed', 'priority' => 'critical',
+            'created_at' => '2026-01-14 08:00:00', 'resolved_at' => '2026-01-14 10:00:00',
+        ])));
     }
 
     public function test_canceled_ticket_has_no_sla(): void

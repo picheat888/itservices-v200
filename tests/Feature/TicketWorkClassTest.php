@@ -309,14 +309,14 @@ class TicketWorkClassTest extends TestCase
         $this->workRule('hardware', 'repair_internal', 240);
         $staff = $this->itStaff();
 
-        // งานปกติที่ปิดทันเวลา เทียบกับเดดไลน์ที่คำนวณสด ไม่ใช่คอลัมน์ที่เก็บไว้
+        // งานปกติที่ปิดทันเวลา เทียบกับเดดไลน์ที่เก็บไว้ในเคส
         $standard = Ticket::factory()->create(['category' => 'hardware',
             'status' => TicketStatus::Completed,
             'priority' => TicketPriority::Low,
             'created_at' => now()->subDays(20),
         ]);
         $standardDue = TicketSla::resolveDueAt($standard);
-        $standard->update(['resolved_at' => $standardDue->copy()->subHour()]);
+        $standard->update(['resolved_at' => $standardDue->copy()->subHour(), 'sla_resolve_due_at' => $standardDue]);
 
         // งานซ่อมที่ปิดช้ากว่าเดดไลน์ 240 ชั่วโมงของมันเอง — ต้องไม่ไปฉุด SLA ของงานปกติ
         $repair = Ticket::factory()->create(['category' => 'hardware',
@@ -325,7 +325,7 @@ class TicketWorkClassTest extends TestCase
             'created_at' => now()->subDays(50),
         ]);
         $repairDue = TicketSla::resolveDueAt($repair);
-        $repair->update(['resolved_at' => $repairDue->copy()->addHour()]);
+        $repair->update(['resolved_at' => $repairDue->copy()->addHour(), 'sla_resolve_due_at' => $repairDue]);
 
         $body = $this->actingAs($staff)->getJson('/api/tickets/summary')->assertOk()->json();
 

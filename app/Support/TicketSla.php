@@ -557,6 +557,9 @@ class TicketSla
     /**
      * Both SLA clocks of one ticket and the state of the one that matters now; null for canceled tickets.
      *
+     * A completed ticket is judged by the deadlines stored on it, as the reports judge it, so changing
+     * the targets later never flips its verdict; with no resolve deadline on record it has none.
+     *
      * @return array{response_due_at: string, resolve_due_at: string, state: string, pct_elapsed: int, clock: string}|null
      */
     public static function forTicket(Ticket $ticket): ?array
@@ -567,17 +570,16 @@ class TicketSla
 
         $target = self::targetFor($ticket);
         $clock = $target['clock'];
+
+        if ($ticket->status === TicketStatus::Completed) {
+            return self::closedVerdict($ticket, $clock);
+        }
+
         $responseTarget = self::responseMinutes();
         $resolveTarget = $target['hours'] * 60;
         // The response clock is always business time: one system-wide target, never a rule row
         $responseDue = self::addBusinessMinutes($ticket->created_at, $responseTarget);
         $resolveDue = self::addMinutesOn(self::resolveStart($ticket), $resolveTarget, $clock);
-
-        if ($ticket->status === TicketStatus::Completed && $ticket->resolved_at !== null) {
-            $state = $ticket->resolved_at->lessThanOrEqualTo($resolveDue) ? 'met' : 'missed';
-
-            return self::payload($responseDue, $resolveDue, $state, 100, $clock);
-        }
 
         // The running clock: response while open, resolution after that
         $responseActive = $ticket->responded_at === null && $ticket->status === TicketStatus::Open;
@@ -594,6 +596,24 @@ class TicketSla
         $state = now()->greaterThan($due) ? 'over_sla' : ($pct >= self::NEAR_DUE_PCT ? 'near_due' : 'on_track');
 
         return self::payload($responseDue, $resolveDue, $state, $pct, $clock);
+    }
+
+    /**
+     * A completed ticket's verdict from its stored deadlines; null without a resolve deadline or a close time.
+     *
+     * @return array{response_due_at: string, resolve_due_at: string, state: string, pct_elapsed: int, clock: string}|null
+     */
+    private static function closedVerdict(Ticket $ticket, TicketSlaClock $clock): ?array
+    {
+        $resolveDue = $ticket->sla_resolve_due_at;
+        if ($resolveDue === null || $ticket->resolved_at === null) {
+            return null;
+        }
+
+        $responseDue = $ticket->sla_response_due_at ?? self::addBusinessMinutes($ticket->created_at, self::responseMinutes());
+        $state = $ticket->resolved_at->lessThanOrEqualTo($resolveDue) ? 'met' : 'missed';
+
+        return self::payload($responseDue, $resolveDue, $state, 100, $clock);
     }
 
     /**

@@ -143,8 +143,8 @@ class MonitorBoardServiceTest extends TestCase
         $this->overdueInProgress($staff);
         $this->calmInProgress($staff);
         // Closed today on time, closed today late, closed yesterday, canceled today
-        Ticket::factory()->create(['status' => 'completed', 'priority' => 'low', 'created_at' => '2026-01-14 08:00:00', 'responded_at' => '2026-01-14 08:10:00', 'resolved_at' => '2026-01-14 09:00:00']);
-        Ticket::factory()->create(['status' => 'completed', 'priority' => 'critical', 'created_at' => '2026-01-12 08:00:00', 'responded_at' => '2026-01-12 08:10:00', 'resolved_at' => '2026-01-14 11:00:00']);
+        Ticket::factory()->create(['status' => 'completed', 'priority' => 'low', 'created_at' => '2026-01-14 08:00:00', 'responded_at' => '2026-01-14 08:10:00', 'resolved_at' => '2026-01-14 09:00:00', 'sla_resolve_due_at' => '2026-01-21 08:10:00']);
+        Ticket::factory()->create(['status' => 'completed', 'priority' => 'critical', 'created_at' => '2026-01-12 08:00:00', 'responded_at' => '2026-01-12 08:10:00', 'resolved_at' => '2026-01-14 11:00:00', 'sla_resolve_due_at' => '2026-01-12 12:10:00']);
         Ticket::factory()->create(['status' => 'completed', 'priority' => 'low', 'created_at' => '2026-01-13 08:00:00', 'responded_at' => '2026-01-13 08:10:00', 'resolved_at' => '2026-01-13 15:00:00']);
         Ticket::factory()->create(['status' => 'canceled', 'priority' => 'low', 'created_at' => '2026-01-14 08:00:00', 'resolved_at' => '2026-01-14 09:00:00']);
 

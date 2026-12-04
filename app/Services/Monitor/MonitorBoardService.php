@@ -119,7 +119,7 @@ class MonitorBoardService
             'overdue_resolve' => $overdue->where('clock', 'resolve')->count(),
             'near_due' => $entries->where('group', 'near')->count(),
             'closed_today' => $closedToday->count(),
-            'closed_today_met' => $closedToday->filter(fn (Ticket $t) => TicketSla::forTicket($t)['state'] === 'met')->count(),
+            'closed_today_met' => $closedToday->filter(fn (Ticket $t) => (TicketSla::forTicket($t)['state'] ?? null) === 'met')->count(),
         ];
     }
 

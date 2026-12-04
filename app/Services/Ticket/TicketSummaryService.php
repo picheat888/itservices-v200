@@ -6,7 +6,6 @@ namespace App\Services\Ticket;
 
 use App\Enums\Ticket\SlaScope;
 use App\Enums\Ticket\TicketCategory;
-use App\Enums\Ticket\TicketSlaClock;
 use App\Enums\Ticket\TicketSource;
 use App\Enums\Ticket\TicketStatus;
 use App\Enums\Ticket\TicketWorkClass;
@@ -219,7 +218,9 @@ class TicketSummaryService
 
     /**
      * Resolve and response SLA percentages and the average time to take, over lean rows: completed
-     * tickets resolved, and tickets first responded, in either window. Each due date is worked out once.
+     * tickets resolved, and tickets first responded, in either window. Each case is judged by the
+     * deadlines stored on it, as the reports judge it, so a later change to the targets leaves a
+     * closed case as it was; a case with no deadline on record is not measured.
      *
      * @param  array<string, int>  $w
      * @return array<string, ?int>
@@ -232,38 +233,35 @@ class TicketSummaryService
                 $tally["{$bucket}_{$window}"] = ['met' => 0, 'total' => 0];
             }
         }
-        $resp = ['cur' => ['met' => 0, 'total' => 0, 'sum' => 0], 'prev' => ['met' => 0, 'total' => 0, 'sum' => 0]];
-        $responseMinutes = TicketSla::responseMinutes();
-        $targets = [];
+        // total/met: cases with a response deadline on record; taken/sum: every case taken, for the average
+        $resp = ['cur' => ['met' => 0, 'total' => 0, 'taken' => 0, 'sum' => 0], 'prev' => ['met' => 0, 'total' => 0, 'taken' => 0, 'sum' => 0]];
         $repairClass = [];
 
         foreach ($this->slaRows($w) as $t) {
             $created = strtotime($t->created_at);
             $responded = $t->responded_at === null ? null : strtotime($t->responded_at);
             $resolved = $t->resolved_at === null ? null : strtotime($t->resolved_at);
+            $resolveDue = $t->sla_resolve_due_at === null ? null : strtotime($t->sla_resolve_due_at);
+            $responseDue = $t->sla_response_due_at === null ? null : strtotime($t->sla_response_due_at);
 
-            if ($t->status === TicketStatus::Completed->value && $resolved !== null) {
+            if ($t->status === TicketStatus::Completed->value && $resolved !== null && $resolveDue !== null) {
                 $window = $this->windowsOf($resolved, $w);
                 if ($window !== []) {
-                    $key = "{$t->request_type}|{$t->category}|{$t->work_class}|{$t->priority}";
-                    $target = $targets[$key] ??= TicketSla::targetForValues($t->request_type, $t->category, $t->work_class, $t->priority);
-                    $due = TicketSla::addMinutesToTimestamp($responded ?? $created, $target['hours'] * 60, $target['clock']);
                     $bucket = ($repairClass[$t->work_class] ??= $t->work_class !== null && TicketWorkClass::from($t->work_class)->isRepair()) ? 'repair' : 'standard';
                     foreach ($window as $name) {
                         $tally["{$bucket}_{$name}"]['total']++;
-                        $tally["{$bucket}_{$name}"]['met'] += $resolved <= $due ? 1 : 0;
+                        $tally["{$bucket}_{$name}"]['met'] += $resolved <= $resolveDue ? 1 : 0;
                     }
                 }
             }
 
             if ($responded !== null) {
-                $window = $this->windowsOf($responded, $w);
-                if ($window !== []) {
-                    $due = TicketSla::addMinutesToTimestamp($created, $responseMinutes, TicketSlaClock::Business);
-                    foreach ($window as $name) {
+                foreach ($this->windowsOf($responded, $w) as $name) {
+                    $resp[$name]['taken']++;
+                    $resp[$name]['sum'] += (($responded - $created) * 1_000_000) / 60_000_000;
+                    if ($responseDue !== null) {
                         $resp[$name]['total']++;
-                        $resp[$name]['met'] += $responded <= $due ? 1 : 0;
-                        $resp[$name]['sum'] += (($responded - $created) * 1_000_000) / 60_000_000;
+                        $resp[$name]['met'] += $responded <= $responseDue ? 1 : 0;
                     }
                 }
             }
@@ -273,8 +271,8 @@ class TicketSummaryService
             'standard_cur_pct' => $this->percent($tally['standard_cur']), 'standard_prev_pct' => $this->percent($tally['standard_prev']),
             'repair_cur_pct' => $this->percent($tally['repair_cur']), 'repair_prev_pct' => $this->percent($tally['repair_prev']),
             'response_cur_pct' => $this->percent($resp['cur']), 'response_prev_pct' => $this->percent($resp['prev']),
-            'avg_cur' => $resp['cur']['total'] === 0 ? null : (int) round($resp['cur']['sum'] / $resp['cur']['total']),
-            'avg_prev' => $resp['prev']['total'] === 0 ? null : (int) round($resp['prev']['sum'] / $resp['prev']['total']),
+            'avg_cur' => $resp['cur']['taken'] === 0 ? null : (int) round($resp['cur']['sum'] / $resp['cur']['taken']),
+            'avg_prev' => $resp['prev']['taken'] === 0 ? null : (int) round($resp['prev']['sum'] / $resp['prev']['taken']),
         ];
     }
 
@@ -286,10 +284,9 @@ class TicketSummaryService
     {
         $from = $this->at($w['ps']);
         $to = $this->at($w['ce']);
-        $requestType = '(select r.type from service_requests r where r.ticket_id = tickets.id order by r.id limit 1)';
 
         return $this->tickets()
-            ->selectRaw("status, created_at, responded_at, resolved_at, category, priority, work_class, {$requestType} as request_type")
+            ->selectRaw('status, created_at, responded_at, resolved_at, work_class, sla_response_due_at, sla_resolve_due_at')
             ->where(fn (Builder $q) => $q
                 ->where(fn (Builder $r) => $r->where('status', TicketStatus::Completed->value)->whereBetween('resolved_at', [$from, $to]))
                 ->orWhereBetween('responded_at', [$from, $to]))
