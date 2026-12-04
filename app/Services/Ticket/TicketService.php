@@ -52,19 +52,15 @@ class TicketService
                 'assignee_id' => null,
             ]);
 
-            // SLA deadlines stored for SQL sorting; resolution uses the medium fallback until a priority is set
-            $ticket->update([
-                'sla_response_due_at' => TicketSla::responseDueAt($ticket),
-                'sla_resolve_due_at' => TicketSla::resolveDueAt($ticket),
-            ]);
+            // SLA deadlines and their targets stored; resolution uses the medium fallback until a priority is set
+            $ticket->update([...TicketSla::responseStamp($ticket), ...TicketSla::resolveStamp($ticket)]);
 
             return $ticket;
         }, 3);
 
         $this->announceToTakers($ticket, $this->takersFor($ticket));
 
-        // Email the requester a confirmation carrying the case number for reference. A
-        // requester with no address anywhere is logged as skipped, not dropped in silence.
+        // Confirmation mail with the case number; no address anywhere is logged as skipped
         $this->email->sendTemplate(
             'ticket.created',
             $this->ownerEmail($ticket),
@@ -130,9 +126,7 @@ class TicketService
             },
         );
 
-        // Tell the owner their case is now in someone's hands — by bell and by mail. The
-        // requester used to hear nothing between filing and closing: the two mails they got
-        // were "we have it" and "it is done", with the whole middle silent.
+        // Tell the owner their case is now in someone's hands, by bell and by mail
         $this->ownerUser($ticket)?->notify(new TicketOwnerNotification($ticket->fresh(), 'taken', $staff->name));
         $this->emailOwner($ticket, 'ticket.owner_taken', ['ticket.assignee' => e((string) $staff->name)]);
 
@@ -174,8 +168,7 @@ class TicketService
             'reference.id' => (string) $ticket->ticket_no,
             ...$this->staffVars($ticket),
         ], $this->staffUrl($ticket), 'Open the case', $staff->name);
-        // Tell the owner their case is now in someone's hands. Same news as take() from
-        // where they sit — who picked it up is IT's business, that somebody has is theirs.
+        // Tell the owner their case is now in someone's hands, as take() does
         $this->ownerUser($ticket)?->notify(new TicketOwnerNotification($ticket->fresh(), 'taken', $staff->name));
         $this->emailOwner($ticket, 'ticket.owner_taken', ['ticket.assignee' => e((string) $staff->name)]);
 
@@ -197,8 +190,7 @@ class TicketService
             fn (): array => ['assignee_id' => $staff->id],
         );
 
-        // The hand-over goes on the case's own timeline, so whoever opens it later sees who
-        // held it before — the audit log was the only trace, and only administrators read it.
+        // The hand-over goes on the case's own timeline, so a later reader sees who held it before
         $ticket->updates()->create([
             'user_id' => $actor?->id,
             'author_name' => (string) ($actor?->name ?? $fromName ?? ''),
@@ -207,8 +199,7 @@ class TicketService
             'meta' => ['from' => $fromName, 'from_th' => $previous?->name_th, 'to' => (string) $staff->name, 'to_th' => $staff->name_th],
         ]);
 
-        // The technician it was taken from hears where it went — unless they passed it on
-        // themselves.
+        // The technician it was taken from hears where it went, unless they passed it on themselves
         if ($previous !== null && $previous->id !== $actor?->id) {
             $previous->notify(new TicketForwardedAwayNotification($ticket->fresh(), (string) $staff->name, $actor?->name));
         }
@@ -222,9 +213,7 @@ class TicketService
             'from.name' => e($fromName ?? '—'),
             'reference.id' => $ticket->ticket_no,
         ], $this->staffUrl($ticket), 'Open the case', $staff->name);
-        // Tell the owner who is responsible for their case now. Its own template rather than
-        // reusing the "somebody has it" one: the requester may have been talking to the
-        // previous technician, and the mail has to name both ends of the handover.
+        // Tell the owner who is responsible now; its own template names both ends of the handover
         $this->ownerUser($ticket)?->notify(new TicketOwnerNotification($ticket->fresh(), 'forwarded', $staff->name));
         $this->emailOwner($ticket, 'ticket.owner_forwarded', [
             'ticket.assignee' => e((string) $staff->name),
@@ -250,18 +239,14 @@ class TicketService
      */
     private function deadlineOnResponse(Ticket $ticket, ?TicketPriority $priority, CarbonInterface $respondedAt): array
     {
-        // targetFor()/resolveDueAt() อ่านค่าจากโมเดล และ $ticket ยังถือค่าเก่าอยู่ (priority
-        // มักยังว่าง, responded_at ยังเป็น null) การ update() ของผู้เรียกกำลังจะเขียนสองค่านี้
-        // ลงแถวเดียวกันอยู่แล้ว การเซ็ตไว้ในหน่วยความจำก่อน (ยังไม่บันทึกเอง) ทำให้
-        // resolveDueAt() เห็นเคสอย่างที่มันกำลังจะเป็น เดดไลน์ที่ได้จึงเป็นใบเดียวกับที่
-        // resolveDueAt($ticket) สด ๆ จะอ่านกลับมาทีหลัง ไม่ใช่การคำนวณรอบสองที่อาจเพี้ยนไป
+        // Set in memory first so the stamp sees the case as the caller's update() is about to save it
         if ($priority !== null) {
             $ticket->priority = $priority;
         }
         $ticket->responded_at = $respondedAt;
 
         return [
-            'sla_resolve_due_at' => TicketSla::resolveDueAt($ticket),
+            ...TicketSla::resolveStamp($ticket),
             'sla_resolve_alert_level' => null,
         ];
     }
@@ -297,10 +282,8 @@ class TicketService
     /**
      * จัดประเภทลักษณะงานของเคสที่กำลังทำอยู่ และคำนวณเดดไลน์ใหม่ตามนั้น
      *
-     * นี่คือจุดที่คนถือเคสขยับเดดไลน์ของตัวเองได้ ซึ่งเป็นสิ่งที่ Pending เคยทำแล้วถูกถอนออก
-     * ความต่างคือ Pending ให้หยุดนาฬิกาได้เท่าไหร่ก็ได้โดยคนถือเคสเป็นคนกำหนด ส่วนอันนี้
-     * ให้เลือกป้ายจากลิสต์ตายตัวที่ super admin เป็นเจ้าของตัวเลขทุกตัวและอนุมัติไว้ล่วงหน้า
-     * ทุกครั้งที่เปลี่ยนจึงต้องมีเหตุผล และเหตุผลนั้นไปอยู่บนไทม์ไลน์ที่ผู้แจ้งเห็น
+     * นี่คือจุดที่คนถือเคสขยับเดดไลน์ของตัวเองได้ โดยเลือกจากลิสต์ลักษณะงานที่ super admin
+     * เป็นเจ้าของตัวเลขทุกตัว ทุกครั้งที่เปลี่ยนจึงต้องมีเหตุผล และเหตุผลนั้นไปอยู่บนไทม์ไลน์ที่ผู้แจ้งเห็น
      *
      * เดดไลน์แก้ไขนับจากเวลารับเคส (responded_at ถ้ามี ไม่งั้น created_at) ตาม TicketSla::resolveStart
      *
@@ -314,10 +297,9 @@ class TicketService
         $ticket->update(['work_class' => $class]);
         $ticket = $ticket->fresh();
 
-        // คำนวณก่อนปิด timestamps เสมอ — usesTimestamps()=false ทำให้ cast ของ
-        // created_at เป็น Carbon หายไปด้วย ซึ่งเลขคณิตเวลาทำการต้องใช้มัน
+        // Compute before timestamps=false, which also drops the created_at cast
         $dues = [
-            'sla_resolve_due_at' => TicketSla::resolveDueAt($ticket),
+            ...TicketSla::resolveStamp($ticket),
             // เดดไลน์ขยับแล้ว สถานะการเตือนที่ค้างอยู่ต้องประเมินใหม่
             'sla_resolve_alert_level' => null,
         ];

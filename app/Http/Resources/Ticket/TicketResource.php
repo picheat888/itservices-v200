@@ -108,11 +108,18 @@ class TicketResource extends JsonResource
     }
 
     /**
-     * @return array{hours: int, scope: ?string, value: ?string, clock: string}
+     * The close target: today's rules while the case is open, the same ones its running clock counts
+     * against; once closed, the target stored with its deadline (null when none was stored).
+     *
+     * @return array{hours: int, scope: ?string, value: ?string, clock: string}|null
      */
-    private function slaTarget(): array
+    private function slaTarget(): ?array
     {
-        return self::targetPayload(TicketSla::targetFor($this->resource));
+        /** @var Ticket $ticket */
+        $ticket = $this->resource;
+        $target = in_array($ticket->status, TicketStatus::live(), true) ? TicketSla::targetFor($ticket) : TicketSla::storedTarget($ticket);
+
+        return $target === null ? null : self::targetPayload($target);
     }
 
     /** วันที่คาดว่าจะเสร็จ null เมื่อเคสปิดแล้วหรือยังไม่มีใครรับ */

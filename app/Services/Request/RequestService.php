@@ -24,6 +24,7 @@ use App\Models\User;
 use App\Models\Workflow\Workflow;
 use App\Services\Ticket\TicketService;
 use App\Support\RequestSchemas;
+use App\Support\TicketSla;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -120,24 +121,17 @@ class RequestService
             ]);
         }
 
-        // A reporting line that cannot carry the request — or a workflow step that names
-        // nobody — stops it here. Filing it anyway would skip the approval steps and hand
-        // it to IT as if everyone above had signed — see ChainBlockReason for the cases and why a line that
-        // simply lacks a rank is NOT one of them. The code travels to the SPA, which
-        // writes it out in the reader's language.
+        // A reporting line or workflow step that cannot carry the request stops it here (ChainBlockReason)
         $block = $this->resolver->blockReason($workflow, $employee);
         if ($block !== null) {
             throw ValidationException::withMessages(['requester' => [$block->value, $block->message()]]);
         }
 
-        // Keep only the keys this type's schema knows about, then snapshot the
-        // human-readable form (labels + resolved source names) under _display —
-        // the detail view renders point-in-time labels, never re-resolved ids.
+        // Keep only the schema's keys, and snapshot the readable form under _display
         $submitted = $this->castReferences($type, array_intersect_key($data['fields'] ?? [], array_flip(RequestSchemas::keys($type))));
         $display = $this->buildDisplayRows($type, $submitted);
 
-        // Every reference moves into its own foreign-keyed column; the json keeps
-        // what has no table behind it, plus the snapshot.
+        // Every reference moves into its own foreign-keyed column; the json keeps the rest
         [$references, $fields] = $this->splitReferences($type, $submitted);
         $fields['_display'] = $display;
 
@@ -153,37 +147,25 @@ class RequestService
                 'employee_id' => $employee->id,
                 'requester_name' => $employee->name,
                 'department_name' => $employee->department?->name,
-                // Composed here, never taken from the client. The wizard used to render
-                // "Request: Mail group" / "คำขอ: กลุ่มเมล" in the requester's own language and
-                // post that, and this column is what the case subject, the approval email and
-                // the search box read — so all three spoke the requester's language instead of
-                // the reader's. One canonical string; the SPA writes its own wording from
-                // `type` for whoever is looking.
+                // Composed here in one canonical language; the SPA words it from `type` for each reader
                 'title' => self::canonicalTitle($type, $origin, $employee->name),
                 'reason' => $data['reason'],
                 'fields' => $fields,
                 'status' => RequestStatus::Pending->value,
-                // Filing is the first movement; the activity feed orders on this column, and
-                // nothing else stored says when a request last moved (updated_at bumps on any
-                // write at all, and a rung signed mid-chain never touches this row).
+                // Filing is the first movement; the activity feed orders on this column
                 'last_activity_at' => now(),
                 ...$references,
             ]);
 
-            // Inside the transaction with the row: a service that requires a file was
-            // validated on the files that arrived, so the request must not survive
-            // without them. (Binaries written before a rollback are orphaned on disk,
-            // which costs nothing — no row points at them.)
+            // Inside the transaction: a request that requires a file must not survive without it
             $this->attachments->store($request, $data['files'] ?? []);
 
-            // The resolver looks resources up by their schema key, so it sees the
-            // whole submitted set — column-backed or not.
+            // The resolver looks resources up by schema key, so it sees the whole submitted set
             foreach ($this->resolver->resolve($workflow, $employee, $submitted) as $row) {
                 $request->approvals()->create($row);
             }
 
-            // Everything may have been skipped (no manager + no owner): the
-            // request finalizes on the spot instead of waiting on nobody.
+            // Everything may have been skipped: the request finalizes on the spot
             if ($this->activateNextApproval($request) === null) {
                 $this->finalize($request);
             }
@@ -223,8 +205,7 @@ class RequestService
             if ($next === null) {
                 $this->finalize($fresh);
             } else {
-                // finalize() stamps the rest; a signature that only advances the chain has to
-                // stamp for itself, or the feed would never show it.
+                // finalize() stamps the rest; a signature that only advances the chain stamps for itself
                 $fresh->update(['last_activity_at' => now()]);
             }
 
@@ -403,10 +384,7 @@ class RequestService
                 'last_activity_at' => now(),
             ]);
 
-            // Nothing waits on anybody now. Left current, the step kept the request in the
-            // approver's "waiting on me" list, card and badge for good; back to waiting it
-            // reads like the steps after it — never reached. $wasCurrent keeps the old
-            // status in memory for the notification below.
+            // Nothing waits on anybody now: back to waiting, like the steps after it; $wasCurrent keeps the old status
             $fresh->approvals()
                 ->where('status', ApprovalStatus::Current->value)
                 ->update(['status' => ApprovalStatus::Waiting->value]);
@@ -432,8 +410,7 @@ class RequestService
             ->orderBy('position')
             ->first();
 
-        // became_current_at starts the clock we measure afterwards; there is no
-        // deadline to compare it against.
+        // became_current_at starts the clock measured afterwards; there is no deadline to compare
         $next?->update([
             'status' => ApprovalStatus::Current->value,
             'became_current_at' => now(),
@@ -472,16 +449,13 @@ class RequestService
 
         $employee = $request->employee;
         if ($employee === null) {
-            // The requester's employee record vanished mid-flight; the approval
-            // still completes — IT just won't get an auto-opened case.
+            // The requester's employee record vanished: the approval completes without an auto-opened case
             AuditLog::record('Auto-ticket skipped', $request->reference, ['reason' => 'requester employee record missing'], subject: $request);
 
             return;
         }
 
-        // A case for somebody who does not work here yet reads the same as any other once
-        // it is in the queue: a ticket has no field for where it came from, so the marker
-        // has to be in the words. Appended after the cut so a long title cannot eat it.
+        // A ticket has no field for a new hire, so the marker goes in the words, after the cut
         $marker = $this->newHireMarker($request);
         $subject = mb_substr("[{$request->reference}] {$request->title}", 0, 200 - mb_strlen($marker)).$marker;
 
@@ -493,6 +467,9 @@ class RequestService
         ], $employee);
 
         $request->update(['ticket_id' => $ticket->id]);
+        // The request type picks the close target, which the case could not see before the link
+        $ticket = $ticket->fresh();
+        $ticket->update(TicketSla::resolveStamp($ticket));
         $this->mirrorFilesOntoTicket($request, $ticket);
     }
 
@@ -544,9 +521,7 @@ class RequestService
             "Requester: {$request->requester_name}".($request->department_name ? " ({$request->department_name})" : ''),
         ];
 
-        // What this service actually asked for — device type, mailbox address, access
-        // level. A case that says only "Computer" sends the technician back to the request
-        // to find out which kind of machine.
+        // What this service asked for: a case that says only "Computer" sends the technician back
         foreach ($this->fieldLines($request) as $line) {
             $lines[] = $line;
         }

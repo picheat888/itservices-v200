@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Request\RequestStatus;
+use App\Enums\Ticket\SlaScope;
 use App\Enums\Ticket\TicketCategory;
 use App\Enums\Ticket\TicketSource;
 use App\Enums\Ticket\TicketStatus;
@@ -13,10 +14,12 @@ use App\Models\Permission\Role;
 use App\Models\Permission\RolePermission;
 use App\Models\Request\ServiceRequest;
 use App\Models\Settings\RequestOption;
+use App\Models\Settings\SlaTarget;
 use App\Models\User;
 use App\Models\Workflow\Workflow;
 use App\Services\Request\RequestService;
 use App\Services\Ticket\TicketService;
+use App\Support\TicketSla;
 use Database\Seeders\EmailTemplateSeeder;
 use Database\Seeders\EmployeePositionSeeder;
 use Database\Seeders\RequestOptionSeeder;
@@ -134,6 +137,22 @@ class RequestAutoTicketTest extends TestCase
      * the body. Nothing else on a ticket carries the request's origin — there is no field
      * for it, so it has to be in the words.
      */
+    /** The request type picks the close target, so the case stores that rule from the start, not the default. */
+    public function test_the_opened_case_stores_the_request_type_target(): void
+    {
+        SlaTarget::create(['scope' => SlaScope::RequestType->value, 'match_value' => 'computer', 'resolve_hours' => 72, 'clock' => 'calendar', 'enabled' => true]);
+        TicketSla::flush();
+        $request = $this->submitComputer();
+
+        $this->actingAs($this->bossUser)->postJson("/api/service-requests/{$request->id}/approve", $this->decision($request))->assertOk();
+
+        $ticket = $request->fresh()->ticket;
+        $this->assertSame('request_type', $ticket->sla_resolve_rule);
+        $this->assertSame('computer', $ticket->sla_resolve_rule_value);
+        $this->assertSame(72, $ticket->sla_resolve_hours);
+        $this->assertSame('calendar', $ticket->sla_resolve_clock);
+    }
+
     public function test_a_case_opened_for_a_new_hire_says_so_in_the_subject_and_the_body(): void
     {
         $newHire = Employee::create(['first_name' => 'Somchai', 'last_name' => 'Jaidee', 'manager_id' => $this->bossUser->employee_id]);

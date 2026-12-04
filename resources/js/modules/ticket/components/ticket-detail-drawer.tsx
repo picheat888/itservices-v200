@@ -14,9 +14,8 @@ import { useTabFreshness, type TabQuery } from '@/shared/hooks/use-tab-freshness
 import { countText } from '@/shared/lib/count-key';
 import { localPair } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
-import { REQUEST_TYPE_META } from '@/shared/lib/request-meta';
 import { cn } from '@/shared/lib/utils';
-import type { ServiceRequestType, Ticket, TicketAttachment, TicketStatus, TicketWorkClass } from '@/shared/types';
+import type { Ticket, TicketAttachment, TicketStatus, TicketWorkClass } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogContent, DialogFooterBar, focusDialogContentClass } from '@/shared/ui/dialog';
 import { useUiStore } from '@/stores/ui';
@@ -36,6 +35,7 @@ import {
     Zap,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { requestRuleLabel } from '../lib/sla-rule-label';
 import type { ResolveMode } from './resolve-ticket-modal';
 import { ticketActionFlags } from './ticket-actions';
 import { TICKET_WORK_CLASS_META, TicketPriorityBadge, TicketSlaBadge, TicketStatusBadge, ticketCategoryIcon } from './ticket-meta';
@@ -175,8 +175,7 @@ function slaTargetSource(target: NonNullable<Ticket['sla_target']>, t: (key: str
         return meta ? t('ticket_sla_target_repair').replace('{c}', t(meta.key)) : target.value;
     }
     if (target.scope === 'request_type' && target.value) {
-        const meta = REQUEST_TYPE_META[target.value as ServiceRequestType];
-        return meta ? t(meta.labelKey) : t('ticket_sla_target_request');
+        return requestRuleLabel(target.value, t);
     }
     if (target.scope === 'priority' && target.value) {
         return t('ticket_sla_target_priority');

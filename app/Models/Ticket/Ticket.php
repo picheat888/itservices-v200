@@ -38,6 +38,7 @@ class Ticket extends Model
         'requester_id', 'assignee_id', 'callback_phone', 'related_asset_id',
         'take_note', 'resolution', 'resolved_at', 'responded_at',
         'sla_response_due_at', 'sla_resolve_due_at',
+        'sla_response_minutes', 'sla_resolve_hours', 'sla_resolve_clock', 'sla_resolve_rule', 'sla_resolve_rule_value',
         'sla_response_alert_level', 'sla_resolve_alert_level',
     ];
 
@@ -62,6 +63,8 @@ class Ticket extends Model
             'responded_at' => 'datetime',
             'sla_response_due_at' => 'datetime',
             'sla_resolve_due_at' => 'datetime',
+            'sla_response_minutes' => 'integer',
+            'sla_resolve_hours' => 'integer',
         ];
     }
 

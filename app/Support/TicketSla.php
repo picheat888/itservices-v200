@@ -555,6 +555,56 @@ class TicketSla
     }
 
     /**
+     * The take deadline with the target it was counted from, as the ticket stores them.
+     *
+     * @return array{sla_response_due_at: Carbon, sla_response_minutes: int}
+     */
+    public static function responseStamp(Ticket $ticket): array
+    {
+        $minutes = self::responseMinutes();
+
+        return ['sla_response_due_at' => self::addBusinessMinutes($ticket->created_at, $minutes), 'sla_response_minutes' => $minutes];
+    }
+
+    /**
+     * The close deadline with the target, clock and rule it was counted from, as the ticket stores them.
+     * A closed case keeps the last of these written while it was open.
+     *
+     * @return array{sla_resolve_due_at: Carbon, sla_resolve_hours: int, sla_resolve_clock: string, sla_resolve_rule: ?string, sla_resolve_rule_value: ?string}
+     */
+    public static function resolveStamp(Ticket $ticket): array
+    {
+        $target = self::targetFor($ticket);
+
+        return [
+            'sla_resolve_due_at' => self::addMinutesOn(self::resolveStart($ticket), $target['hours'] * 60, $target['clock']),
+            'sla_resolve_hours' => $target['hours'],
+            'sla_resolve_clock' => $target['clock']->value,
+            'sla_resolve_rule' => $target['scope']?->value,
+            'sla_resolve_rule_value' => $target['value'],
+        ];
+    }
+
+    /**
+     * The close target stored on the ticket, in targetFor()'s shape; null for a ticket never stamped.
+     *
+     * @return array{hours: int, scope: ?SlaScope, value: ?string, clock: TicketSlaClock}|null
+     */
+    public static function storedTarget(Ticket $ticket): ?array
+    {
+        if ($ticket->sla_resolve_hours === null) {
+            return null;
+        }
+
+        return [
+            'hours' => $ticket->sla_resolve_hours,
+            'scope' => SlaScope::tryFrom((string) $ticket->sla_resolve_rule),
+            'value' => $ticket->sla_resolve_rule_value,
+            'clock' => TicketSlaClock::tryFrom((string) $ticket->sla_resolve_clock) ?? TicketSlaClock::Business,
+        ];
+    }
+
+    /**
      * Both SLA clocks of one ticket and the state of the one that matters now; null for canceled tickets.
      *
      * A completed ticket is judged by the deadlines stored on it, as the reports judge it, so changing
@@ -568,13 +618,12 @@ class TicketSla
             return null;
         }
 
-        $target = self::targetFor($ticket);
-        $clock = $target['clock'];
-
         if ($ticket->status === TicketStatus::Completed) {
-            return self::closedVerdict($ticket, $clock);
+            return self::closedVerdict($ticket);
         }
 
+        $target = self::targetFor($ticket);
+        $clock = $target['clock'];
         $responseTarget = self::responseMinutes();
         $resolveTarget = $target['hours'] * 60;
         // The response clock is always business time: one system-wide target, never a rule row
@@ -603,15 +652,17 @@ class TicketSla
      *
      * @return array{response_due_at: string, resolve_due_at: string, state: string, pct_elapsed: int, clock: string}|null
      */
-    private static function closedVerdict(Ticket $ticket, TicketSlaClock $clock): ?array
+    private static function closedVerdict(Ticket $ticket): ?array
     {
         $resolveDue = $ticket->sla_resolve_due_at;
         if ($resolveDue === null || $ticket->resolved_at === null) {
             return null;
         }
 
-        $responseDue = $ticket->sla_response_due_at ?? self::addBusinessMinutes($ticket->created_at, self::responseMinutes());
+        $responseDue = $ticket->sla_response_due_at
+            ?? self::addBusinessMinutes($ticket->created_at, $ticket->sla_response_minutes ?? self::responseMinutes());
         $state = $ticket->resolved_at->lessThanOrEqualTo($resolveDue) ? 'met' : 'missed';
+        $clock = self::storedTarget($ticket)['clock'] ?? self::targetFor($ticket)['clock'];
 
         return self::payload($responseDue, $resolveDue, $state, 100, $clock);
     }

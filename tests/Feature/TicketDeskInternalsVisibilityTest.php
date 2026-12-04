@@ -7,6 +7,7 @@ use App\Models\Employee\Employee;
 use App\Models\Permission\RolePermission;
 use App\Models\Ticket\Ticket;
 use App\Models\User;
+use App\Support\TicketSla;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -129,7 +130,8 @@ class TicketDeskInternalsVisibilityTest extends TestCase
     public function test_whoever_can_take_a_case_is_sent_both(): void
     {
         $staff = $this->user(['tickets.resolve', 'tickets.view_all', 'tickets.level_hardware']);
-        Ticket::factory()->create(['category' => 'hardware', 'priority' => 'critical']);
+        $ticket = Ticket::factory()->create(['category' => 'hardware', 'priority' => 'critical']);
+        $ticket->update(TicketSla::resolveStamp($ticket));
         $this->actingAs($staff);
 
         $this->getJson('/api/tickets')

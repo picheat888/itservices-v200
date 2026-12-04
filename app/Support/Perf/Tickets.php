@@ -113,13 +113,16 @@ class Tickets implements PerfStep
         return $this->employees[0];
     }
 
-    /** @return array{0: CarbonImmutable, 1: CarbonImmutable} response and resolve deadlines from the real SLA rules */
+    /** @return array{0: CarbonImmutable, 1: CarbonImmutable, 2: array<string, int|string|null>} response and resolve deadlines from the real SLA rules, and the targets they came from */
     private function deadlines(array $attrs, ?string $requestType): array
     {
         $ticket = (new Ticket)->forceFill($attrs);
         $ticket->setRelation('serviceRequest', $requestType === null ? null : (new ServiceRequest)->forceFill(['type' => $requestType]));
+        $response = TicketSla::responseStamp($ticket);
+        $resolve = TicketSla::resolveStamp($ticket);
+        $targets = ['sla_response_minutes' => $response['sla_response_minutes'], ...array_diff_key($resolve, ['sla_resolve_due_at' => true])];
 
-        return [CarbonImmutable::instance(TicketSla::responseDueAt($ticket)), CarbonImmutable::instance(TicketSla::resolveDueAt($ticket))];
+        return [CarbonImmutable::instance($response['sla_response_due_at']), CarbonImmutable::instance($resolve['sla_resolve_due_at']), $targets];
     }
 
     private function alertLevel(CarbonImmutable $start, CarbonImmutable $due, ?CarbonImmutable $doneAt): ?string
@@ -169,7 +172,7 @@ class Tickets implements PerfStep
         [$assigneeId, $assigneeName] = $takenAt ? $rng->pick($this->it) : [null, null];
 
         $attrs = ['created_at' => $created, 'responded_at' => $takenAt, 'priority' => $priority, 'work_class' => $workClass, 'category' => $category, 'status' => $takenAt ? 'in_progress' : 'open'];
-        [$responseDue, $resolveDue] = $this->deadlines($attrs, $plan['type'] ?? null);
+        [$responseDue, $resolveDue, $targets] = $this->deadlines($attrs, $plan['type'] ?? null);
 
         $resolvedAt = null;
         $status = $takenAt ? 'in_progress' : 'open';
@@ -231,6 +234,7 @@ class Tickets implements PerfStep
             'take_note' => $takenAt && $rng->chance(0.3) ? $rng->pick(self::TAKE_NOTES) : null, 'resolution' => $resolution, 'resolved_at' => $resolvedAt,
             'responded_at' => $takenAt, 'sla_response_due_at' => $responseDue, 'sla_resolve_due_at' => $resolveDue,
             'sla_response_alert_level' => $responseLevel, 'sla_resolve_alert_level' => $resolveLevel, 'created_at' => $created, 'updated_at' => $updatedAt,
+            ...$targets,
         ]));
         foreach ($updates as $u) {
             $sql->insert('ticket_updates', $this->fill('ticket_updates', [

@@ -296,6 +296,8 @@ class SlaTargetTest extends TestCase
     {
         $this->rule(SlaScope::RequestType, 'computer', 72);
         $ticket = $this->ticketFromRequest('computer', ['priority' => TicketPriority::Critical]);
+        // Stamped as the desk does whenever it writes the deadlines
+        $ticket->update(TicketSla::resolveStamp($ticket));
 
         $this->actingAs($this->staff())
             ->getJson("/api/tickets/{$ticket->id}")
@@ -316,6 +318,7 @@ class SlaTargetTest extends TestCase
             'work_class' => TicketWorkClass::RepairVendor,
             'priority' => TicketPriority::Critical,
         ]);
+        $ticket->update(TicketSla::resolveStamp($ticket));
 
         $this->actingAs($this->staff())
             ->getJson("/api/tickets/{$ticket->id}")
