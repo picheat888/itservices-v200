@@ -18,6 +18,8 @@ export const TABLE = 'border-border bg-card overflow-hidden rounded-lg border';
 export const ROW = 'border-border grid items-center gap-x-4 gap-y-2 border-t px-3.5 py-2 first:border-t-0';
 export const HEAD_ROW = 'bg-muted/50 text-muted-foreground hidden py-2 text-xs font-semibold @2xl:grid';
 export const MINI_LABEL = 'text-muted-foreground mb-1 block text-xs font-semibold @2xl:hidden';
+/** Columns of the repair and request tables, shared so their Close within and Clock columns line up. */
+export const TYPE_COLS = 'grid-cols-[minmax(0,1fr)_auto] @2xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_15rem]';
 
 /** Fills every {name} in a lang string. */
 export const fillText = (text: string, vars: Record<string, string | number>) =>

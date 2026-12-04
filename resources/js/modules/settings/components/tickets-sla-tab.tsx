@@ -1,30 +1,36 @@
 // Settings → Ticket & SLA: working hours, pick-up and close targets (by priority, repair, request type) and the SLA goal.
 // A summary card jumps to each section; one Save button at the end saves the tab (holidays save in their own dialog).
 import { useT } from '@/lang';
-import { TICKET_CATEGORIES, TicketCategoryIcon, TicketPriorityBadge } from '@/modules/ticket';
-import { EmptyState } from '@/shared/components/empty-state';
+import { TICKET_CATEGORIES, TicketPriorityBadge } from '@/modules/ticket';
 import { SaveButton } from '@/shared/components/save-button';
-import { SearchableSelect } from '@/shared/components/searchable-select';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { REQUEST_TYPE_META, REQUEST_TYPES } from '@/shared/lib/request-meta';
 import { cn } from '@/shared/lib/utils';
-import type { ServiceRequestType, TicketCategory, TicketPriority } from '@/shared/types';
-import { Button } from '@/shared/ui/button';
+import type { ServiceRequestType, TicketPriority } from '@/shared/types';
 import { TimeInput } from '@/shared/ui/time-input';
-import { Plus, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-    type SettingsData,
-    type TicketSlaClock,
-    type TicketSlaHours,
-    type TicketSlaRequestTarget,
-    type TicketSlaTargets,
-    type TicketSlaWorkClassTarget,
-} from '../api/settingsApi';
+import { useEffect, useMemo, useState } from 'react';
+import { type SettingsData, type TicketSlaClock, type TicketSlaHours, type TicketSlaRequestTarget, type TicketSlaTargets } from '../api/settingsApi';
 import { useSettings, useSlaHolidays, useUpdateTicketSla } from '../hooks/use-settings';
 import { daysHint, minutesOf, oneDecimal, validHours, workMinutesPerDay } from '../lib/sla-days-hint';
 import { localIsoDate } from '../lib/sla-holidays';
+import {
+    cellsFrom,
+    isTicked,
+    REPAIR_WORK_CLASS_LABEL_KEY,
+    repairChanges,
+    repairFieldId,
+    repairKey,
+    repairPairs,
+    repairPayload,
+    setCell,
+    tickCell,
+    tickedCount,
+    untickCell,
+    type ClockTarget,
+    type RepairCells,
+    type RepairPair,
+} from '../lib/sla-repair-pairs';
 import { FIELD_ROW, FORM_WIDTH } from './form-layout';
 import { SlaHolidaysSection, useHolidayYearParam } from './sla-holidays-section';
 import {
@@ -41,29 +47,21 @@ import {
     SLA_LABEL,
     SlaSummary,
     TABLE,
+    TYPE_COLS,
     WorkdayBar,
     type SlaError,
 } from './sla-parts';
+import { RepairTargetsTable } from './sla-repair-targets';
 
 const SLA_PRIORITIES: TicketPriority[] = ['critical', 'high', 'medium', 'low'];
-
-// The two kinds of repair; 'standard' is never offered here (the backend refuses it).
-const WORK_CLASSES = ['repair_internal', 'repair_vendor'] as const;
-const WORK_CLASS_LABEL_KEY: Record<(typeof WORK_CLASSES)[number], string> = {
-    repair_internal: 'set_sla_work_repair_internal',
-    repair_vendor: 'set_sla_work_repair_vendor',
-};
-const REPAIR_PAIRS = TICKET_CATEGORIES.length * WORK_CLASSES.length;
+const REPAIR_PAIRS = repairPairs(TICKET_CATEGORIES);
 
 const PRI_COLS = 'grid-cols-[minmax(0,1fr)_auto] @2xl:grid-cols-[7.5rem_minmax(0,1fr)_15rem]';
-const REP_COLS = 'grid-cols-2 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_15rem_2.5rem]';
-const REQ_COLS = 'grid-cols-[minmax(0,1fr)_auto] @2xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_15rem]';
 
-type WorkRow = TicketSlaWorkClassTarget & { uid: number };
 type SlaForm = {
     draft: TicketSlaTargets;
     reqTargets: TicketSlaRequestTarget[];
-    workTargets: WorkRow[];
+    workTargets: RepairCells;
     respTarget: number;
     goal: number;
     hours: TicketSlaHours;
@@ -71,7 +69,7 @@ type SlaForm = {
 const EMPTY_SLA: SlaForm = {
     draft: {},
     reqTargets: [],
-    workTargets: [],
+    workTargets: {},
     respTarget: 120,
     goal: 90,
     hours: { days: [1, 2, 3, 4, 5], start: '08:00', end: '17:00', break_start: '12:00', break_end: '13:00' },
@@ -86,14 +84,14 @@ function expandRequestRows(stored: TicketSlaRequestTarget[], fallback: { resolve
     return REQUEST_TYPES.map((type) => byType.get(type) ?? { type, resolve: fallback.resolve, clock: fallback.clock, enabled: false });
 }
 
-/** The form's values from the stored settings; work rows take ids by position so a refresh compares equal. */
+/** The form's values from the stored settings. */
 function slaFrom(data: SettingsData): SlaForm {
     const stored = data.ticket_sla;
     const fallback = { resolve: stored?.medium?.resolve ?? 24, clock: stored?.medium?.clock ?? ('business' as TicketSlaClock) };
     return {
         draft: stored ?? {},
         reqTargets: data.ticket_sla_request ? expandRequestRows(data.ticket_sla_request, fallback) : [],
-        workTargets: (data.ticket_sla_work_class ?? []).map((row, i) => ({ ...row, uid: i + 1 })),
+        workTargets: cellsFrom(data.ticket_sla_work_class ?? []),
         respTarget: data.ticket_sla_response ?? EMPTY_SLA.respTarget,
         goal: data.ticket_sla_goal ?? EMPTY_SLA.goal,
         hours: data.ticket_sla_hours ?? EMPTY_SLA.hours,
@@ -101,10 +99,6 @@ function slaFrom(data: SettingsData): SlaForm {
 }
 
 const requestKey = (r: TicketSlaRequestTarget) => `${r.type}:${r.resolve}:${r.clock}:${r.enabled ? 1 : 0}`;
-const workKey = (r: Pick<TicketSlaWorkClassTarget, 'category' | 'work_class'>) => `${r.category}:${r.work_class}`;
-const workSignature = (r: TicketSlaWorkClassTarget) => `${workKey(r)}:${r.resolve}:${r.clock}:${r.enabled ? 1 : 0}`;
-const stripUid = (rows: WorkRow[]): TicketSlaWorkClassTarget[] =>
-    rows.map(({ category, work_class, resolve, clock, enabled }) => ({ category, work_class, resolve, clock, enabled }));
 
 export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
     const t = useT();
@@ -112,8 +106,6 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
     const update = useUpdateTicketSla();
     const { data: holidays } = useSlaHolidays();
     const pickHolidayYear = useHolidayYearParam();
-    // Stored work rows take ids by position; rows added here count up from far above them
-    const nextUid = useRef(10_000);
 
     // Every piece in one state, so a refresh of the stored settings rebases them together
     const [sla, setSla] = useState<SlaForm>(EMPTY_SLA);
@@ -153,9 +145,7 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
             (p) => draft[p] && (draft[p].resolve !== base.draft[p]?.resolve || draft[p].clock !== base.draft[p]?.clock),
         ).length;
         n += reqTargets.filter((row, i) => !base.reqTargets[i] || requestKey(row) !== requestKey(base.reqTargets[i])).length;
-        const before = base.workTargets.map(workSignature);
-        const after = workTargets.map(workSignature);
-        n += after.filter((sig, i) => sig !== before[i]).length + Math.max(0, before.length - after.length);
+        n += repairChanges(workTargets, base.workTargets, REPAIR_PAIRS);
         return n;
     }, [data, hours, respTarget, goal, draft, reqTargets, workTargets, base]);
 
@@ -169,22 +159,18 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         setReqTargets((rows) => rows.map((r) => (r.type === type ? { ...r, ...patch } : r)));
         touch();
     };
-    const setWorkTarget = (uid: number, patch: Partial<TicketSlaWorkClassTarget>) => {
-        setWorkTargets((rows) => rows.map((r) => (r.uid === uid ? { ...r, ...patch } : r)));
+    // A newly ticked repair pair starts at the Medium priority target as it stands in the form
+    const mediumTarget = (): ClockTarget => {
+        const medium = draft.medium;
+        if (medium && validHours(medium.resolve)) return { resolve: medium.resolve, clock: medium.clock };
+        return { resolve: base.draft.medium?.resolve ?? 24, clock: base.draft.medium?.clock ?? 'business' };
+    };
+    const tickRepair = (pair: RepairPair, on: boolean) => {
+        setWorkTargets((cells) => (on ? tickCell(cells, base.workTargets, pair, mediumTarget()) : untickCell(cells, pair)));
         touch();
     };
-    const addWorkTarget = () => {
-        // The first pair without a row, at the organisation's repair KPI: 30 days round the clock.
-        const taken = new Set(workTargets.map(workKey));
-        const next = TICKET_CATEGORIES.flatMap((c) => WORK_CLASSES.map((w) => ({ category: c, work_class: w }))).find(
-            (pair) => !taken.has(workKey(pair)),
-        );
-        if (!next) return;
-        setWorkTargets((rows) => [...rows, { ...next, resolve: 720, clock: 'calendar', enabled: true, uid: nextUid.current++ }]);
-        touch();
-    };
-    const removeWorkTarget = (uid: number) => {
-        setWorkTargets((rows) => rows.filter((r) => r.uid !== uid));
+    const setRepair = (pair: RepairPair, patch: Partial<ClockTarget>) => {
+        setWorkTargets((cells) => setCell(cells, pair, patch));
         touch();
     };
     const toggleDay = (day: number) => {
@@ -204,9 +190,6 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         setDraft((d) => ({ ...d, [p]: { resolve: d[p]?.resolve ?? 0, clock: d[p]?.clock ?? 'business', ...patch } }));
         touch();
     };
-
-    const categoryLabel = (c: TicketCategory) => t(`ticket_cat_${c}`);
-    const workLabel = (w: TicketSlaWorkClassTarget['work_class']) => t(WORK_CLASS_LABEL_KEY[w as (typeof WORK_CLASSES)[number]]);
 
     // Same rules as the server: response 1–10080 min, every resolve 1–8760 h and not under the response.
     const errors = useMemo<SlaError[]>(() => {
@@ -230,12 +213,12 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
             const message = resolveError(draft[p]?.resolve ?? 0);
             if (message) list.push({ id: `sla-pri-${p}`, where: `${t('set_sla_resolve_within')} ${t(`ticket_prio_${p}`)}`, message });
         }
-        for (const row of workTargets) {
-            const message = resolveError(row.resolve);
+        for (const pair of REPAIR_PAIRS.filter((p) => isTicked(workTargets, p))) {
+            const message = resolveError(workTargets[repairKey(pair)].resolve);
             if (message)
                 list.push({
-                    id: `sla-rep-${row.uid}`,
-                    where: `${t('set_sla_work_title')} ${t(`ticket_cat_${row.category}`)} ${t(WORK_CLASS_LABEL_KEY[row.work_class as (typeof WORK_CLASSES)[number]])}`,
+                    id: repairFieldId(pair),
+                    where: `${t('set_sla_work_title')} ${t(`ticket_cat_${pair.category}`)} ${t(REPAIR_WORK_CLASS_LABEL_KEY[pair.work_class])}`,
                     message,
                 });
         }
@@ -263,7 +246,7 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
             {
                 ticket_sla: draft,
                 ticket_sla_request: reqTargets,
-                ticket_sla_work_class: stripUid(workTargets),
+                ticket_sla_work_class: repairPayload(workTargets, REPAIR_PAIRS),
                 ticket_sla_response: respTarget,
                 ticket_sla_goal: goal,
                 ticket_sla_hours: hours,
@@ -281,6 +264,7 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
     };
 
     // Summary card values
+    const repairCount = tickedCount(workTargets, REPAIR_PAIRS);
     const perDay = workMinutesPerDay(hours);
     const days = [...hours.days].sort((a, b) => a - b);
     const contiguous = days.length > 1 && days.every((d, i) => i === 0 || d === days[i - 1] + 1);
@@ -306,7 +290,7 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         response: `${Number.isFinite(respTarget) ? respTarget : '–'} ${t('set_sla_minutes')}`,
         responseHint: respHint,
         priority: range(priValues),
-        repair: workTargets.length > 0 ? fill(t('set_sla_sum_repair_n'), { n: workTargets.length }) : t('set_sla_sum_repair_none'),
+        repair: repairCount > 0 ? fill(t('set_sla_sum_repair_n'), { n: repairCount }) : t('set_sla_sum_repair_none'),
         request: reqSame ? fill(t('set_sla_sum_request_all'), { n: reqValues[0] }) : range(reqValues),
         goal: `${Number.isFinite(goal) ? goal : '–'}%`,
         hoursErrors: countErrors((id) => ['sla-days', 'sla-end', 'sla-break-start'].includes(id)),
@@ -521,136 +505,16 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
                         id="sla-h-rep"
                         title={t('set_sla_work_title')}
                         desc={t('set_sla_work_desc')}
-                        aside={fill(t('set_sla_work_count'), { n: workTargets.length, max: REPAIR_PAIRS })}
+                        aside={fill(t('set_sla_work_count'), { n: repairCount, max: REPAIR_PAIRS.length })}
                     />
-                    {workTargets.length === 0 ? (
-                        <div className={TABLE}>
-                            <EmptyState
-                                title={t('set_empty_sla_repair_targets')}
-                                hint={t('set_empty_sla_repair_targets_hint')}
-                                className="min-h-[220px]"
-                            >
-                                <Button type="button" variant="outline" onClick={addWorkTarget}>
-                                    <Plus className="h-4 w-4" />
-                                    {t('set_sla_work_add')}
-                                </Button>
-                            </EmptyState>
-                        </div>
-                    ) : (
-                        <div role="table" aria-labelledby="sla-h-rep" className={cn(TABLE, 'overflow-visible')}>
-                            {/* Not clipped, so a type or work menu on the last row opens in full */}
-                            <div role="row" className={cn(ROW, HEAD_ROW, REP_COLS, 'rounded-t-[calc(var(--radius-lg)-1px)]')}>
-                                <span role="columnheader">{t('set_sla_col_ticket_type')}</span>
-                                <span role="columnheader">{t('set_sla_col_work_class')}</span>
-                                <span role="columnheader">{t('set_sla_resolve_within')}</span>
-                                <span role="columnheader">{t('set_sla_clock')}</span>
-                                <span role="columnheader">
-                                    <span className="sr-only">{t('delete')}</span>
-                                </span>
-                            </div>
-                            {workTargets.map((row) => {
-                                const taken = new Set(workTargets.filter((r) => r.uid !== row.uid).map(workKey));
-                                const name = `${categoryLabel(row.category)} ${workLabel(row.work_class)}`;
-                                return (
-                                    <div key={row.uid} role="row" className={cn(ROW, REP_COLS)}>
-                                        <div role="cell">
-                                            <span aria-hidden className={MINI_LABEL}>
-                                                {t('set_sla_col_ticket_type')}
-                                            </span>
-                                            <SearchableSelect
-                                                aria-label={fill(t('set_sla_aria_category'), { name })}
-                                                value={row.category}
-                                                onChange={(v) => setWorkTarget(row.uid, { category: v as TicketCategory })}
-                                                // Every type stays listed; one another row already claims is greyed with the reason.
-                                                options={TICKET_CATEGORIES.map((c) => ({
-                                                    value: c,
-                                                    label: categoryLabel(c),
-                                                    search: `${categoryLabel(c)} ${c}`,
-                                                    icon: <TicketCategoryIcon category={c} className="text-muted-foreground h-4 w-4" />,
-                                                    disabled: c !== row.category && taken.has(`${c}:${row.work_class}`),
-                                                    sub:
-                                                        c !== row.category && taken.has(`${c}:${row.work_class}`)
-                                                            ? t('set_sla_pair_taken')
-                                                            : undefined,
-                                                }))}
-                                            />
-                                        </div>
-                                        <div role="cell">
-                                            <span aria-hidden className={MINI_LABEL}>
-                                                {t('set_sla_col_work_class')}
-                                            </span>
-                                            <SearchableSelect
-                                                aria-label={fill(t('set_sla_aria_work_class'), { name })}
-                                                value={row.work_class}
-                                                onChange={(v) => setWorkTarget(row.uid, { work_class: v as TicketSlaWorkClassTarget['work_class'] })}
-                                                options={WORK_CLASSES.map((w) => ({
-                                                    value: w,
-                                                    label: workLabel(w),
-                                                    search: `${workLabel(w)} ${w}`,
-                                                    disabled: w !== row.work_class && taken.has(`${row.category}:${w}`),
-                                                    sub:
-                                                        w !== row.work_class && taken.has(`${row.category}:${w}`)
-                                                            ? t('set_sla_pair_taken')
-                                                            : undefined,
-                                                }))}
-                                            />
-                                        </div>
-                                        <div role="cell">
-                                            <span aria-hidden className={MINI_LABEL}>
-                                                {t('set_sla_resolve_within')}
-                                            </span>
-                                            <NumberField
-                                                id={`sla-rep-${row.uid}`}
-                                                value={row.resolve}
-                                                onChange={(v) => setWorkTarget(row.uid, { resolve: v })}
-                                                unit={t('set_sla_hours')}
-                                                hint={daysHint(row.resolve, hours, row.clock, t)}
-                                                max={8760}
-                                                error={errorOf(`sla-rep-${row.uid}`)}
-                                                ariaLabel={fill(t('set_sla_aria_resolve'), { name })}
-                                            />
-                                        </div>
-                                        <div role="cell">
-                                            <span aria-hidden className={MINI_LABEL}>
-                                                {t('set_sla_clock')}
-                                            </span>
-                                            <ClockToggle
-                                                name={`sla-clock-rep-${row.uid}`}
-                                                value={row.clock}
-                                                onChange={(clock) => setWorkTarget(row.uid, { clock })}
-                                                legend={fill(t('set_sla_aria_clock'), { name })}
-                                            />
-                                        </div>
-                                        <div role="cell" className="col-span-2 justify-self-end @2xl:col-span-1">
-                                            <button
-                                                type="button"
-                                                onClick={() => removeWorkTarget(row.uid)}
-                                                aria-label={fill(t('set_sla_work_remove'), { name })}
-                                                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive grid h-10 w-10 place-items-center rounded-md"
-                                            >
-                                                <Trash2 className="h-4 w-4" aria-hidden />
-                                            </button>
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                            <div role="row" className={cn(ROW, 'py-1.5')}>
-                                <div role="cell">
-                                    <Button type="button" variant="ghost" onClick={addWorkTarget} disabled={workTargets.length >= REPAIR_PAIRS}>
-                                        <Plus className="h-4 w-4" />
-                                        {t('set_sla_work_add')}
-                                    </Button>
-                                </div>
-                            </div>
-                        </div>
-                    )}
+                    <RepairTargetsTable cells={workTargets} hours={hours} errorOf={errorOf} onTick={tickRepair} onChange={setRepair} />
                 </section>
 
                 {/* Cases opened from a request */}
                 <section id="sla-sec-request" tabIndex={-1} aria-labelledby="sla-h-req" className={SECTION}>
                     <SectionHead id="sla-h-req" title={t('set_sla_request_title')} desc={t('set_sla_request_desc')} />
                     <div role="table" aria-labelledby="sla-h-req" className={TABLE}>
-                        <div role="row" className={cn(ROW, HEAD_ROW, REQ_COLS)}>
+                        <div role="row" className={cn(ROW, HEAD_ROW, TYPE_COLS)}>
                             <span role="columnheader">{t('set_sla_col_request_type')}</span>
                             <span role="columnheader">{t('set_sla_resolve_within')}</span>
                             <span role="columnheader">{t('set_sla_clock')}</span>
@@ -659,7 +523,7 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
                             const meta = REQUEST_TYPE_META[row.type as ServiceRequestType];
                             const name = t(meta?.labelKey ?? row.type);
                             return (
-                                <div key={row.type} role="row" className={cn(ROW, REQ_COLS)}>
+                                <div key={row.type} role="row" className={cn(ROW, TYPE_COLS)}>
                                     <div role="rowheader" className="col-span-2 flex min-w-0 items-center gap-2 text-sm font-medium @2xl:col-span-1">
                                         {meta && <meta.icon className="h-4 w-4 shrink-0" style={{ color: meta.color }} aria-hidden />}
                                         <span className="min-w-0">{name}</span>

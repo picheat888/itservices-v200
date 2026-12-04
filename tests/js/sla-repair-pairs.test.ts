@@ -1,0 +1,98 @@
+// Repair targets on the Ticket & SLA tab: fixed case type × technician rows, ticked rows saved, new ticks start at Medium.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { settings as en } from '../../resources/js/lang/en/settings.ts';
+import { settings as th } from '../../resources/js/lang/th/settings.ts';
+import {
+    cellsFrom,
+    repairChanges,
+    repairFieldId,
+    repairPairs,
+    repairPayload,
+    setCell,
+    tickCell,
+    tickedCount,
+    untickCell,
+} from '../../resources/js/modules/settings/lib/sla-repair-pairs.ts';
+
+const CATEGORIES = ['hardware', 'software', 'network', 'cctv', 'telephone', 'other'] as const;
+const PAIRS = repairPairs(CATEGORIES);
+const MEDIUM = { resolve: 24, clock: 'business' as const };
+const hardwareIn = PAIRS[0];
+const cctvOut = PAIRS.find((p) => p.category === 'cctv' && p.work_class === 'repair_vendor')!;
+const softwareIn = PAIRS.find((p) => p.category === 'software' && p.work_class === 'repair_internal')!;
+
+const STORED = [
+    { category: 'hardware', work_class: 'repair_internal', resolve: 8, clock: 'business', enabled: true },
+    { category: 'cctv', work_class: 'repair_vendor', resolve: 120, clock: 'calendar', enabled: true },
+    { category: 'network', work_class: 'repair_internal', resolve: 40, clock: 'business', enabled: false },
+] as const;
+
+test('every case type shows once under each technician, in-house first', () => {
+    assert.equal(PAIRS.length, 12);
+    assert.deepEqual(
+        PAIRS.slice(0, 6).map((p) => p.work_class),
+        Array(6).fill('repair_internal'),
+    );
+    assert.deepEqual(
+        PAIRS.slice(6).map((p) => p.category),
+        [...CATEGORIES],
+    );
+    assert.equal(repairFieldId(cctvOut), 'sla-rep-cctv-repair_vendor');
+});
+
+test('stored rows load ticked, and a switched-off row loads unticked', () => {
+    const cells = cellsFrom([...STORED]);
+    assert.equal(tickedCount(cells, PAIRS), 2);
+    assert.deepEqual(repairPayload(cells, PAIRS), [
+        { category: 'hardware', work_class: 'repair_internal', resolve: 8, clock: 'business', enabled: true },
+        { category: 'cctv', work_class: 'repair_vendor', resolve: 120, clock: 'calendar', enabled: true },
+    ]);
+});
+
+test('a new tick starts at the Medium target, an old one gets its saved target back', () => {
+    const opening = cellsFrom([...STORED]);
+    const ticked = tickCell(opening, opening, softwareIn, MEDIUM);
+    assert.deepEqual(ticked['software:repair_internal'], { resolve: 24, clock: 'business', enabled: true });
+    // Switched off in storage: treated as new, so Medium
+    const network = tickCell(opening, opening, { category: 'network', work_class: 'repair_internal' }, MEDIUM);
+    assert.equal(network['network:repair_internal'].resolve, 24);
+    // Unticked by mistake and ticked again
+    const back = tickCell(untickCell(opening, cctvOut), opening, cctvOut, MEDIUM);
+    assert.deepEqual(back['cctv:repair_vendor'], { resolve: 120, clock: 'calendar', enabled: true });
+});
+
+test('unticking leaves the pair out of the save, so the server deletes it', () => {
+    const cells = untickCell(cellsFrom([...STORED]), hardwareIn);
+    assert.deepEqual(
+        repairPayload(cells, PAIRS).map((r) => r.category),
+        ['cctv'],
+    );
+});
+
+test('changes count per pair, and an unticked pair hides its numbers', () => {
+    const opening = cellsFrom([...STORED]);
+    assert.equal(repairChanges(opening, opening, PAIRS), 0);
+    const edited = setCell(opening, hardwareIn, { resolve: 16 });
+    assert.equal(repairChanges(edited, opening, PAIRS), 1);
+    const unticked = untickCell(edited, hardwareIn);
+    assert.equal(repairChanges(unticked, opening, PAIRS), 1);
+    // Ticked again: its saved target comes back, so nothing changed
+    assert.equal(repairChanges(tickCell(unticked, opening, hardwareIn, MEDIUM), opening, PAIRS), 0);
+    // An unticked pair can't be edited
+    assert.equal(setCell(opening, softwareIn, { resolve: 5 }), opening);
+});
+
+test('the repair and request tables share their columns, and the old add, remove and picker words are gone', () => {
+    const tab = readFileSync(new URL('../../resources/js/modules/settings/components/tickets-sla-tab.tsx', import.meta.url), 'utf8');
+    const table = readFileSync(new URL('../../resources/js/modules/settings/components/sla-repair-targets.tsx', import.meta.url), 'utf8');
+    assert.match(table, /className=\{cn\(ROW, HEAD_ROW, TYPE_COLS\)\}/);
+    assert.match(tab, /className=\{cn\(ROW, HEAD_ROW, TYPE_COLS\)\}/);
+    assert.ok(!/REQ_COLS|REP_COLS/.test(tab));
+    for (const key of ['set_sla_work_add', 'set_sla_work_remove', 'set_sla_pair_taken', 'set_sla_col_work_class', 'set_empty_sla_repair_targets']) {
+        assert.ok(!(key in en) && !(key in th), key);
+    }
+    assert.match(en.set_sla_work_desc, /ticked/);
+    assert.match(th.set_sla_work_desc, /ติ๊ก/);
+});
