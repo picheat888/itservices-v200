@@ -19,6 +19,7 @@ import { localIsoDate } from '../lib/sla-holidays';
 import {
     cellsFrom,
     isTicked,
+    rebaseCells,
     REPAIR_WORK_CLASS_LABEL_KEY,
     repairChanges,
     repairFieldId,
@@ -131,7 +132,13 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         setSla(fresh);
         setBase(fresh);
     });
-    useFormRebase({ fresh, base, setBase, setForm: setSla });
+    // Repair cells rebase one pair at a time, so another admin's new pair still comes in while a pair is ticked here
+    const setSlaRebased = (rebase: (prev: SlaForm) => SlaForm) =>
+        setSla((prev) => ({
+            ...rebase(prev),
+            workTargets: fresh ? rebaseCells(base.workTargets, prev.workTargets, fresh.workTargets) : prev.workTargets,
+        }));
+    useFormRebase({ fresh, base, setBase, setForm: setSlaRebased });
     const [saved, setSaved] = useState(false);
     // Errors show once Save is refused, then follow every edit until a save goes through.
     const [submitted, setSubmitted] = useState(false);

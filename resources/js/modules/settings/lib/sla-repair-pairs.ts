@@ -56,6 +56,22 @@ export function untickCell(cells: RepairCells, opening: RepairCells, pair: Repai
     return next;
 }
 
+const sameCell = (a: RepairCell | undefined, b: RepairCell | undefined) =>
+    a && b ? a.resolve === b.resolve && a.clock === b.clock && a.enabled === b.enabled : a === b;
+
+/**
+ * The cells after a refresh of the stored settings, pair by pair: a pair still as it was in `base` takes the
+ * fresh cell (or goes when the server has none), and a pair changed here keeps its cell.
+ */
+export function rebaseCells(base: RepairCells, cells: RepairCells, fresh: RepairCells): RepairCells {
+    const next: RepairCells = {};
+    for (const key of new Set([...Object.keys(fresh), ...Object.keys(cells), ...Object.keys(base)])) {
+        const cell = sameCell(cells[key], base[key]) ? fresh[key] : cells[key];
+        if (cell) next[key] = cell;
+    }
+    return next;
+}
+
 export function setCell(cells: RepairCells, pair: RepairPair, patch: Partial<ClockTarget>): RepairCells {
     const key = repairKey(pair);
     return cells[key] ? { ...cells, [key]: { ...cells[key], ...patch } } : cells;

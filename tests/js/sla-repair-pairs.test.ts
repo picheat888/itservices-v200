@@ -6,6 +6,7 @@ import { settings as en } from '../../resources/js/lang/en/settings.ts';
 import { settings as th } from '../../resources/js/lang/th/settings.ts';
 import {
     cellsFrom,
+    rebaseCells,
     repairChanges,
     repairFieldId,
     repairPairs,
@@ -93,6 +94,38 @@ test('changes count per pair, and an unticked pair hides its numbers', () => {
     assert.equal(repairChanges(tickCell(unticked, opening, hardwareIn, MEDIUM), opening, PAIRS), 0);
     // An unticked pair can't be edited
     assert.equal(setCell(opening, softwareIn, { resolve: 5 }), opening);
+});
+
+test("a refresh rebases per pair, so another admin's new pair is kept while a pair is ticked here", () => {
+    const opening = cellsFrom([...STORED]);
+    const ticked = tickCell(opening, opening, softwareIn, MEDIUM);
+    const fresh = cellsFrom([...STORED, { category: 'hardware', work_class: 'repair_vendor', resolve: 16, clock: 'business', enabled: true }]);
+    const rebased = rebaseCells(opening, ticked, fresh);
+    assert.equal(repairChanges(rebased, fresh, PAIRS), 1);
+    const back = untickCell(rebased, fresh, softwareIn);
+    assert.equal(repairChanges(back, fresh, PAIRS), 0);
+    assert.deepEqual(
+        repairPayload(back, PAIRS).map((r) => `${r.category}:${r.work_class}`),
+        ['hardware:repair_internal', 'hardware:repair_vendor', 'cctv:repair_vendor'],
+    );
+});
+
+test('a pair edited here keeps its value through a refresh, and an untouched pair the server removed goes', () => {
+    const opening = cellsFrom([...STORED]);
+    const edited = setCell(opening, hardwareIn, { resolve: 12 });
+    const rebased = rebaseCells(opening, edited, cellsFrom([{ ...STORED[0], resolve: 6 }]));
+    assert.equal(rebased['hardware:repair_internal'].resolve, 12);
+    assert.equal(rebased['cctv:repair_vendor'], undefined);
+    assert.equal(rebased['network:repair_internal'], undefined);
+});
+
+test('the tab rebases repair cells per pair, and the summary reads None with no pair ticked', () => {
+    const tab = readFileSync(new URL('../../resources/js/modules/settings/components/tickets-sla-tab.tsx', import.meta.url), 'utf8');
+    assert.match(tab, /workTargets: fresh \? rebaseCells\(base\.workTargets, prev\.workTargets, fresh\.workTargets\) : prev\.workTargets/);
+    assert.match(tab, /useFormRebase\(\{ fresh, base, setBase, setForm: setSlaRebased \}\)/);
+    assert.match(tab, /repairCount > 0 \? fill\(t\('set_sla_sum_repair_n'\), \{ n: repairCount \}\) : t\('set_sla_sum_repair_none'\)/);
+    assert.equal(en.set_sla_sum_repair_none, 'None');
+    assert.equal(th.set_sla_sum_repair_none, 'ยังไม่ตั้ง');
 });
 
 test('the repair and request tables share their columns, and the old add, remove and picker words are gone', () => {
