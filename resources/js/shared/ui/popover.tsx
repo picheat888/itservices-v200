@@ -13,8 +13,9 @@ const PopoverAnchor = PopoverPrimitive.Anchor;
  * (which keeps `pointer-events: auto`) — a popover portaled to <body> sits under
  * the dialog's modal guard and its clicks are dead. Omit `container` (defaults to
  * <body>) when the trigger is not inside a modal dialog.
- * Portaled into a dialog, the panel flips and shifts within the dialog's edges, since the
- * dialog clips whatever reaches past it (a date field near the bottom of a tall form).
+ * Portaled into a dialog, the panel flips and shifts to stay within the dialog's edges where it
+ * fits (a date field near the bottom of a tall form). A dialog only as tall as its content may have
+ * no room on either side, so such a dialog must not clip (`overflow-visible`) or the panel is cut off.
  */
 const PopoverContent = React.forwardRef<
     React.ElementRef<typeof PopoverPrimitive.Content>,

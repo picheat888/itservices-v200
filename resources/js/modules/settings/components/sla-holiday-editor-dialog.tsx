@@ -245,8 +245,9 @@ export function SlaHolidayEditorDialog({
 
     return (
         <Dialog open={open} onOpenChange={(o) => !o && guardClose(onClose)}>
+            {/* Unclipped: a date calendar may reach past the edge */}
             <DialogContent
-                className={mediumDialogContentClass}
+                className={cn(mediumDialogContentClass, 'overflow-visible')}
                 onCloseAutoFocus={(e) => {
                     e.preventDefault();
                     document.getElementById(OPENER_ID)?.focus();
