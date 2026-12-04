@@ -144,6 +144,14 @@ test('the holiday screen keeps focus, names the picked date and leaves the year 
     assert.match(section, /if \(!seen\) jumpTo\(HOLIDAYS_SECTION_ID, 'start'\);/);
 });
 
+test('the edit button reads just Edit and keeps the year in its spoken name', () => {
+    const section = readFileSync(new URL('../../resources/js/modules/settings/components/sla-holidays-section.tsx', import.meta.url), 'utf8');
+    assert.match(section, /aria-label=\{fillText\(t\('set_hol_edit'\), \{ year: yearText \}\)\}\s*>\s*<Pencil aria-hidden \/>\s*\{t\('edit'\)\}/);
+    // The spoken name starts with the shown word
+    assert.ok(en.set_hol_edit.startsWith('Edit'));
+    assert.ok(th.set_hol_edit.startsWith('แก้ไข'));
+});
+
 test('fixedDateRows copies only fixed month-days into the new year', () => {
     const rows = fixedDateRows(SEED_2026, 2027);
     assert.equal(rows.length, 14);

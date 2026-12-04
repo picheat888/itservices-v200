@@ -125,9 +125,15 @@ export function SlaHolidaysSection({ workDays }: { workDays: number[] }) {
                     })}
                 </div>
                 {count > 0 && (
-                    <Button id={OPENER_ID} type="button" variant="outline" onClick={openEditor}>
+                    <Button
+                        id={OPENER_ID}
+                        type="button"
+                        variant="outline"
+                        onClick={openEditor}
+                        aria-label={fillText(t('set_hol_edit'), { year: yearText })}
+                    >
                         <Pencil aria-hidden />
-                        {fillText(t('set_hol_edit'), { year: yearText })}
+                        {t('edit')}
                     </Button>
                 )}
             </div>
