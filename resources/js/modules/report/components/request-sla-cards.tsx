@@ -204,7 +204,7 @@ function TypesCard({ data, filters, patch }: { data: RequestSlaBreakdown; filter
                             {data.types.map((row) => {
                                 const selected = active === row.type;
                                 return (
-                                    // The row filters the page; the name cell's button only bubbles its click here (an onClick there would toggle twice)
+                                    // Row filters the page
                                     <tr
                                         key={row.type}
                                         onClick={() => pick(row.type)}
@@ -231,7 +231,7 @@ function TypesCard({ data, filters, patch }: { data: RequestSlaBreakdown; filter
                             })}
                             <tr className="bg-muted/40 font-semibold">
                                 <th scope="row" className={cn(TD, 'text-left')}>
-                                    {t('rep_rs_total_row').replace('{n}', fmtN(data.types.length))}
+                                    {countText(t, 'rep_rs_total_row', fmtN(data.types.length))}
                                 </th>
                                 {line(data.overall)}
                             </tr>

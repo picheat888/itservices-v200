@@ -162,7 +162,7 @@ function GroupsCard({ data, filters, patch }: { data: ManualSlaBreakdown; filter
                             {data.groups.map((group) => {
                                 const selected = active === group.key;
                                 return (
-                                    // The row filters the page; the name cell's button only bubbles its click here (an onClick there would toggle twice)
+                                    // Row filters the page
                                     <tr
                                         key={group.key}
                                         onClick={() => pick(group.key)}
@@ -192,7 +192,7 @@ function GroupsCard({ data, filters, patch }: { data: ManualSlaBreakdown; filter
                             })}
                             <tr className="bg-muted/40 font-semibold">
                                 <th scope="row" className={cn(TD, 'text-left')}>
-                                    {t('rep_ms_total_row').replace('{n}', fmtN(data.groups.length))}
+                                    {countText(t, 'rep_ms_total_row', fmtN(data.groups.length))}
                                 </th>
                                 {line(data.overall)}
                             </tr>

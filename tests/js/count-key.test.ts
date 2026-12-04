@@ -42,6 +42,8 @@ const PAGE_KEYS = [
     'rep_rs_hours_business',
     'rep_rs_hours_calendar',
     'rep_rs_minutes_business',
+    'rep_rs_total_row',
+    'rep_ms_total_row',
     'rep_wty_next',
     'rep_wty_todo_due',
     'rep_ac_left_days',
@@ -119,8 +121,8 @@ test('every key has EN singular words and TH the same text', () => {
     for (const key of [...PAGE_KEYS, ...NOTE_KEYS]) {
         const one = en[`${key}_one`];
         assert.ok(one, `${key}_one missing in EN`);
-        assert.doesNotMatch(one, /\} (working )?(days|hours|minutes|holidays|changes|lines)\b/, `${key}_one still plural`);
-        assert.match(one, /\} (working )?(day|hour|minute|holiday|change|line)\b/, `${key}_one has no singular unit`);
+        assert.doesNotMatch(one, /\} (working )?(days|hours|minutes|holidays|changes|lines|types|groups)\b/, `${key}_one still plural`);
+        assert.match(one, /\} (working )?(day|hour|minute|holiday|change|line|type|group)\b/, `${key}_one has no singular unit`);
         assert.equal(th[`${key}_one`], th[key], `${key}_one TH differs`);
     }
 });
