@@ -5,6 +5,7 @@ import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useNavigationGuard } from '@/shared/hooks/use-navigation-guard';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { countKey } from '@/shared/lib/count-key';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogBody, DialogFooterBar, FormDialogContent } from '@/shared/ui/dialog';
 import { Textarea } from '@/shared/ui/textarea';
@@ -93,7 +94,7 @@ export function SlaHolidayPasteDialog({
                         ) : (
                             <>
                                 <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                                    {fillText(t('set_hol_read_ok'), { n: fmtN(read.ok.length) })}
+                                    {fillText(t(countKey('set_hol_read_ok', fmtN(read.ok.length))), { n: fmtN(read.ok.length) })}
                                 </span>
                                 {read.ok.length > 0 && (
                                     <div className="border-border max-h-40 overflow-auto rounded-lg border">
@@ -109,12 +110,14 @@ export function SlaHolidayPasteDialog({
                                     </div>
                                 )}
                                 {read.duplicates > 0 && (
-                                    <span className="text-muted-foreground">{fillText(t('set_hol_read_dup'), { n: fmtN(read.duplicates) })}</span>
+                                    <span className="text-muted-foreground">
+                                        {fillText(t(countKey('set_hol_read_dup', fmtN(read.duplicates))), { n: fmtN(read.duplicates) })}
+                                    </span>
                                 )}
                                 {read.bad.length > 0 && (
                                     <>
                                         <span className="dark:text-destructive text-red-700">
-                                            {fillText(t('set_hol_read_bad'), { n: fmtN(read.bad.length) })}
+                                            {fillText(t(countKey('set_hol_read_bad', fmtN(read.bad.length))), { n: fmtN(read.bad.length) })}
                                         </span>
                                         <ul className="dark:text-destructive list-disc space-y-0.5 pl-5 text-red-700">
                                             {read.bad.map((b) => (
@@ -138,7 +141,9 @@ export function SlaHolidayPasteDialog({
                         {t('cancel')}
                     </Button>
                     <Button type="button" onClick={() => onAdd(read.ok)} disabled={read.ok.length === 0}>
-                        {read.ok.length > 0 ? fillText(t('set_hol_paste_add_n'), { n: fmtN(read.ok.length) }) : t('set_hol_paste_add')}
+                        {read.ok.length > 0
+                            ? fillText(t(countKey('set_hol_paste_add_n', fmtN(read.ok.length))), { n: fmtN(read.ok.length) })
+                            : t('set_hol_paste_add')}
                     </Button>
                 </DialogFooterBar>
             </FormDialogContent>

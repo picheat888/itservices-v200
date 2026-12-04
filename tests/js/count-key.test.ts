@@ -1,4 +1,4 @@
-// Day and hour counts that show as 1 read "1 day" / "1 working hour" in the Ticket drawer, the reports and the SLA settings, not "1 days".
+// Counts that show as 1 read "1 day" / "1 working hour" / "1 holiday" in the Ticket drawer, the reports and the SLA settings, not "1 days".
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,6 +24,16 @@ const PAGE_KEYS = [
     'set_sla_approx_hours',
     'set_sla_per_day',
     'set_hol_count',
+    'set_hol_sum',
+    'set_hol_days',
+    'set_hol_copy',
+    'set_hol_changes',
+    'set_hol_copied',
+    'set_hol_pasted',
+    'set_hol_read_ok',
+    'set_hol_read_dup',
+    'set_hol_read_bad',
+    'set_hol_paste_add_n',
     'rep_days_over',
     'rep_days_in',
     'rep_wo_ct_overdue',
@@ -66,6 +76,9 @@ const PAGE_KEYS = [
     'rep_sva_days_ago',
 ];
 
+/** Keys whose singular is a different sentence rather than a singular unit. */
+const SENTENCE_KEYS = ['set_sla_errors_title'];
+
 /** Tile notes the server sends as label_key + values; summary-strip picks their words. */
 const NOTE_KEYS = [
     'rep_n_wty_nearest',
@@ -106,14 +119,19 @@ test('every key has EN singular words and TH the same text', () => {
     for (const key of [...PAGE_KEYS, ...NOTE_KEYS]) {
         const one = en[`${key}_one`];
         assert.ok(one, `${key}_one missing in EN`);
-        assert.doesNotMatch(one, /\} (working )?(days|hours|minutes)\b/, `${key}_one still plural`);
-        assert.match(one, /\} (working )?(day|hour|minute)\b/, `${key}_one has no singular unit`);
+        assert.doesNotMatch(one, /\} (working )?(days|hours|minutes|holidays|changes|lines)\b/, `${key}_one still plural`);
+        assert.match(one, /\} (working )?(day|hour|minute|holiday|change|line)\b/, `${key}_one has no singular unit`);
         assert.equal(th[`${key}_one`], th[key], `${key}_one TH differs`);
     }
 });
 
+test('the SLA error banner asks to fix this one when one thing is wrong', () => {
+    assert.equal(en.set_sla_errors_title_one, 'Not saved. Fix this one first');
+    assert.equal(th.set_sla_errors_title_one, th.set_sla_errors_title);
+});
+
 test('every page use of these keys goes through countKey or countText', () => {
-    for (const key of PAGE_KEYS) {
+    for (const key of [...PAGE_KEYS, ...SENTENCE_KEYS]) {
         const uses = sources.flatMap(({ path, text }) =>
             [...text.matchAll(new RegExp(`'${key}'`, 'g'))].map((m) => ({ path, before: text.slice(0, m.index).split('\n').slice(-3).join('\n') })),
         );

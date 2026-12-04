@@ -2,6 +2,7 @@
 import { useT } from '@/lang';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { countKey, countText } from '@/shared/lib/count-key';
 import { cn } from '@/shared/lib/utils';
 import { Input } from '@/shared/ui/input';
 import { AlertCircle, CornerDownRight } from 'lucide-react';
@@ -242,7 +243,7 @@ export function ErrorSummary({ errors, attempt }: { errors: SlaError[]; attempt:
         >
             <p className="flex items-center gap-2 font-semibold">
                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />
-                {t('set_sla_errors_title').replace('{n}', fmtN(errors.length))}
+                {countText(t, 'set_sla_errors_title', fmtN(errors.length))}
             </p>
             <ul className="mt-1 list-disc space-y-0.5 pl-10">
                 {errors.map((e) => (
@@ -331,7 +332,10 @@ export function SlaSummary({ values, holidays }: { values: SlaSummaryValues; hol
                                 onJump={() => holidays.onPick(holidays.year)}
                                 className={cn(HOLIDAY_LINE, 'text-foreground')}
                             >
-                                {fillText(t('set_hol_sum'), { year: fmt.year(holidays.year), n: fmtN(holidays.count) })}
+                                {fillText(t(countKey('set_hol_sum', fmtN(holidays.count))), {
+                                    year: fmt.year(holidays.year),
+                                    n: fmtN(holidays.count),
+                                })}
                             </JumpLink>
                             {holidays.nextMissing && (
                                 <JumpLink

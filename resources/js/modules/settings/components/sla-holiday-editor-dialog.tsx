@@ -8,6 +8,7 @@ import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useHeldWhileOpen } from '@/shared/hooks/use-held-while-open';
 import { useNavigationGuard } from '@/shared/hooks/use-navigation-guard';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { countKey } from '@/shared/lib/count-key';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { useConfirm } from '@/shared/ui/confirm-dialog';
@@ -194,12 +195,18 @@ export function SlaHolidayEditorDialog({
         if (first) focusAfter.current = `hol-n-${first.key}`;
         useToastStore
             .getState()
-            .push(fillText(t('set_hol_copied_body'), { year: yearText }), 'success', fillText(t('set_hol_copied'), { n: fmtN(fixed.length) }));
+            .push(
+                fillText(t('set_hol_copied_body'), { year: yearText }),
+                'success',
+                fillText(t(countKey('set_hol_copied', fmtN(fixed.length))), { n: fmtN(fixed.length) }),
+            );
     };
     const addPasted = (pasted: { date: string; name: string }[]) => {
         append(pasted);
         setPasteOpen(false);
-        useToastStore.getState().push(t('set_hol_pasted_body'), 'success', fillText(t('set_hol_pasted'), { n: fmtN(pasted.length) }));
+        useToastStore
+            .getState()
+            .push(t('set_hol_pasted_body'), 'success', fillText(t(countKey('set_hol_pasted', fmtN(pasted.length))), { n: fmtN(pasted.length) }));
     };
 
     const handleSave = async () => {
@@ -283,7 +290,10 @@ export function SlaHolidayEditorDialog({
                                 {fixed.length > 0 && (
                                     <Button type="button" variant="outline" onClick={copyFixed} className="h-auto min-h-10 whitespace-normal">
                                         <Copy aria-hidden />
-                                        {fillText(t('set_hol_copy'), { prev: fmt.year(year - 1), n: fmtN(fixed.length) })}
+                                        {fillText(t(countKey('set_hol_copy', fmtN(fixed.length))), {
+                                            prev: fmt.year(year - 1),
+                                            n: fmtN(fixed.length),
+                                        })}
                                     </Button>
                                 )}
                                 <Button id={PASTE_BUTTON_ID} type="button" variant="outline" onClick={() => setPasteOpen(true)}>
@@ -299,7 +309,9 @@ export function SlaHolidayEditorDialog({
                     ) : (
                         <>
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-muted-foreground text-sm">{fillText(t('set_hol_days'), { n: fmtN(rows.length) })}</span>
+                                <span className="text-muted-foreground text-sm">
+                                    {fillText(t(countKey('set_hol_days', fmtN(rows.length))), { n: fmtN(rows.length) })}
+                                </span>
                                 <Button id={PASTE_BUTTON_ID} type="button" variant="outline" onClick={() => setPasteOpen(true)}>
                                     <ClipboardPaste aria-hidden />
                                     {t('set_hol_paste')}
@@ -393,7 +405,9 @@ export function SlaHolidayEditorDialog({
                 </DialogBody>
                 <DialogFooterBar className="flex-wrap">
                     {changes > 0 && (
-                        <span className="text-muted-foreground mr-auto text-sm">{fillText(t('set_hol_changes'), { n: fmtN(changes) })}</span>
+                        <span className="text-muted-foreground mr-auto text-sm">
+                            {fillText(t(countKey('set_hol_changes', fmtN(changes))), { n: fmtN(changes) })}
+                        </span>
                     )}
                     <Button type="button" variant="outline" onClick={() => guardClose(onClose)}>
                         {t('cancel')}
