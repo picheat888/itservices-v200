@@ -1,7 +1,8 @@
-// Settings → Sound: how the saved choice reads from the settings payload and when Save turns on.
+// Settings → Sound: how the saved choice reads from the settings payload, when Save turns on, and where the list scrolls.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { soundChoiceChanged, soundChoiceOf } from '../../resources/js/modules/settings/lib/sound-choice.ts';
+import { centredScrollTop, soundChoiceChanged, soundChoiceOf } from '../../resources/js/modules/settings/lib/sound-choice.ts';
 
 test('the saved choice reads the key and the on/off flag', () => {
     assert.deepEqual(soundChoiceOf({ notification_sound: 'pop', notification_sound_enabled: '1' }), { sound: 'pop', enabled: true });
@@ -19,4 +20,22 @@ test('picking a sound and picking the saved one back leaves nothing to save', ()
     const saved = { sound: 'chime', enabled: false };
     const draft = { ...saved, sound: 'harp' };
     assert.equal(soundChoiceChanged({ ...draft, sound: 'chime' }, saved), false);
+});
+
+test('the list scrolls so the saved sound sits mid-box, never above the top', () => {
+    assert.equal(centredScrollTop(0, 38, 195), 0);
+    assert.equal(centredScrollTop(76, 38, 195), 0);
+    assert.equal(centredScrollTop(380, 38, 195), 302);
+    assert.equal(centredScrollTop(684, 44, 225), 594);
+});
+
+test('the section scrolls the list once on arrival, before paint, and never moves the page', () => {
+    const section = readFileSync(new URL('../../resources/js/modules/settings/components/sound-section.tsx', import.meta.url), 'utf8');
+    assert.match(
+        section,
+        /useLayoutEffect\(\(\) => \{\s*const list = listRef\.current;\s*if \(!seeded \|\| shownPick\.current \|\| !list\) return;\s*shownPick\.current = true;/,
+    );
+    assert.match(section, /list\.scrollTop = centredScrollTop\(/);
+    assert.match(section, /data-sound=\{soundKey\}/);
+    assert.doesNotMatch(section, /scrollIntoView/);
 });

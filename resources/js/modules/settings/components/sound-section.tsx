@@ -10,9 +10,9 @@ import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Switch } from '@/shared/ui/switch';
 import { Info, Play } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useSettings, useUpdateSound } from '../hooks/use-settings';
-import { soundChoiceChanged, soundChoiceOf, type SoundChoice } from '../lib/sound-choice';
+import { centredScrollTop, soundChoiceChanged, soundChoiceOf, type SoundChoice } from '../lib/sound-choice';
 
 const ROW = 'border-border/60 flex items-center gap-1 border-b pr-1 pl-3 last:border-b-0';
 
@@ -27,9 +27,11 @@ export function SoundSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean
     const [saved, setSaved] = useState(false);
     const [playing, setPlaying] = useState<string | null>(null);
     const playToken = useRef(0);
+    const listRef = useRef<HTMLDivElement>(null);
+    const shownPick = useRef(false);
     const stored = data ? soundChoiceOf(data) : null;
 
-    useSeedOnce(stored ? 'sound' : null, () => {
+    const seeded = useSeedOnce(stored ? 'sound' : null, () => {
         if (!stored) return;
         setDraft(stored);
         setBase(stored);
@@ -42,6 +44,17 @@ export function SoundSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean
         onDirtyChange(dirty);
         return () => onDirtyChange(false);
     }, [dirty, onDirtyChange]);
+
+    // On arrival the saved sound sits mid-box, before paint; the list only, never the page
+    useLayoutEffect(() => {
+        const list = listRef.current;
+        if (!seeded || shownPick.current || !list) return;
+        shownPick.current = true;
+        const row = list.querySelector<HTMLElement>(`[data-sound="${draft.sound}"]`);
+        if (!row) return;
+        const rowTop = row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+        list.scrollTop = centredScrollTop(rowTop, row.offsetHeight, list.clientHeight);
+    }, [seeded, draft.sound]);
 
     // ▶ is a gesture itself, so the player is armed before its click lands
     useEffect(() => {
@@ -87,6 +100,7 @@ export function SoundSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean
 
                     {/* Five rows show; the rest scroll inside the box */}
                     <div
+                        ref={listRef}
                         role="group"
                         tabIndex={0}
                         aria-label={t('set_sound_list')}
@@ -145,7 +159,7 @@ function SoundRow({
     onPlay: () => void;
 }) {
     return (
-        <div className={cn(ROW, selected && enabled && 'bg-brand/5')}>
+        <div data-sound={soundKey} className={cn(ROW, selected && enabled && 'bg-brand/5')}>
             <label
                 className={cn('touch:min-h-11 flex min-h-[38px] min-w-0 flex-1 items-center gap-2.5', enabled ? 'cursor-pointer' : 'cursor-default')}
             >
