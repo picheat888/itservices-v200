@@ -10,6 +10,7 @@ import { useNavigationGuard } from '@/shared/hooks/use-navigation-guard';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
+import { useConfirm } from '@/shared/ui/confirm-dialog';
 import { DateInput } from '@/shared/ui/date-input';
 import { Dialog, DialogBody, DialogContent, DialogFooterBar, mediumDialogContentClass } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
@@ -80,6 +81,7 @@ export function SlaHolidayEditorDialog({
     const fmtN = useNumberFormat();
     const save = useSaveSlaHolidays();
     const failed = useSaveFailed();
+    const confirm = useConfirm();
     const year = useHeldWhileOpen(liveYear, open);
     const yearText = fmt.year(year);
     // An empty date opens on this month in the current year, on January in any other
@@ -200,7 +202,7 @@ export function SlaHolidayEditorDialog({
         useToastStore.getState().push(t('set_hol_pasted_body'), 'success', fillText(t('set_hol_pasted'), { n: fmtN(pasted.length) }));
     };
 
-    const handleSave = () => {
+    const handleSave = async () => {
         setAttempted(true);
         if (Object.keys(rowErrors(sorted, year)).length > 0) {
             setServerErrors({});
@@ -208,6 +210,15 @@ export function SlaHolidayEditorDialog({
             return;
         }
         const sent = sorted;
+        if (
+            !(await confirm({
+                variant: 'warn',
+                title: fillText(t('set_hol_confirm_title'), { year: yearText }),
+                description: t('set_sla_confirm_text'),
+                confirmText: t('save'),
+            }))
+        )
+            return;
         save.mutate(
             { year, holidays: sent.map((r) => ({ date: r.date, name: r.name.trim() })) },
             {

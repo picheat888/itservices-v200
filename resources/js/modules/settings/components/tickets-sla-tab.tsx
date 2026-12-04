@@ -9,6 +9,7 @@ import { countKey } from '@/shared/lib/count-key';
 import { REQUEST_TYPE_META, REQUEST_TYPES } from '@/shared/lib/request-meta';
 import { cn } from '@/shared/lib/utils';
 import type { ServiceRequestType, TicketPriority } from '@/shared/types';
+import { useConfirm } from '@/shared/ui/confirm-dialog';
 import { TimeInput } from '@/shared/ui/time-input';
 import { useEffect, useMemo, useState } from 'react';
 import { type SettingsData, type TicketSlaClock, type TicketSlaHours, type TicketSlaRequestTarget, type TicketSlaTargets } from '../api/settingsApi';
@@ -105,6 +106,7 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
     const t = useT();
     const { data } = useSettings();
     const update = useUpdateTicketSla();
+    const confirm = useConfirm();
     const { data: holidays } = useSlaHolidays();
     const pickHolidayYear = useHolidayYearParam();
 
@@ -237,12 +239,20 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
     const errorOf = (id: string) => shown.find((e) => e.id === id)?.message ?? '';
     const countErrors = (test: (id: string) => boolean) => shown.filter((e) => test(e.id)).length;
 
-    const handleSave = () => {
+    // Every change but the goal moves the deadlines of open cases
+    const movesDeadlines = changeCount - (goal !== base.goal ? 1 : 0) > 0;
+
+    const handleSave = async () => {
         if (errors.length > 0) {
             setSubmitted(true);
             setAttempt((n) => n + 1);
             return;
         }
+        if (
+            movesDeadlines &&
+            !(await confirm({ variant: 'warn', title: t('set_sla_confirm_title'), description: t('set_sla_confirm_text'), confirmText: t('save') }))
+        )
+            return;
         update.mutate(
             {
                 ticket_sla: draft,

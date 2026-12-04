@@ -243,6 +243,9 @@ export const settings: Dict = {
     set_sla_response_within: 'Pick up within',
     set_sla_response_help: 'From the report until someone takes the case. Applies to every case.',
     set_sla_goal: 'SLA goal',
+    set_sla_confirm_title: 'Save the new SLA rules?',
+    set_sla_confirm_text:
+        'The new rules apply to cases still open.\nClosed and Accepted cases follow the existing rules.',
     set_sla_goal_help: 'Of 100 closed cases, at least {n} must be on time',
     set_sla_pri_title: 'Close by priority',
     set_sla_pri_desc: 'Reported cases, from pick-up to close',
@@ -328,6 +331,7 @@ export const settings: Dict = {
     set_hol_changes: '{n} changes',
     set_hol_save: 'Save holidays',
     set_hol_saved: '{year} holidays saved',
+    set_hol_confirm_title: 'Save the {year} holidays?',
     set_hol_saved_body: 'Deadlines of open cases now follow the holidays.',
     set_hol_copied: 'Copied {n} days',
     set_hol_copied_body: "Now add {year}'s Buddhist holidays and substitute days from the announcement, then save.",
