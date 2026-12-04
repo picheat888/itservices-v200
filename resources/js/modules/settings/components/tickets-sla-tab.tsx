@@ -23,6 +23,7 @@ import {
     type TicketSlaWorkClassTarget,
 } from '../api/settingsApi';
 import { useSettings, useSlaHolidays, useUpdateTicketSla } from '../hooks/use-settings';
+import { daysHint, minutesOf, oneDecimal, validHours, workMinutesPerDay } from '../lib/sla-days-hint';
 import { localIsoDate } from '../lib/sla-holidays';
 import { FIELD_ROW, FORM_WIDTH } from './form-layout';
 import { SlaHolidaysSection, useHolidayYearParam } from './sla-holidays-section';
@@ -76,30 +77,8 @@ const EMPTY_SLA: SlaForm = {
     hours: { days: [1, 2, 3, 4, 5], start: '08:00', end: '17:00', break_start: '12:00', break_end: '13:00' },
 };
 
-const minutesOf = (time: string | null) => (time ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) : null);
 const fill = (text: string, vars: Record<string, string | number>) =>
     Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), text);
-const oneDecimal = (n: number) => String(Math.round(n * 10) / 10);
-const validHours = (h: number) => Number.isInteger(h) && h >= 1 && h <= 8760;
-
-/** Minutes the business clock counts in one working day (window less the break). */
-function workMinutesPerDay(hours: TicketSlaHours): number {
-    const breakLength = hours.break_start && hours.break_end ? minutesOf(hours.break_end)! - minutesOf(hours.break_start)! : 0;
-    return minutesOf(hours.end)! - minutesOf(hours.start)! - breakLength;
-}
-
-/** "≈ 3 working days" for a business-clock target, "≈ 30 days" for a round-the-clock one. */
-function daysHint(resolveHours: number, hours: TicketSlaHours, clock: TicketSlaClock, t: (key: string) => string): string {
-    if (!validHours(resolveHours)) return '';
-    if (clock === 'calendar') {
-        const days = resolveHours / 24;
-        return days >= 1 ? fill(t('set_sla_approx_calendar_days'), { n: oneDecimal(days) }) : '';
-    }
-    const perDay = workMinutesPerDay(hours);
-    if (perDay <= 0) return '';
-    const days = (resolveHours * 60) / perDay;
-    return days >= 1 ? fill(t('set_sla_approx_days'), { n: oneDecimal(days) }) : t('set_sla_under_day');
-}
 
 /** Every request type gets a row; an unconfigured one shows the medium target it would get anyway. */
 function expandRequestRows(stored: TicketSlaRequestTarget[], fallback: { resolve: number; clock: TicketSlaClock }): TicketSlaRequestTarget[] {
