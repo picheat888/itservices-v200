@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { type SettingsData, type TicketSlaClock, type TicketSlaHours, type TicketSlaRequestTarget, type TicketSlaTargets } from '../api/settingsApi';
 import { useSettings, useSlaHolidays, useUpdateTicketSla } from '../hooks/use-settings';
 import { daysHint, minutesOf, oneDecimal, validHours, workMinutesPerDay } from '../lib/sla-days-hint';
+import { rebaseRequestRows, rebaseTargets } from '../lib/sla-form-rebase';
 import { localIsoDate } from '../lib/sla-holidays';
 import {
     cellsFrom,
@@ -132,12 +133,18 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         setSla(fresh);
         setBase(fresh);
     });
-    // Repair cells rebase one pair at a time, so another admin's new pair still comes in while a pair is ticked here
+    // Targets rebase one item at a time, so another admin's change to a different one still comes in
     const setSlaRebased = (rebase: (prev: SlaForm) => SlaForm) =>
-        setSla((prev) => ({
-            ...rebase(prev),
-            workTargets: fresh ? rebaseCells(base.workTargets, prev.workTargets, fresh.workTargets) : prev.workTargets,
-        }));
+        setSla((prev) => {
+            const next = rebase(prev);
+            if (!fresh) return next;
+            return {
+                ...next,
+                draft: rebaseTargets(base.draft, prev.draft, fresh.draft),
+                reqTargets: rebaseRequestRows(base.reqTargets, prev.reqTargets, fresh.reqTargets),
+                workTargets: rebaseCells(base.workTargets, prev.workTargets, fresh.workTargets),
+            };
+        });
     useFormRebase({ fresh, base, setBase, setForm: setSlaRebased });
     const [saved, setSaved] = useState(false);
     // Errors show once Save is refused, then follow every edit until a save goes through.

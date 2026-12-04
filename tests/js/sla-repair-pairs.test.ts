@@ -119,9 +119,26 @@ test('a pair edited here keeps its value through a refresh, and an untouched pai
     assert.equal(rebased['network:repair_internal'], undefined);
 });
 
+test('a pair unticked here reads as off like a missing one, so a later tick by another admin comes in', () => {
+    const opening = cellsFrom([...STORED]);
+    const unticked = untickCell(opening, opening, cctvOut);
+    const deleted = cellsFrom(STORED.filter((row) => row.category !== 'cctv'));
+    const afterDelete = rebaseCells(opening, unticked, deleted);
+    assert.equal(repairChanges(afterDelete, deleted, PAIRS), 0);
+    const retick = cellsFrom([
+        ...STORED.filter((row) => row.category !== 'cctv'),
+        { category: 'cctv', work_class: 'repair_vendor', resolve: 16, clock: 'business', enabled: true },
+    ]);
+    const afterRetick = rebaseCells(deleted, afterDelete, retick);
+    assert.equal(repairChanges(afterRetick, retick, PAIRS), 0);
+    assert.deepEqual(afterRetick['cctv:repair_vendor'], { resolve: 16, clock: 'business', enabled: true });
+});
+
 test('the tab rebases repair cells per pair, and the summary reads None with no pair ticked', () => {
     const tab = readFileSync(new URL('../../resources/js/modules/settings/components/tickets-sla-tab.tsx', import.meta.url), 'utf8');
-    assert.match(tab, /workTargets: fresh \? rebaseCells\(base\.workTargets, prev\.workTargets, fresh\.workTargets\) : prev\.workTargets/);
+    assert.match(tab, /draft: rebaseTargets\(base\.draft, prev\.draft, fresh\.draft\),/);
+    assert.match(tab, /reqTargets: rebaseRequestRows\(base\.reqTargets, prev\.reqTargets, fresh\.reqTargets\),/);
+    assert.match(tab, /workTargets: rebaseCells\(base\.workTargets, prev\.workTargets, fresh\.workTargets\),/);
     assert.match(tab, /useFormRebase\(\{ fresh, base, setBase, setForm: setSlaRebased \}\)/);
     assert.match(tab, /repairCount > 0 \? fill\(t\('set_sla_sum_repair_n'\), \{ n: repairCount \}\) : t\('set_sla_sum_repair_none'\)/);
     assert.equal(en.set_sla_sum_repair_none, 'None');
