@@ -7,6 +7,7 @@ import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { keepDialogState } from '@/shared/hooks/use-dialog-param';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { usePageDialogs } from '@/shared/hooks/use-page-dialogs';
+import { countKey } from '@/shared/lib/count-key';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -96,7 +97,11 @@ export function SlaHolidaysSection({ workDays }: { workDays: number[] }) {
                 id="sla-h-hol"
                 title={t('set_hol_title')}
                 desc={t('set_hol_desc')}
-                aside={data ? fillText(t(count ? 'set_hol_count' : 'set_hol_missing'), { year: yearText, n: fmtN(count) }) : undefined}
+                aside={
+                    data
+                        ? fillText(t(count ? countKey('set_hol_count', fmtN(count)) : 'set_hol_missing'), { year: yearText, n: fmtN(count) })
+                        : undefined
+                }
                 asideWarn={!!data && count === 0}
             />
 

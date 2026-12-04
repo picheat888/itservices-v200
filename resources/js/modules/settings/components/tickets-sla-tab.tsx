@@ -5,6 +5,7 @@ import { TICKET_CATEGORIES, TicketPriorityBadge } from '@/modules/ticket';
 import { SaveButton } from '@/shared/components/save-button';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
+import { countKey } from '@/shared/lib/count-key';
 import { REQUEST_TYPE_META, REQUEST_TYPES } from '@/shared/lib/request-meta';
 import { cn } from '@/shared/lib/utils';
 import type { ServiceRequestType, TicketPriority } from '@/shared/types';
@@ -266,11 +267,13 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
     // Summary card values
     const repairCount = tickedCount(workTargets, REPAIR_PAIRS);
     const perDay = workMinutesPerDay(hours);
+    const perDayHours = oneDecimal(perDay / 60);
     const days = [...hours.days].sort((a, b) => a - b);
     const contiguous = days.length > 1 && days.every((d, i) => i === 0 || d === days[i - 1] + 1);
     const dayShort = (d: number) => t(`set_sla_day_${d}`);
     const daysText = contiguous ? `${dayShort(days[0])}–${dayShort(days[days.length - 1])}` : days.map(dayShort).join(' ');
-    const respHint = Number.isInteger(respTarget) && respTarget >= 60 ? fill(t('set_sla_approx_hours'), { n: oneDecimal(respTarget / 60) }) : '';
+    const respHours = oneDecimal(respTarget / 60);
+    const respHint = Number.isInteger(respTarget) && respTarget >= 60 ? fill(t(countKey('set_sla_approx_hours', respHours)), { n: respHours }) : '';
     const priValues = SLA_PRIORITIES.map((p) => draft[p]?.resolve).filter((v): v is number => Number.isFinite(v));
     const reqValues = reqTargets.map((r) => r.resolve).filter(Number.isFinite);
     const reqSame = reqValues.length > 0 && reqValues.every((v) => v === reqValues[0]) && reqTargets.every((r) => r.clock === reqTargets[0].clock);
@@ -397,7 +400,9 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
                                 breakEnd={minutesOf(hours.break_end)}
                             />
                             {perDay > 0 && (
-                                <p className="text-muted-foreground mt-0.5 text-xs">{fill(t('set_sla_per_day'), { n: oneDecimal(perDay / 60) })}</p>
+                                <p className="text-muted-foreground mt-0.5 text-xs">
+                                    {fill(t(countKey('set_sla_per_day', perDayHours)), { n: perDayHours })}
+                                </p>
                             )}
                         </div>
                     </div>

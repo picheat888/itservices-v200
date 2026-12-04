@@ -1,22 +1,29 @@
-// Day and hour counts that show as 1 read "1 day" / "1 working hour" in the Ticket drawer and the reports, not "1 days".
+// Day and hour counts that show as 1 read "1 day" / "1 working hour" in the Ticket drawer, the reports and the SLA settings, not "1 days".
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { report as enReport } from '../../resources/js/lang/en/report.ts';
+import { settings as enSettings } from '../../resources/js/lang/en/settings.ts';
 import { ticket as enTicket } from '../../resources/js/lang/en/ticket.ts';
 import { report as thReport } from '../../resources/js/lang/th/report.ts';
+import { settings as thSettings } from '../../resources/js/lang/th/settings.ts';
 import { ticket as thTicket } from '../../resources/js/lang/th/ticket.ts';
 import { countKey, countText } from '../../resources/js/shared/lib/count-key.ts';
 
-const en: Record<string, string> = { ...enReport, ...enTicket };
-const th: Record<string, string> = { ...thReport, ...thTicket };
+const en: Record<string, string> = { ...enReport, ...enTicket, ...enSettings };
+const th: Record<string, string> = { ...thReport, ...thTicket, ...thSettings };
 
 /** Keys the page fills itself. */
 const PAGE_KEYS = [
     'ticket_sla_target_hours',
     'ticket_sla_target_hours_calendar',
     'ticket_sla_target_days',
+    'set_sla_approx_days',
+    'set_sla_approx_calendar_days',
+    'set_sla_approx_hours',
+    'set_sla_per_day',
+    'set_hol_count',
     'rep_days_over',
     'rep_days_in',
     'rep_wo_ct_overdue',
