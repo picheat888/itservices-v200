@@ -10,12 +10,9 @@ const read = (rel: string) => readFileSync(join(import.meta.dirname, '../../reso
 
 test('the confirm says which cases the change reaches, in both languages', () => {
     assert.equal(th.set_sla_confirm_title, 'บันทึกเกณฑ์ SLA ใหม่?');
-    assert.equal(th.set_sla_confirm_text, 'เกณฑ์ใหม่ใช้กับเคสที่ยังเปิดอยู่ เคสที่ปิดแล้วและการรับเคสที่เกิดขึ้นแล้ว ยังวัดด้วยเกณฑ์เดิม');
+    assert.equal(th.set_sla_confirm_text, 'เกณฑ์ใหม่ใช้กับเคสที่ยังเปิดอยู่เท่านั้น\nเคสที่ปิด และรับเคสแล้ว ยังวัดเกณฑ์เดิม');
     assert.equal(en.set_sla_confirm_title, 'Save the new SLA rules?');
-    assert.equal(
-        en.set_sla_confirm_text,
-        'The new rules apply to cases still open. Closed cases, and takes that already happened, keep the rules they were measured by.',
-    );
+    assert.equal(en.set_sla_confirm_text, 'The new rules apply to cases still open.\nClosed and Accepted cases follow the existing rules.');
     assert.equal(th.set_hol_confirm_title, 'บันทึกวันหยุดปี {year}?');
     assert.equal(en.set_hol_confirm_title, 'Save the {year} holidays?');
 });
