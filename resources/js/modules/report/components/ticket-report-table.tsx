@@ -10,11 +10,13 @@ import { LoadFailedPanel } from '@/shared/components/load-failed';
 import { useDateColumnWidth } from '@/shared/hooks/use-date-column-width';
 import { useListParams } from '@/shared/hooks/use-list-params';
 import { localPair } from '@/shared/lib/local-name';
+import { formatNumber } from '@/shared/lib/number';
 import { Card } from '@/shared/ui/card';
 import { useUiStore } from '@/stores/ui';
 import { Link } from 'react-router-dom';
 import { useCanOpen } from '../hooks/use-can-open';
 import { useTicketOverviewRows } from '../hooks/use-reports';
+import { slaTargetLine } from '../lib/sla-target-line';
 import type { TicketReportFilters, TicketReportRow } from '../types';
 import { TicketPriorityBadge, TicketStatusBadge } from './ticket-badges';
 import { categoryKey } from './ticket-labels';
@@ -118,15 +120,22 @@ export function TicketReportTable({ filters }: { filters: TicketReportFilters })
         {
             key: 'sla',
             header: t('rep_col_sla'),
-            width: '100px',
-            render: (r) =>
-                r.sla === 'met' ? (
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">{t('rep_sla_met')}</span>
-                ) : r.sla === 'over_sla' ? (
-                    <span className="font-semibold text-red-600 dark:text-red-400">{t('rep_sla_over_sla')}</span>
-                ) : (
-                    '—'
-                ),
+            // Room for the target line on one row: "Target 24 working hours" is longer than its Thai
+            width: lang === 'th' ? '140px' : '175px',
+            render: (r) => {
+                if (r.sla !== 'met' && r.sla !== 'over_sla') return '—';
+                const target = slaTargetLine(r.sla_note, t, (n) => formatNumber(n, lang));
+                return (
+                    <div>
+                        {r.sla === 'met' ? (
+                            <span className="font-semibold text-emerald-600 dark:text-emerald-400">{t('rep_sla_met')}</span>
+                        ) : (
+                            <span className="font-semibold text-red-600 dark:text-red-400">{t('rep_sla_over_sla')}</span>
+                        )}
+                        {target && <div className="text-muted-foreground mt-0.5 text-[11px] font-normal whitespace-nowrap">{target}</div>}
+                    </div>
+                );
+            },
         },
     ];
 

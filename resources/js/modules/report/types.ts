@@ -203,6 +203,8 @@ export interface TicketReportRow {
     resolved_at: string | null;
     work_hours: number | null;
     sla: 'met' | 'over_sla' | null;
+    /** The target the verdict was measured by: { minutes } for the take, { hours, clock } for the close. */
+    sla_note?: unknown;
 }
 
 export interface PagedRows<T> {

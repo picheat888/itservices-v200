@@ -62,6 +62,7 @@
         table.data td { border: 0.5px solid #cbd5e1; padding: 3px 5px; font-size: 9.5px; vertical-align: top; }
         table.data th.r, table.data td.r { text-align: right; }
         table.data td.nw { white-space: nowrap; }
+        table.data td .note { color: #64748b; font-size: 8.5px; white-space: nowrap; }
         table.data tr.total td { background: #f1f5f9; font-weight: bold; }
         .bar { height: 6px; background: #e2e8f0; }
         .bar div { height: 6px; }
@@ -159,7 +160,7 @@
             <td>{{ $person($t->assignee) ?? '—' }}</td>
             <td class="nw">{{ \App\Support\DateDisplay::dateTime($t->created_at, $dateConfig) }}</td>
             <td class="r nw">{{ $hours === null ? '—' : number_format($hours, 1).' ชม.' }}</td>
-            <td class="nw" @if (isset($slaColor[$sla])) style="color: {{ $slaColor[$sla] }}" @endif>{{ $slaLabel[$sla] ?? '—' }}</td>
+            <td class="nw" @if (isset($slaColor[$sla])) style="color: {{ $slaColor[$sla] }}" @endif>{{ $slaLabel[$sla] ?? '—' }}@if ($sla !== null && ($target = \App\Services\Report\Ticket\TicketSlaTargetText::active($t)) !== null)<div class="note">{{ $target }}</div>@endif</td>
         </tr>
     @empty
         <tr><td colspan="12" class="muted">ไม่มี Ticket ตามตัวกรองนี้</td></tr>
@@ -185,6 +186,7 @@
         <li>เวลาแก้ไข นับตั้งแต่รับเคสจนปิดเคสตามปฏิทิน รวมกลางคืนและวันหยุด ไม่รวมเวลารอคนรับ P90 คือ 90% ของเคสแก้ไขเสร็จไม่เกินค่านี้</li>
         <li>เป้าปิดทัน SLA {{ $goal }}% ตามที่ตั้งในหน้าตั้งค่า SLA กำหนดรับเคสและปิดเคสนับตามเวลาทำการที่ตั้งไว้ในหน้าเดียวกัน</li>
         <li>เกิน SLA = Ticket ที่ปิดหลังกำหนด หรือยังไม่ปิดและเลยกำหนดแล้ว</li>
+        <li>เป้าใต้ผล SLA คือเป้าที่ใช้วัดเคสนั้น (เป้ารับเคสถ้ายังไม่มีคนรับ ไม่งั้นเป้าปิดเคส) ตอนเคสยังเปิดอยู่ ถ้าแก้เกณฑ์ SLA ภายหลัง เคสเก่ายังวัดด้วยเป้าเดิม</li>
         <li>รายการใน PDF แสดงไม่เกิน {{ number_format(\App\Services\Report\TicketOverviewExporter::PDF_ROW_LIMIT) }} แถว รายการครบทุกแถวอยู่ในไฟล์ Excel ของรายงานเดียวกัน</li>
     </ul>
 </div>

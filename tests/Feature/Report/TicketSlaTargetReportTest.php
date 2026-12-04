@@ -13,7 +13,9 @@ use App\Models\Settings\SlaTarget;
 use App\Models\Ticket\Ticket;
 use App\Models\User;
 use App\Services\Report\Tabular\ReportColumn;
+use App\Services\Report\TicketOverviewReportService;
 use App\Support\CompanyProfile;
+use App\Support\DateDisplay;
 use App\Support\ReportCatalogue;
 use App\Support\TicketSla;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -155,6 +157,40 @@ class TicketSlaTargetReportTest extends TestCase
         $this->assertSame('ค่าเริ่มต้น', $this->column('tickets.manual_sla', 'close_target_rule')->sheetValue($case));
         $this->assertSame('เป้ารับเคส (นาที)', $this->column('tickets.manual_sla', 'take_target_minutes')->heading);
         $this->assertSame('เกณฑ์ที่ใช้', $this->column('tickets.manual_sla', 'close_target_rule')->heading);
+    }
+
+    /** The overview's one SLA verdict is the take while nobody has the case, else the close: its line names that target. */
+    public function test_the_overview_rows_name_the_target_of_their_verdict(): void
+    {
+        $closed = $this->closedHighCase();
+        $waiting = $this->closedHighCase(['status' => 'open', 'priority' => null, 'responded_at' => null, 'resolved_at' => null, 'created_at' => '2026-09-24 09:00:00']);
+        $notDue = $this->closedHighCase(['status' => 'open', 'priority' => null, 'responded_at' => null, 'resolved_at' => null, 'created_at' => '2026-09-25 09:30:00']);
+
+        $rows = collect($this->actingAs($this->reader())
+            ->getJson('/api/reports/tickets/overview/rows?'.self::RANGE)->assertOk()->json('data'))->keyBy('id');
+
+        $this->assertSame('met', $rows[$closed->id]['sla']);
+        $this->assertSame(['hours' => 8, 'clock' => 'business'], $rows[$closed->id]['sla_note']);
+        $this->assertSame('over_sla', $rows[$waiting->id]['sla']);
+        $this->assertSame(['minutes' => 120], $rows[$waiting->id]['sla_note']);
+        $this->assertNull($rows[$notDue->id]['sla']);
+        $this->assertNull($rows[$notDue->id]['sla_note']);
+    }
+
+    public function test_the_overview_pdf_prints_the_target_under_the_verdict(): void
+    {
+        $this->closedHighCase();
+        $viewer = $this->reader();
+        $filters = TicketOverviewReportService::resolveFilters(['from' => '2026-09-01', 'to' => '2026-09-30']);
+        $reports = app(TicketOverviewReportService::class);
+
+        $html = view('pdf.reports.ticket-overview', [
+            'summary' => $reports->summary($viewer, $filters), 'scope' => [], 'rows' => $reports->exportRows($viewer, $filters, 500),
+            'truncated' => false, 'company' => CompanyProfile::get(), 'documentNo' => null, 'printedBy' => 'Tester', 'dateConfig' => DateDisplay::config(),
+        ])->render();
+
+        $this->assertMatchesRegularExpression('/ทัน SLA<div class="note">เป้า 8 ชม\. ทำการ<\/div>/u', $html);
+        $this->assertStringContainsString('เป้าใต้ผล SLA คือเป้าที่ใช้วัดเคสนั้น', $html);
     }
 
     public function test_the_overview_workbook_has_the_same_four_columns_beside_its_deadlines(): void

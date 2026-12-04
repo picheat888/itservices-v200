@@ -41,3 +41,11 @@ test('both SLA report pages draw the verdict with its target line from the row',
     // A second line that never wraps, so a row keeps its height in either language
     assert.match(cell, /text-muted-foreground mt-0\.5 text-\[11px\] whitespace-nowrap/);
 });
+
+test('the overview list widens its SLA column per language so the target line never wraps', () => {
+    const table = read('modules/report/components/ticket-report-table.tsx');
+    assert.match(table, /key: 'sla',\s*header: t\('rep_col_sla'\),\s*(\/\/[^\n]*\n\s*)?width: lang === 'th' \? '140px' : '175px',/);
+    assert.match(table, /const target = slaTargetLine\(r\.sla_note, t, \(n\) => formatNumber\(n, lang\)\);/);
+    assert.match(table, /\{target && <div className="text-muted-foreground mt-0\.5 text-\[11px\] font-normal whitespace-nowrap">\{target\}<\/div>\}/);
+    assert.match(read('modules/report/types.ts'), /sla_note\?: unknown;/);
+});

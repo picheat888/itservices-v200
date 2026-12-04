@@ -7,6 +7,7 @@ namespace App\Services\Report\Ticket;
 use App\Enums\Request\RequestType;
 use App\Enums\Ticket\SlaScope;
 use App\Enums\Ticket\TicketSlaClock;
+use App\Enums\Ticket\TicketStatus;
 use App\Models\Ticket\Ticket;
 use App\Services\Report\TicketLabels;
 use App\Support\TicketSla;
@@ -33,6 +34,28 @@ final class TicketSlaTargetText
         $target = TicketSla::storedTarget($ticket);
 
         return $target === null ? null : ['hours' => $target['hours'], 'clock' => $target['clock']->value];
+    }
+
+    /**
+     * The target behind a single SLA verdict (TicketMetrics::slaState): the take while nobody has the
+     * case, else the close, for the page.
+     *
+     * @return array{minutes: int}|array{hours: int, clock: string}|null
+     */
+    public static function activeValue(Ticket $ticket): ?array
+    {
+        return self::waitingToBeTaken($ticket) ? self::takeValue($ticket) : self::closeValue($ticket);
+    }
+
+    /** The same target as activeValue(), in the files' Thai. */
+    public static function active(Ticket $ticket): ?string
+    {
+        return self::waitingToBeTaken($ticket) ? self::take($ticket) : self::close($ticket);
+    }
+
+    private static function waitingToBeTaken(Ticket $ticket): bool
+    {
+        return $ticket->status === TicketStatus::Open && $ticket->responded_at === null;
     }
 
     /** "เป้า 2 ชม. ทำการ", or "เป้า 90 นาที ทำการ" when it is not whole hours; null when the case stores none. */
