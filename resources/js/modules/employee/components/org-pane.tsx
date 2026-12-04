@@ -2,6 +2,7 @@
 // Used by the employee view's Organization tab and the My Profile drawer's.
 import { useT } from '@/lang';
 import { EmptyState } from '@/shared/components/empty-state';
+import { StatusBadge } from '@/shared/components/status-badge';
 import { initials } from '@/shared/components/user-avatar';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { localName, localPair } from '@/shared/lib/local-name';
@@ -17,7 +18,7 @@ import { deptColor, deptFill } from '../lib/org-tree';
 /** One person in the pane; the counts are company-wide from the server, and without them the pane counts the nodes it was given. */
 export type OrgPaneNode = Pick<
     OrgChartNode,
-    'id' | 'name' | 'name_th' | 'title' | 'department' | 'department_th' | 'department_code' | 'photo_url' | 'manager_id'
+    'id' | 'name' | 'name_th' | 'title' | 'department' | 'department_th' | 'department_code' | 'photo_url' | 'manager_id' | 'resigned'
 > & {
     reports_direct?: number;
     reports_total?: number;
@@ -38,7 +39,7 @@ export function OrgPane({
 }: {
     orgNodes: OrgPaneNode[];
     nodeById: Map<number, OrgPaneNode>;
-    rootFocus: { id: number; name: string; nameTh?: string | null; title?: string | null; deptCode?: string | null };
+    rootFocus: { id: number; name: string; nameTh?: string | null; title?: string | null; deptCode?: string | null; resigned?: boolean };
     onViewProfile?: (employeeId: number) => void;
     homeLabel?: string;
     partialNote?: (listed: string, total: string) => string;
@@ -61,7 +62,7 @@ export function OrgPane({
         setPtr(0);
     }, [rootFocus.id]);
 
-    // A refetch that drops someone (e.g. they resigned) takes them out of the history on screen
+    // A refetch that drops someone (e.g. they resigned with nobody left under them) takes them out of the history on screen
     const view = keepKnown(history, ptr, (id) => nodeById.has(id));
     const focusId = view.history[view.ptr];
     const canBack = view.ptr > 0;
@@ -130,6 +131,7 @@ export function OrgPane({
         department_code: rootFocus.deptCode ?? null,
         photo_url: null,
         manager_id: null,
+        resigned: rootFocus.resigned ?? false,
     };
 
     // Manager chain above the focus, top → direct-manager.
@@ -174,7 +176,14 @@ export function OrgPane({
             >
                 <NodeAvatar node={node} size="md" />
                 <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13px] leading-tight font-bold">{nameOf(node)}</div>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate text-[13px] leading-tight font-bold">{nameOf(node)}</span>
+                        {node.resigned && (
+                            <StatusBadge tone="red" className="shrink-0 px-2 py-0 text-[10.5px] font-semibold">
+                                {t('resigned')}
+                            </StatusBadge>
+                        )}
+                    </div>
                     <div className="text-muted-foreground truncate text-[11px]">{node.title || '—'}</div>
                 </div>
                 {total > 0 && (
@@ -247,7 +256,14 @@ export function OrgPane({
                         <div className="flex items-start gap-2.5">
                             <NodeAvatar node={focusNode} size="lg" />
                             <div className="min-w-0 flex-1">
-                                <div className="truncate text-[14px] leading-tight font-bold">{nameOf(focusNode)}</div>
+                                <div className="flex min-w-0 items-center gap-1.5">
+                                    <span className="truncate text-[14px] leading-tight font-bold">{nameOf(focusNode)}</span>
+                                    {focusNode.resigned && (
+                                        <StatusBadge tone="red" className="shrink-0 px-2 py-0 text-[10.5px] font-semibold">
+                                            {t('resigned')}
+                                        </StatusBadge>
+                                    )}
+                                </div>
                                 <div className="text-muted-foreground truncate text-[12px]">{focusNode.title || '—'}</div>
                                 {focusNode.department && (
                                     <div className="text-muted-foreground truncate text-[11px]">
@@ -341,7 +357,9 @@ const NODE_AVATAR_SIZES = {
 function NodeAvatar({ node, size }: { node: OrgPaneNode; size: keyof typeof NODE_AVATAR_SIZES }) {
     const { box, text } = NODE_AVATAR_SIZES[size];
     return (
-        <div className={cn('shrink-0 overflow-hidden rounded-full shadow-[inset_0_0_0_2px_rgba(255,255,255,.18)]', box)}>
+        <div
+            className={cn('shrink-0 overflow-hidden rounded-full shadow-[inset_0_0_0_2px_rgba(255,255,255,.18)]', box, node.resigned && 'grayscale')}
+        >
             {node.photo_url ? (
                 <img src={node.photo_url} alt="" className="h-full w-full object-cover" />
             ) : (

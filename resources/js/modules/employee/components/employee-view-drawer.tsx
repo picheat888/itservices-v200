@@ -390,7 +390,14 @@ export function EmployeeViewDrawer({
                                 <OrgPane
                                     orgNodes={orgNodes}
                                     nodeById={nodeById}
-                                    rootFocus={{ id: emp.id, name: emp.name, nameTh: emp.name_th, title: emp.position, deptCode: accentCode }}
+                                    rootFocus={{
+                                        id: emp.id,
+                                        name: emp.name,
+                                        nameTh: emp.name_th,
+                                        title: emp.position,
+                                        deptCode: accentCode,
+                                        resigned,
+                                    }}
                                     onViewProfile={onViewProfile}
                                 />
                             )}

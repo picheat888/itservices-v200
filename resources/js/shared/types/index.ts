@@ -118,6 +118,8 @@ export interface OrgChartNode {
     photo_url: string | null;
     manager_id: number | null;
     reports_count: number;
+    /** A resigned manager someone working still sits under. */
+    resigned: boolean;
 }
 
 /** One person in My Profile's Organization tab; the counts are company-wide. No code or contact fields. */
@@ -135,6 +137,7 @@ export interface MyOrgNode {
     manager_id: number | null;
     reports_direct: number;
     reports_total: number;
+    resigned: boolean;
 }
 
 /** The signed-in person's manager line and department, and the department's name. */
@@ -171,7 +174,7 @@ export interface Employee {
     manager_id: number | null;
     manager_name?: string | null;
     manager_name_th?: string | null;
-    /** Active direct reports — only on the single-employee endpoint. */
+    /** Direct reports the org chart lists (working, plus resigned managers with someone working below) — only on the single-employee endpoint. */
     direct_reports_count?: number;
     department: string | null;
     department_th: string | null;

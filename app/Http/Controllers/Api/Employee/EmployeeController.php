@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api\Employee;
 
-use App\Enums\Employee\EmployeeStatus;
 use App\Enums\Request\RequestType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Employee\ResignEmployeeRequest;
@@ -23,6 +22,7 @@ use App\Services\Employee\EmployeeListService;
 use App\Services\Employee\EmployeeOnboardingService;
 use App\Services\Employee\EmployeeService;
 use App\Services\Employee\EmployeeSummaryService;
+use App\Services\Employee\OrgChartService;
 use App\Support\CsvReader;
 use App\Support\OverviewPeriod;
 use App\Support\PerPage;
@@ -279,12 +279,12 @@ class EmployeeController extends Controller
     }
 
     /** One employee's full record: the Employee module's detail view, or your own profile. */
-    public function show(Request $request, Employee $employee): JsonResponse
+    public function show(Request $request, Employee $employee, OrgChartService $orgChart): JsonResponse
     {
         $this->guard->canShow($request->user(), $employee)->authorize();
 
         $employee->load(['department', 'position', 'section', 'manager', 'creator.employee', 'updater.employee'])
-            ->loadCount('activeSubordinates as direct_reports_count');
+            ->setAttribute('direct_reports_count', $orgChart->directReportsOf($employee));
 
         return (new EmployeeResource($employee))->response();
     }
@@ -321,20 +321,12 @@ class EmployeeController extends Controller
         return response()->json(['data' => $this->lists->requests($employee)]);
     }
 
-    /** Working employees as flat org-chart nodes; the SPA builds the tree from manager_id. */
-    public function orgChart(Request $request): JsonResponse
+    /** Working employees, and resigned managers someone working still sits under, as flat org-chart nodes; the SPA builds the tree from manager_id. */
+    public function orgChart(Request $request, OrgChartService $orgChart): JsonResponse
     {
         $this->guard->canViewOrgChart($request->user())->authorize();
 
-        $employees = Employee::query()
-            ->where('status', EmployeeStatus::Active)
-            ->with(['position', 'section', 'department'])
-            ->withCount('activeSubordinates as reports_count')
-            ->orderBy('first_name')
-            ->orderBy('last_name')
-            ->get();
-
-        return OrgChartNodeResource::collection($employees)->additional(['message' => 'success'])->response();
+        return OrgChartNodeResource::collection($orgChart->chart())->additional(['message' => 'success'])->response();
     }
 
     /** Returns the employee's approval chain (direct manager first, up to the root of the reporting tree). */

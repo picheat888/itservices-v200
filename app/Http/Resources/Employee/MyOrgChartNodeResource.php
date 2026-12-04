@@ -4,6 +4,7 @@
 
 namespace App\Http\Resources\Employee;
 
+use App\Enums\Employee\EmployeeStatus;
 use App\Models\Employee\Employee;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -13,7 +14,7 @@ class MyOrgChartNodeResource extends JsonResource
 {
     /**
      * One person in the profile's Organization tab: name, position, section, department, photo,
-     * the manager link and company-wide report counts. No code, email, phone or username.
+     * the manager link, company-wide report counts and whether they resigned. No code, email, phone or username.
      *
      * @return array<string, mixed>
      */
@@ -33,6 +34,7 @@ class MyOrgChartNodeResource extends JsonResource
             'manager_id' => $this->manager_id,
             'reports_direct' => (int) $this->reports_direct,
             'reports_total' => (int) $this->reports_total,
+            'resigned' => $this->status === EmployeeStatus::Resigned,
         ];
     }
 }

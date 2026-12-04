@@ -40,9 +40,7 @@ class EmployeeResource extends JsonResource
         // Linked login account, read once
         $linkedUser = $this->user;
 
-        // Contact details, login name, joining date and why someone left are Employee-module
-        // data. The unpaged list stays open as the picker every other module uses, so for a
-        // reader without employees.view those fields go out empty — except on their own record.
+        // Employee-module fields go out empty without employees.view, except on your own record
         $viewer = $request->user();
         $showsPersonal = (bool) $viewer?->hasPermission('employees.view')
             || ($viewer?->employee_id !== null && (int) $viewer->employee_id === (int) $this->id);
@@ -64,7 +62,7 @@ class EmployeeResource extends JsonResource
             'manager_id' => $this->manager_id,
             'manager_name' => $this->whenLoaded('manager', fn () => $this->manager?->name),
             'manager_name_th' => $this->whenLoaded('manager', fn () => $this->manager?->name_th),
-            // Active direct reports, the same count as the org chart; single-employee endpoint only
+            // Direct reports the org chart lists, the same count as its cards; single-employee endpoint only
             'direct_reports_count' => $this->whenCounted('direct_reports'),
             'department' => $this->whenLoaded('department', fn () => $this->department?->name),
             'department_th' => $this->whenLoaded('department', fn () => $this->department?->name_th),

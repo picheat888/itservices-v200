@@ -49,6 +49,15 @@ test('the "showing only" line names your department, or your line when you have 
     assert.equal(enProfile.profile_org_partial_line, 'Showing {n} of {total}, only people in your line');
 });
 
+test('a department name is put in last and as is, so a "$" or "{n}" in it stays text', () => {
+    const note = tab.slice(tab.indexOf('const partialNote'), tab.indexOf('return <OrgPane'));
+    assert.match(
+        note,
+        /\.replaceAll\('\{n\}', \(\) => listed\)\s*\.replaceAll\('\{total\}', \(\) => total\)\s*\.replaceAll\('\{department\}', \(\) => department \?\? ''\)/,
+    );
+    assert.doesNotMatch(note, /\.replace\(/);
+});
+
 test("the Employees page's org chart mark watches only its own query", () =>
     assert.match(read('employee/pages/index.tsx'), /useKeyFreshness\(\['org-chart'\], \{ exact: true \}\)/));
 

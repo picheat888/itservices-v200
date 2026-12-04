@@ -1,4 +1,5 @@
 import { useT } from '@/lang';
+import { StatusBadge } from '@/shared/components/status-badge';
 import { initials } from '@/shared/components/user-avatar';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { localName, localPair } from '@/shared/lib/local-name';
@@ -43,7 +44,7 @@ export function OrgNode({ data }: NodeProps<OrgFlowNode>) {
 
             <div className="flex items-center gap-[13px]">
                 <Avatar
-                    className="h-[56px] w-[56px] shrink-0 ring-2 ring-white/20 ring-inset"
+                    className={cn('h-[56px] w-[56px] shrink-0 ring-2 ring-white/20 ring-inset', d.resigned && 'grayscale')}
                     style={{ backgroundColor: deptFill(d.department_code) }}
                 >
                     {d.photo_url && <AvatarImage src={d.photo_url} alt={d.name} />}
@@ -52,14 +53,22 @@ export function OrgNode({ data }: NodeProps<OrgFlowNode>) {
 
                 {/* Name, position, section, department */}
                 <div className="min-w-0 flex-1">
-                    <div
-                        className={cn(
-                            'text-foreground truncate pr-9 leading-snug font-bold tracking-tight',
-                            d.isRoot ? 'text-[16px]' : 'text-[14.5px]',
+                    {/* Clear of a four-letter department chip (up to 46px) */}
+                    <div className="flex min-w-0 items-center gap-1.5 pr-12">
+                        <div
+                            className={cn(
+                                'text-foreground truncate leading-snug font-bold tracking-tight',
+                                d.isRoot ? 'text-[16px]' : 'text-[14.5px]',
+                            )}
+                        >
+                            {name}
+                            {d.searchName && <span className="text-muted-foreground ml-2 font-normal">{d.searchName}</span>}
+                        </div>
+                        {d.resigned && (
+                            <StatusBadge tone="red" className="shrink-0 px-2 py-0 text-[11px] font-semibold">
+                                {t('resigned')}
+                            </StatusBadge>
                         )}
-                    >
-                        {name}
-                        {d.searchName && <span className="text-muted-foreground ml-2 font-normal">{d.searchName}</span>}
                     </div>
                     <div className="text-muted-foreground truncate text-[12px] leading-[17px]" title={d.title ?? undefined}>
                         {d.title ?? '—'}

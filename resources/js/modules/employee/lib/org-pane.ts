@@ -6,7 +6,7 @@ export function partialReports(listed: number, direct: number): { listed: number
 }
 
 /**
- * The browse history without the people a refetch dropped (e.g. someone resigned), so Back / Next never land on them;
+ * The browse history without the people a refetch dropped (e.g. someone resigned with nobody left under them), so Back / Next never land on them;
  * the first entry (Home) always stays, and the view moves to the nearest kept entry at or before where it was.
  */
 export function keepKnown(history: number[], ptr: number, known: (id: number) => boolean): { history: number[]; ptr: number } {

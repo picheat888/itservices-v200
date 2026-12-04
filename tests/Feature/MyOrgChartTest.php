@@ -1,5 +1,7 @@
 <?php
 
+// GET /api/employees/org-chart/mine: who the profile's Organization tab lists, the fields it sends and who may call it.
+
 namespace Tests\Feature;
 
 use App\Models\Employee\Department;
@@ -144,7 +146,7 @@ class MyOrgChartTest extends TestCase
         sort($keys);
 
         $this->assertSame(
-            ['department', 'department_code', 'department_th', 'id', 'manager_id', 'name', 'name_th', 'photo_url', 'reports_direct', 'reports_total', 'section', 'section_th', 'title'],
+            ['department', 'department_code', 'department_th', 'id', 'manager_id', 'name', 'name_th', 'photo_url', 'reports_direct', 'reports_total', 'resigned', 'section', 'section_th', 'title'],
             $keys,
         );
     }
@@ -159,16 +161,58 @@ class MyOrgChartTest extends TestCase
         $this->assertSame($plain, $asked);
     }
 
-    public function test_resigned_people_are_left_out(): void
+    public function test_a_resigned_manager_with_people_still_under_them_stays_in_the_line_marked(): void
     {
         $this->people['mgr']->update(['status' => 'resigned']);
         $this->signInAs('me');
 
         $rows = $this->rowsById($this->getJson('/api/employees/org-chart/mine')->assertOk()->json('data'));
 
-        $this->assertArrayNotHasKey($this->people['mgr']->id, $rows);
-        $this->assertArrayHasKey($this->people['me']->id, $rows);
+        $mgr = $rows[$this->people['mgr']->id];
+        $this->assertTrue($mgr['resigned']);
+        $this->assertSame($this->people['vp']->id, $mgr['manager_id']);
         $this->assertSame($this->people['mgr']->id, $rows[$this->people['me']->id]['manager_id']);
+        $this->assertArrayHasKey($this->people['peer']->id, $rows);
+        $this->assertFalse($rows[$this->people['me']->id]['resigned']);
+    }
+
+    /** The line above a resigned manager is reached through them alone: no one else in the department sits under vp. */
+    public function test_the_line_climbs_past_a_resigned_manager_to_the_top(): void
+    {
+        $this->people['mgr']->update(['status' => 'resigned']);
+        $this->people['pdUnderBoss2']->update(['department_id' => null]);
+        $this->signInAs('me');
+
+        $ids = $this->idsIn($this->getJson('/api/employees/org-chart/mine')->assertOk()->json('data'));
+
+        $this->assertSame($this->idsOf(['top', 'vp', 'mgr', 'me', 'myReport', 'peer']), $ids);
+    }
+
+    public function test_a_resigned_person_with_nobody_working_under_them_is_left_out(): void
+    {
+        $gone = $this->add('gone', 'me', $this->production);
+        $gone->update(['status' => 'resigned']);
+        $goneToo = $this->add('goneToo', 'gone', $this->production);
+        $goneToo->update(['status' => 'resigned']);
+        $this->signInAs('me');
+
+        $rows = $this->rowsById($this->getJson('/api/employees/org-chart/mine')->assertOk()->json('data'));
+
+        $this->assertArrayNotHasKey($gone->id, $rows);
+        $this->assertArrayNotHasKey($goneToo->id, $rows);
+        $this->assertSame([1, 1], [$rows[$this->people['me']->id]['reports_direct'], $rows[$this->people['me']->id]['reports_total']]);
+    }
+
+    /** The counts match the cards shown, so a listed resigned manager counts like anyone else. */
+    public function test_counts_take_in_a_listed_resigned_manager(): void
+    {
+        $this->people['mgr']->update(['status' => 'resigned']);
+        $this->signInAs('me');
+
+        $rows = $this->rowsById($this->getJson('/api/employees/org-chart/mine')->assertOk()->json('data'));
+
+        $this->assertSame([3, 8], [$rows[$this->people['vp']->id]['reports_direct'], $rows[$this->people['vp']->id]['reports_total']]);
+        $this->assertSame([2, 3], [$rows[$this->people['mgr']->id]['reports_direct'], $rows[$this->people['mgr']->id]['reports_total']]);
     }
 
     public function test_a_manager_cycle_ends(): void

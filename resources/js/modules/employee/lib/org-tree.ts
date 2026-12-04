@@ -88,7 +88,7 @@ export function buildChildrenIndex(nodes: OrgChartNode[]): Map<number | null, Or
     return index;
 }
 
-/** The forest roots — employees with no (active) manager. */
+/** The forest roots — people whose manager is not in the list. */
 export function rootIds(nodes: OrgChartNode[]): Set<number> {
     return new Set((buildChildrenIndex(nodes).get(null) ?? []).map((n) => n.id));
 }
@@ -125,7 +125,7 @@ export function visibleGraph(
     return { visibleIds, edges, levels: visibleIds.size ? maxDepth + 1 : 0 };
 }
 
-/** Every node id that has at least one (active) direct report. */
+/** Every node id that has at least one listed direct report. */
 export function nodesWithReports(nodes: OrgChartNode[]): Set<number> {
     const index = buildChildrenIndex(nodes);
     const result = new Set<number>();

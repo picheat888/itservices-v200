@@ -60,9 +60,10 @@ export function MyOrgTab({
     // The list is a slice: your department's people, or without a department your own line
     const department = chart ? localPair(chart.department, chart.department_th, lang) : null;
     const partialNote = (listed: string, total: string) =>
-        (department ? t('profile_org_partial').replace('{department}', department) : t('profile_org_partial_line'))
-            .replace('{n}', listed)
-            .replace('{total}', total);
+        t(department ? 'profile_org_partial' : 'profile_org_partial_line')
+            .replaceAll('{n}', () => listed)
+            .replaceAll('{total}', () => total)
+            .replaceAll('{department}', () => department ?? '');
 
     return <OrgPane orgNodes={nodes} nodeById={nodeById} rootFocus={rootFocus} homeLabel={t('profile_org_home')} partialNote={partialNote} />;
 }
