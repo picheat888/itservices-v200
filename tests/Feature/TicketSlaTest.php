@@ -587,6 +587,34 @@ class TicketSlaTest extends TestCase
         $this->assertSame('2026-01-14 08:30:00', $ticket->fresh()->sla_response_due_at->toDateTimeString());
     }
 
+    /** Taking a case is over once it happens: a later target change moves its close deadline, never its take deadline. */
+    public function test_saving_sla_settings_leaves_the_take_deadline_of_a_taken_case(): void
+    {
+        $this->actingAs($this->super());
+        $taken = $this->stamped([
+            'status' => 'in_progress', 'priority' => 'medium',
+            'created_at' => '2026-01-14 08:00:00', 'responded_at' => '2026-01-14 09:30:00',
+        ]);
+        $taken->update(['sla_response_alert_level' => 'warning']);
+        $waiting = $this->stamped(['status' => 'open', 'created_at' => '2026-01-14 08:00:00']);
+        $resolveBefore = $taken->sla_resolve_due_at->toDateTimeString();
+
+        $this->putJson('/api/settings/sla', [
+            'ticket_sla' => ['medium' => ['resolve' => 4]] + TicketSla::defaults(),
+            'ticket_sla_response' => 30,
+        ])->assertOk();
+
+        $taken = $taken->fresh();
+        // Taken at 09:30 against 10:00: still in time, and its alert stage is kept
+        $this->assertSame('2026-01-14 10:00:00', $taken->sla_response_due_at->toDateTimeString());
+        $this->assertSame('warning', $taken->sla_response_alert_level);
+        // The close deadline still follows the new 4 working hours from the take, across the lunch break
+        $this->assertNotSame($resolveBefore, $taken->sla_resolve_due_at->toDateTimeString());
+        $this->assertSame('2026-01-14 14:30:00', $taken->sla_resolve_due_at->toDateTimeString());
+        // A case nobody has taken yet moves to the new 30 minutes
+        $this->assertSame('2026-01-14 08:30:00', $waiting->fresh()->sla_response_due_at->toDateTimeString());
+    }
+
     public function test_list_sorts_and_filters_by_sla_urgency(): void
     {
         $this->actingAs($this->super());
