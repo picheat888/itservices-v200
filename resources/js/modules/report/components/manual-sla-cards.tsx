@@ -382,7 +382,10 @@ function RulesCard({ rules }: { rules: ManualSlaBreakdown['rules'] }) {
                 </div>
                 <div className="bg-brand/10 flex gap-2.5 rounded-lg px-3 py-2.5 text-[13px]">
                     <Info className="text-brand mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{t('rep_ms_rule_hint')}</span>
+                    <div className="space-y-1">
+                        <p>{t('rep_ms_rule_hint')}</p>
+                        <p>{t('rep_rs_rules_frozen')}</p>
+                    </div>
                 </div>
             </dl>
         </Card>
