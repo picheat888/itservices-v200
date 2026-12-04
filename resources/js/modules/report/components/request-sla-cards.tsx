@@ -16,6 +16,7 @@ import { useT } from '@/lang';
 import { EmptyState } from '@/shared/components/empty-state';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { countText } from '@/shared/lib/count-key';
 import { formatNumber } from '@/shared/lib/number';
 import { TABLE_HEAD } from '@/shared/lib/surface';
 import { cn } from '@/shared/lib/utils';
@@ -321,7 +322,7 @@ function OpenCard({ data }: { data: RequestSlaBreakdown }) {
 
 /** "24 ชม. ทำการ" / "24 ชม." — a target in its own clock. */
 export function targetText(t: T, hours: number, clock: 'business' | 'calendar' | null): string {
-    return t(clock === 'calendar' ? 'rep_rs_hours_calendar' : 'rep_rs_hours_business').replace('{n}', formatLiveNumber(hours));
+    return countText(t, clock === 'calendar' ? 'rep_rs_hours_calendar' : 'rep_rs_hours_business', formatLiveNumber(hours));
 }
 
 function RulesCard({ rules }: { rules: RequestSlaBreakdown['rules'] }) {
@@ -330,9 +331,7 @@ function RulesCard({ rules }: { rules: RequestSlaBreakdown['rules'] }) {
     const canOpen = useCanOpen();
     const minutes = rules.response_minutes;
     const response =
-        minutes % 60 === 0
-            ? t('rep_rs_hours_business').replace('{n}', fmtN(minutes / 60))
-            : t('rep_rs_minutes_business').replace('{n}', fmtN(minutes));
+        minutes % 60 === 0 ? countText(t, 'rep_rs_hours_business', fmtN(minutes / 60)) : countText(t, 'rep_rs_minutes_business', fmtN(minutes));
     // One sentence when every type has the same target; otherwise the types grouped by target
     // ("24 ชม. ทำการ: คอมพิวเตอร์, กู้คืนข้อมูล"), the most shared target first.
     const targets = rules.resolve.map((r) => (r.hours === null ? t('rep_rs_by_priority') : targetText(t, r.hours, r.clock)));

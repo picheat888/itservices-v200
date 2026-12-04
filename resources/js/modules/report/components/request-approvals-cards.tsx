@@ -3,6 +3,7 @@ import { useT } from '@/lang';
 import { EmptyState } from '@/shared/components/empty-state';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { countText } from '@/shared/lib/count-key';
 import { localPair } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { REQUEST_SKIP_REASON_LABEL, REQUEST_TYPE_META } from '@/shared/lib/request-meta';
@@ -83,7 +84,7 @@ function WaitPill({ days, band }: { days: number; band: RequestAgeBand }) {
     const lang = useUiStore((s) => s.lang);
     return (
         <StatusBadge tone={BAND_TONE[band]} className="tabular-nums">
-            {days === 0 ? t('rep_rqa_wait_today') : t('rep_rqa_wait').replace('{n}', count(days, lang))}
+            {days === 0 ? t('rep_rqa_wait_today') : countText(t, 'rep_rqa_wait', count(days, lang))}
         </StatusBadge>
     );
 }

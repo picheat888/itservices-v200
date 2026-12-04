@@ -1,6 +1,7 @@
 // "สรุปเรื่องค้างของพนักงาน" report: topic segments, the headline tiles and the four topic cards (data: useEmployeeOpenItemsBreakdown).
 import { useT } from '@/lang';
 import { InfoPopover } from '@/shared/components/info-popover';
+import { countKey } from '@/shared/lib/count-key';
 import { cn } from '@/shared/lib/utils';
 import { Card } from '@/shared/ui/card';
 import { useUiStore } from '@/stores/ui';
@@ -231,7 +232,10 @@ export function OpenItemsTiles({ data }: { data: EmployeeOpenItemsBreakdown }) {
                 alert={data.asset.people > 0 ? 'red' : undefined}
                 footer={
                     data.asset.people > 0
-                        ? rich(t('rep_ef_asset_foot'), { pieces: n(data.asset.pieces), days: n(data.asset.oldest_days ?? 0) })
+                        ? rich(t(countKey('rep_ef_asset_foot', n(data.asset.oldest_days ?? 0))), {
+                              pieces: n(data.asset.pieces),
+                              days: n(data.asset.oldest_days ?? 0),
+                          })
                         : t('rep_ef_asset_clear')
                 }
             />
@@ -243,7 +247,10 @@ export function OpenItemsTiles({ data }: { data: EmployeeOpenItemsBreakdown }) {
                 alert={data.access.people > 0 ? 'red' : undefined}
                 footer={
                     data.access.people > 0
-                        ? rich(t('rep_ef_access_foot'), { n: n(data.access.grants), days: n(data.access.oldest_days ?? 0) })
+                        ? rich(t(countKey('rep_ef_access_foot', n(data.access.oldest_days ?? 0))), {
+                              n: n(data.access.grants),
+                              days: n(data.access.oldest_days ?? 0),
+                          })
                         : t('rep_ef_access_clear')
                 }
             />

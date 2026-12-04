@@ -4,6 +4,7 @@ import { useT } from '@/lang';
 import { InfoPopover } from '@/shared/components/info-popover';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { countKey } from '@/shared/lib/count-key';
 import { localName } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { cn } from '@/shared/lib/utils';
@@ -32,11 +33,20 @@ function shortMoment(value: string, lang: string): string {
     return reportDates(lang).dateTime(value);
 }
 
+/** The note's words; a day count ({days} or {d}) that shows as 1 takes the `_one` words when the key has them. */
+function noteWords(t: (key: string) => string, lang: string, note: NonNullable<SummaryItem['note']>): string {
+    const days = note.values?.days ?? note.values?.d;
+    if (days === undefined) return t(note.label_key);
+    const key = countKey(note.label_key, formatNumber(days, lang, { maxDecimals: 3 }));
+    const words = t(key);
+    return words === key ? t(note.label_key) : words;
+}
+
 function noteText(t: (key: string) => string, lang: string, note: NonNullable<SummaryItem['note']>): string {
     // Words, then named numbers, so a {n} among them is not read as the duration below.
     let text = Object.entries(note.texts ?? {}).reduce(
         (s, [name, value]) => s.replaceAll(`{${name}}`, typeof value === 'string' ? value : localName(value, lang)),
-        t(note.label_key),
+        noteWords(t, lang, note),
     );
     text = Object.entries(note.values ?? {}).reduce(
         (s, [name, value]) => s.replaceAll(`{${name}}`, formatNumber(value, lang, { maxDecimals: 3 })),

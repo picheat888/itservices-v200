@@ -1,0 +1,130 @@
+// Day and hour counts that show as 1 read "1 day" / "1 working hour" in the Ticket drawer and the reports, not "1 days".
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { report as enReport } from '../../resources/js/lang/en/report.ts';
+import { ticket as enTicket } from '../../resources/js/lang/en/ticket.ts';
+import { report as thReport } from '../../resources/js/lang/th/report.ts';
+import { ticket as thTicket } from '../../resources/js/lang/th/ticket.ts';
+import { countKey, countText } from '../../resources/js/shared/lib/count-key.ts';
+
+const en: Record<string, string> = { ...enReport, ...enTicket };
+const th: Record<string, string> = { ...thReport, ...thTicket };
+
+/** Keys the page fills itself. */
+const PAGE_KEYS = [
+    'ticket_sla_target_hours',
+    'ticket_sla_target_hours_calendar',
+    'ticket_sla_target_days',
+    'rep_days_over',
+    'rep_days_in',
+    'rep_wo_ct_overdue',
+    'rep_wo_ct_ending_soon',
+    'rep_wo_ct_running',
+    'rep_rs_hours_business',
+    'rep_rs_hours_calendar',
+    'rep_rs_minutes_business',
+    'rep_wty_next',
+    'rep_wty_todo_due',
+    'rep_ac_left_days',
+    'rep_sl_waiting_days',
+    'rep_rqa_wait',
+    'rep_rqo_open_n',
+    'rep_rqi_wait_days',
+    'rep_rqi_avg',
+    'rep_rqi_done_avg',
+    'rep_rqi_oldest',
+    'rep_rqi_jn_late_n',
+    'rep_rqi_jn_in',
+    'rep_rqi_jn_ago',
+    'rep_rqi_rq_done_late',
+    'rep_ef_asset_foot',
+    'rep_ef_access_foot',
+    'rep_ef_info_acct_on_1',
+    'rep_ef_last_ago',
+    'rep_ef_last_in',
+    'rep_ef_pw_ago',
+    'rep_eo_starts_in',
+    'rep_eo_started_ago',
+    'rep_cren_k_soon_foot',
+    'rep_cren_k_overdue_foot',
+    'rep_cren_alert_days',
+    'rep_cren_alert_starts',
+    'rep_cren_todo_overdue',
+    'rep_cren_vs_before',
+    'rep_cren_vs_after',
+    'rep_smv_wait_pending_days',
+    'rep_smv_wait_approved_days',
+    'rep_sva_days_ago',
+];
+
+/** Tile notes the server sends as label_key + values; summary-strip picks their words. */
+const NOTE_KEYS = [
+    'rep_n_wty_nearest',
+    'rep_n_ac_leavers',
+    'rep_n_sl_leavers_days',
+    'rep_n_rqi_oldest',
+    'rep_n_eo_prep_started_next',
+    'rep_n_eo_prep_next',
+];
+
+function filesUnder(dir: string, ext: RegExp): string[] {
+    return readdirSync(dir).flatMap((name: string) => {
+        const path = join(dir, name);
+        return statSync(path).isDirectory() ? filesUnder(path, ext) : ext.test(name) ? [path] : [];
+    });
+}
+
+const root = new URL('../../', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const sources = filesUnder(join(root, 'resources/js/modules'), /\.tsx?$/).map((path) => ({ path, text: readFileSync(path, 'utf8') }));
+
+test('countKey takes the _one key only when the count shows as exactly 1', () => {
+    assert.equal(countKey('k', '1'), 'k_one');
+    assert.equal(countKey('k', '0'), 'k');
+    assert.equal(countKey('k', '2'), 'k');
+    assert.equal(countKey('k', '1.5'), 'k');
+    assert.equal(countKey('k', '1.0'), 'k');
+    assert.equal(countKey('k', '11'), 'k');
+});
+
+test('countText fills the placeholder with the shown count in singular or plural words', () => {
+    const t = (key: string) => ({ w: 'Waiting {n} days', w_one: 'Waiting {n} day', e: 'Ends in {d} days', e_one: 'Ends in {d} day' })[key] ?? key;
+    assert.equal(countText(t, 'w', '1'), 'Waiting 1 day');
+    assert.equal(countText(t, 'w', '3'), 'Waiting 3 days');
+    assert.equal(countText(t, 'e', '1', '{d}'), 'Ends in 1 day');
+});
+
+test('every key has EN singular words and TH the same text', () => {
+    for (const key of [...PAGE_KEYS, ...NOTE_KEYS]) {
+        const one = en[`${key}_one`];
+        assert.ok(one, `${key}_one missing in EN`);
+        assert.doesNotMatch(one, /\} (working )?(days|hours|minutes)\b/, `${key}_one still plural`);
+        assert.match(one, /\} (working )?(day|hour|minute)\b/, `${key}_one has no singular unit`);
+        assert.equal(th[`${key}_one`], th[key], `${key}_one TH differs`);
+    }
+});
+
+test('every page use of these keys goes through countKey or countText', () => {
+    for (const key of PAGE_KEYS) {
+        const uses = sources.flatMap(({ path, text }) =>
+            [...text.matchAll(new RegExp(`'${key}'`, 'g'))].map((m) => ({ path, before: text.slice(0, m.index).split('\n').slice(-3).join('\n') })),
+        );
+        assert.ok(uses.length > 0, `${key} is not used`);
+        for (const use of uses) assert.match(use.before, /count(Key|Text)\(/, `${key} in ${use.path} skips the singular`);
+    }
+});
+
+test('server notes with a day count pick their words in one place', () => {
+    const strip = readFileSync(join(root, 'resources/js/modules/report/components/summary-strip.tsx'), 'utf8');
+    assert.match(strip, /const days = note\.values\?\.days \?\? note\.values\?\.d;/);
+    assert.match(strip, /countKey\(note\.label_key,/);
+    const php = filesUnder(join(root, 'app/Services/Report'), /\.php$/)
+        .map((path) => readFileSync(path, 'utf8'))
+        .join('\n');
+    for (const key of NOTE_KEYS) {
+        const line = php.split('\n').find((l) => l.includes(`'label_key' => '${key}'`) || l.includes(`: '${key}'`));
+        assert.ok(line, `${key} not sent by the server`);
+        assert.match(line, /'(days|d)' =>/, `${key} sends its day count under another name`);
+    }
+});

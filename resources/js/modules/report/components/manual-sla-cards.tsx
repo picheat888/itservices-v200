@@ -16,6 +16,7 @@ import { useT } from '@/lang';
 import { EmptyState } from '@/shared/components/empty-state';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { countText } from '@/shared/lib/count-key';
 import { localPair } from '@/shared/lib/local-name';
 import { TABLE_HEAD } from '@/shared/lib/surface';
 import { cn } from '@/shared/lib/utils';
@@ -328,9 +329,7 @@ function RulesCard({ rules }: { rules: ManualSlaBreakdown['rules'] }) {
     const canOpen = useCanOpen();
     const minutes = rules.response_minutes;
     const response =
-        minutes % 60 === 0
-            ? t('rep_rs_hours_business').replace('{n}', fmtN(minutes / 60))
-            : t('rep_rs_minutes_business').replace('{n}', fmtN(minutes));
+        minutes % 60 === 0 ? countText(t, 'rep_rs_hours_business', fmtN(minutes / 60)) : countText(t, 'rep_rs_minutes_business', fmtN(minutes));
     const hours = rules.hours;
     const window = t(hours.break_start && hours.break_end ? 'rep_ms_rule_hours_break' : 'rep_ms_rule_hours_plain')
         .replace('{days}', daysText(hours.days, t))

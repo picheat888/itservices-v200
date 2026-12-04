@@ -3,6 +3,7 @@ import { useT } from '@/lang';
 import { InfoPopover } from '@/shared/components/info-popover';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { countText } from '@/shared/lib/count-key';
 import { localPair } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { TABLE_HEAD } from '@/shared/lib/surface';
@@ -520,24 +521,20 @@ function contractTodo(t: T, lang: Lang, c: Contract): { main: string; tone: 'bad
     switch (c.flag) {
         case 'overdue':
             return {
-                main: t('rep_wo_ct_overdue')
-                    .replace('{d}', count(d ?? 0, lang))
-                    .replace('{n}', count(c.still_out, lang)),
+                main: countText(t, 'rep_wo_ct_overdue', count(d ?? 0, lang), '{d}').replace('{n}', count(c.still_out, lang)),
                 tone: 'bad',
                 extra,
             };
         case 'ending_soon':
             return {
-                main: t('rep_wo_ct_ending_soon')
-                    .replace('{d}', count(d ?? 0, lang))
-                    .replace('{n}', count(c.still_out, lang)),
+                main: countText(t, 'rep_wo_ct_ending_soon', count(d ?? 0, lang), '{d}').replace('{n}', count(c.still_out, lang)),
                 tone: 'warn',
                 extra,
             };
         case 'all_returned':
             return { main: t('rep_wo_ct_all_returned'), tone: 'ok', extra };
         default:
-            return { main: d === null ? t('rep_wo_ct_no_end') : t('rep_wo_ct_running').replace('{d}', count(d, lang)), tone: 'muted', extra };
+            return { main: d === null ? t('rep_wo_ct_no_end') : countText(t, 'rep_wo_ct_running', count(d, lang), '{d}'), tone: 'muted', extra };
     }
 }
 

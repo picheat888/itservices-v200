@@ -1,4 +1,5 @@
 // Pure helpers for the Ticket & SLA tab: working minutes per day and the "≈ n working days" hint under each close target.
+import { countText } from '../../../shared/lib/count-key.ts';
 import type { TicketSlaClock, TicketSlaHours } from '../api/settingsApi';
 
 export const minutesOf = (time: string | null) => (time ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) : null);
@@ -11,21 +12,15 @@ export function workMinutesPerDay(hours: TicketSlaHours): number {
     return minutesOf(hours.end)! - minutesOf(hours.start)! - breakLength;
 }
 
-/** The plain key, or `<key>_one` when the rounded count shows as 1 (EN singular; TH carries the same text). */
-function countText(key: string, days: number, t: (key: string) => string): string {
-    const n = oneDecimal(days);
-    return t(n === '1' ? `${key}_one` : key).replace('{n}', n);
-}
-
 /** "≈ 3 working days" for a business-clock target, "≈ 30 days" for a non-stop one. */
 export function daysHint(resolveHours: number, hours: TicketSlaHours, clock: TicketSlaClock, t: (key: string) => string): string {
     if (!validHours(resolveHours)) return '';
     if (clock === 'calendar') {
         const days = resolveHours / 24;
-        return days >= 1 ? countText('set_sla_approx_calendar_days', days, t) : '';
+        return days >= 1 ? countText(t, 'set_sla_approx_calendar_days', oneDecimal(days)) : '';
     }
     const perDay = workMinutesPerDay(hours);
     if (perDay <= 0) return '';
     const days = (resolveHours * 60) / perDay;
-    return days >= 1 ? countText('set_sla_approx_days', days, t) : t('set_sla_under_day');
+    return days >= 1 ? countText(t, 'set_sla_approx_days', oneDecimal(days)) : t('set_sla_under_day');
 }

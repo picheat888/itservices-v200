@@ -11,20 +11,21 @@ import { useT } from '@/lang';
 import { DateTimeCell } from '@/shared/components/date-time-cell';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
+import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { countText } from '@/shared/lib/count-key';
 import { localPair } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { cn } from '@/shared/lib/utils';
 import { useUiStore } from '@/stores/ui';
 import { Link } from 'react-router-dom';
 import type { TabularColumnDef } from '../types';
-import { useNumberFormat } from '@/shared/hooks/use-number-format';
 
 /** Days to an end date as a pill, said in words — "เลยมา 5 วัน" / "วันนี้" / "อีก 9 วัน" — never a minus sign. */
 export function DaysLeftBadge({ value }: { value: number }) {
     const t = useT();
     const fmtN = useNumberFormat();
     const tone = value < 0 || value <= 30 ? 'red' : value <= 60 ? 'amber' : 'gray';
-    const label = value === 0 ? t('rep_days_today') : t(value < 0 ? 'rep_days_over' : 'rep_days_in').replace('{n}', fmtN(Math.abs(value)));
+    const label = value === 0 ? t('rep_days_today') : countText(t, value < 0 ? 'rep_days_over' : 'rep_days_in', fmtN(Math.abs(value)));
     return <StatusBadge tone={tone}>{label}</StatusBadge>;
 }
 
@@ -37,9 +38,7 @@ export function HoursLeftBadge({ value }: { value: number }) {
     const fmtN = useNumberFormat();
     const abs = Math.abs(value);
     const amount =
-        abs < 24
-            ? t('rep_hours_n').replace('{n}', fmtN(Math.max(1, Math.round(abs))))
-            : t('rep_days_n').replace('{n}', fmtN(Math.round(abs / 24)));
+        abs < 24 ? t('rep_hours_n').replace('{n}', fmtN(Math.max(1, Math.round(abs)))) : t('rep_days_n').replace('{n}', fmtN(Math.round(abs / 24)));
     const tone = value < 0 ? 'red' : value <= 24 ? 'amber' : 'gray';
     return <StatusBadge tone={tone}>{t(value < 0 ? 'rep_left_over' : 'rep_left_in').replace('{n}', amount)}</StatusBadge>;
 }

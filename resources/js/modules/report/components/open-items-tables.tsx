@@ -5,6 +5,7 @@ import { type Column, DataTable, PAGE_SIZES } from '@/shared/components/data-tab
 import { type EmptyStateProps } from '@/shared/components/empty-state';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useListParams } from '@/shared/hooks/use-list-params';
+import { countText } from '@/shared/lib/count-key';
 import { localName } from '@/shared/lib/local-name';
 import { cn } from '@/shared/lib/utils';
 import type { AssetStatus } from '@/shared/types';
@@ -88,10 +89,10 @@ function LastDayCell({ person }: { person: OpenItemsPerson }) {
     const days = person.days_out;
     const words =
         days > 0
-            ? t('rep_ef_last_ago').replace('{n}', count(days, lang))
+            ? countText(t, 'rep_ef_last_ago', count(days, lang))
             : days === 0
               ? t('rep_ef_last_today')
-              : t('rep_ef_last_in').replace('{n}', count(-days, lang));
+              : countText(t, 'rep_ef_last_in', count(-days, lang));
     return (
         <div className="whitespace-nowrap">
             {shortDate(person.last_day, lang)}
@@ -335,7 +336,7 @@ export function AccountCard({ group, narrowed }: { group: NonNullable<EmployeeOp
     const lang = useUiStore((s) => s.lang);
     const info =
         group.expiry_days > 0
-            ? [t('rep_ef_info_acct_on_1').replace('{n}', count(group.expiry_days, lang)), t('rep_ef_info_acct_no_account')]
+            ? [countText(t, 'rep_ef_info_acct_on_1', count(group.expiry_days, lang)), t('rep_ef_info_acct_no_account')]
             : [t('rep_ef_info_acct_off_1'), t('rep_ef_info_acct_off_2'), t('rep_ef_info_acct_no_account')];
     const columns: Column<AcctRow>[] = [
         {
@@ -366,7 +367,7 @@ export function AccountCard({ group, narrowed }: { group: NonNullable<EmployeeOp
                     <div>
                         {shortDate(r.password_changed_at, lang)}
                         <div className="text-muted-foreground text-xs">
-                            {t('rep_ef_pw_ago').replace('{n}', count(daysSince(r.password_changed_at), lang))}
+                            {countText(t, 'rep_ef_pw_ago', count(daysSince(r.password_changed_at), lang))}
                         </div>
                     </div>
                 ) : (

@@ -4,6 +4,7 @@ import { InfoPopover } from '@/shared/components/info-popover';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { countText } from '@/shared/lib/count-key';
 import { localName, localPair } from '@/shared/lib/local-name';
 import { TABLE_HEAD } from '@/shared/lib/surface';
 import { cn } from '@/shared/lib/utils';
@@ -936,11 +937,11 @@ export function PrepCell({ row }: { row: Row }) {
         days === null
             ? null
             : days > 0
-              ? t('rep_eo_starts_in').replace('{n}', count(days, lang))
+              ? countText(t, 'rep_eo_starts_in', count(days, lang))
               : days === 0
                 ? t('rep_eo_starts_today')
                 : status === 'preparing'
-                  ? t('rep_eo_started_ago').replace('{n}', count(-days, lang))
+                  ? countText(t, 'rep_eo_started_ago', count(-days, lang))
                   : null;
     return (
         <div className="flex flex-col items-start gap-0.5">

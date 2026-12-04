@@ -6,6 +6,7 @@ import { InfoPopover } from '@/shared/components/info-popover';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { countKey, countText } from '@/shared/lib/count-key';
 import { formatNumber } from '@/shared/lib/number';
 import { TABLE_HEAD } from '@/shared/lib/surface';
 import { cn } from '@/shared/lib/utils';
@@ -105,10 +106,17 @@ function Tiles({ data }: { data: ContractRenewalsBreakdown }) {
                 alert={soon.count > 0 ? 'amber' : undefined}
                 footer={
                     soon.nearest
-                        ? rich(t(soon.nearest.days === 0 ? 'rep_cren_k_soon_foot_today' : 'rep_cren_k_soon_foot'), {
-                              code: <span translate="no">{soon.nearest.code}</span>,
-                              n: count(soon.nearest.days, lang),
-                          })
+                        ? rich(
+                              t(
+                                  soon.nearest.days === 0
+                                      ? 'rep_cren_k_soon_foot_today'
+                                      : countKey('rep_cren_k_soon_foot', count(soon.nearest.days, lang)),
+                              ),
+                              {
+                                  code: <span translate="no">{soon.nearest.code}</span>,
+                                  n: count(soon.nearest.days, lang),
+                              },
+                          )
                         : t('rep_cren_k_soon_none')
                 }
             />
@@ -120,7 +128,7 @@ function Tiles({ data }: { data: ContractRenewalsBreakdown }) {
                 alert={overdue.count > 0 ? 'red' : undefined}
                 footer={
                     overdue.oldest
-                        ? rich(t('rep_cren_k_overdue_foot'), {
+                        ? rich(t(countKey('rep_cren_k_overdue_foot', count(overdue.oldest.days, lang))), {
                               code: <span translate="no">{overdue.oldest.code}</span>,
                               n: count(overdue.oldest.days, lang),
                           })
@@ -360,18 +368,18 @@ function AlertCell({ filters, id }: { filters: TabularFilters; id: unknown }) {
             t('rep_cren_alert_sent')
                 .replace(
                     '{list}',
-                    alert.sent.map((d) => (d === 0 ? t('rep_cren_alert_sent_end') : t('rep_cren_alert_days').replace('{d}', fmtN(d)))).join(', '),
+                    alert.sent.map((d) => (d === 0 ? t('rep_cren_alert_sent_end') : countText(t, 'rep_cren_alert_days', fmtN(d), '{d}'))).join(', '),
                 )
                 .replace('{at}', fmt.date(alert.sent_at))
         ) : alert.state === 'missed' ? (
             <span className={TODO_TONE.warn}>{t('rep_cren_alert_missed')}</span>
         ) : (
-            t('rep_cren_alert_starts').replace('{n}', fmtN(alert.starts_in ?? 0))
+            countText(t, 'rep_cren_alert_starts', fmtN(alert.starts_in ?? 0))
         );
 
     return (
         <div className="min-w-[9rem] whitespace-normal tabular-nums">
-            <div>{t('rep_cren_alert_days').replace('{d}', alert.days.join(', '))}</div>
+            <div>{countText(t, 'rep_cren_alert_days', alert.days.join(', '), '{d}')}</div>
             <div className="text-muted-foreground mt-0.5 text-xs">{sub}</div>
         </div>
     );
@@ -387,7 +395,7 @@ function TodoCell({ filters, id, days }: { filters: TabularFilters; id: unknown;
     const n = (value: number) => count(value, lang);
     const main: { text: string; tone: keyof typeof TODO_TONE } =
         todo.main === 'overdue'
-            ? { text: t('rep_cren_todo_overdue').replace('{n}', n(-days)), tone: 'bad' }
+            ? { text: countText(t, 'rep_cren_todo_overdue', n(-days)), tone: 'bad' }
             : todo.main === 'today'
               ? { text: t('rep_cren_todo_today'), tone: 'warn' }
               : todo.main === 'return_rent'
@@ -473,9 +481,9 @@ function VersusEnd({ row }: { row: ContractClosedRow }) {
     const fmt = useDateFormat();
     const text =
         row.gap < 0
-            ? t('rep_cren_vs_before').replace('{n}', count(-row.gap, lang))
+            ? countText(t, 'rep_cren_vs_before', count(-row.gap, lang))
             : row.gap > 0
-              ? t('rep_cren_vs_after').replace('{n}', count(row.gap, lang))
+              ? countText(t, 'rep_cren_vs_after', count(row.gap, lang))
               : t('rep_cren_vs_same');
 
     return (

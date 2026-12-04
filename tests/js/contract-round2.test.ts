@@ -24,7 +24,10 @@ test('the report pill and the 30-day tile read the end date as "ends today" in a
     const pill = read('modules/report/components/contract-left-pill.tsx');
     assert.match(pill, /if \(days === 0\) return <StatusBadge tone="amber">\{t\('contract_due_today'\)\}<\/StatusBadge>;/);
     const cards = read('modules/report/components/contract-renewals-cards.tsx');
-    assert.match(cards, /t\(soon\.nearest\.days === 0 \? 'rep_cren_k_soon_foot_today' : 'rep_cren_k_soon_foot'\)/);
+    assert.match(
+        cards,
+        /soon\.nearest\.days === 0\s*\? 'rep_cren_k_soon_foot_today'\s*: countKey\('rep_cren_k_soon_foot', count\(soon\.nearest\.days, lang\)\)/,
+    );
     for (const lang of ['th', 'en']) assert.match(read(`lang/${lang}/report.ts`), /rep_cren_k_soon_foot_today: '[^']*\{code\}/);
 });
 

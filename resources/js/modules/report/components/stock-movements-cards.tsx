@@ -2,6 +2,7 @@
 import { useT } from '@/lang';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
+import { countText } from '@/shared/lib/count-key';
 import { localName } from '@/shared/lib/local-name';
 import { TABLE_HEAD } from '@/shared/lib/surface';
 import { cn } from '@/shared/lib/utils';
@@ -134,10 +135,7 @@ function WaitingRow({ request }: { request: StockWaitingRequest }) {
             <span className="truncate text-[12.5px] font-semibold">{request.reference ?? '—'}</span>
             <span className="row-span-2">
                 <StatusBadge tone={tone} className="tabular-nums">
-                    {t(request.status === 'pending' ? 'rep_smv_wait_pending_days' : 'rep_smv_wait_approved_days').replace(
-                        '{n}',
-                        stockCount(days, lang),
-                    )}
+                    {countText(t, request.status === 'pending' ? 'rep_smv_wait_pending_days' : 'rep_smv_wait_approved_days', stockCount(days, lang))}
                 </StatusBadge>
             </span>
             <small className="text-muted-foreground min-w-0 truncate text-xs" title={line}>

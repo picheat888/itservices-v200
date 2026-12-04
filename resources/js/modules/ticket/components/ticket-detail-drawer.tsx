@@ -11,6 +11,7 @@ import { SectionLabel } from '@/shared/components/section-label';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useTabFreshness, type TabQuery } from '@/shared/hooks/use-tab-freshness';
+import { countText } from '@/shared/lib/count-key';
 import { localPair } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { REQUEST_TYPE_META } from '@/shared/lib/request-meta';
@@ -158,11 +159,11 @@ function slaTargetAmount(target: NonNullable<Ticket['sla_target']>, t: (key: str
     const lang = useUiStore.getState().lang;
     if (target.clock === 'calendar') {
         return target.hours % 24 === 0
-            ? t('ticket_sla_target_days').replace('{n}', formatNumber(target.hours / 24, lang))
-            : t('ticket_sla_target_hours_calendar').replace('{n}', formatNumber(target.hours, lang));
+            ? countText(t, 'ticket_sla_target_days', formatNumber(target.hours / 24, lang))
+            : countText(t, 'ticket_sla_target_hours_calendar', formatNumber(target.hours, lang));
     }
 
-    return t('ticket_sla_target_hours').replace('{n}', formatNumber(target.hours, lang));
+    return countText(t, 'ticket_sla_target_hours', formatNumber(target.hours, lang));
 }
 
 /** Which rule set the SLA target; a case no rule matched is named as the default. */

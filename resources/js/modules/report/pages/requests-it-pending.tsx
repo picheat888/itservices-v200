@@ -1,6 +1,7 @@
 // "คำขอที่รอ IT ส่งมอบ" report page (/reports/requests-it-pending): shared tabular body + ItPendingCards + its own list cells.
 import { useT } from '@/lang';
 import { StatusBadge } from '@/shared/components/status-badge';
+import { countText } from '@/shared/lib/count-key';
 import { localPair } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { REQUEST_ONBOARDING_BADGE, REQUEST_ONBOARDING_ROW } from '@/shared/lib/request-meta';
@@ -63,7 +64,7 @@ function WaitPill({ value }: { value: unknown }) {
     const t = useT();
     if (typeof value !== 'number') return <>—</>;
     const tone = value > 7 ? 'red' : value > 3 ? 'amber' : 'gray';
-    return <StatusBadge tone={tone}>{t('rep_rqi_wait_days').replace('{n}', formatNumber(value, lang))}</StatusBadge>;
+    return <StatusBadge tone={tone}>{countText(t, 'rep_rqi_wait_days', formatNumber(value, lang))}</StatusBadge>;
 }
 
 /** The ticket number (its link) with its status under it; none yet reads so. */

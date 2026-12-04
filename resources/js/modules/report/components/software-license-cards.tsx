@@ -1,6 +1,7 @@
 // Software licence report cards: usage segments, seats per software, leavers to take seats back from, requests waiting (data: useSoftwareLicenseBreakdown).
 import { useT } from '@/lang';
 import { StatusBadge } from '@/shared/components/status-badge';
+import { countText } from '@/shared/lib/count-key';
 import { localName } from '@/shared/lib/local-name';
 import { TABLE_HEAD } from '@/shared/lib/surface';
 import { cn } from '@/shared/lib/utils';
@@ -413,7 +414,7 @@ function RequestsCard({
                 }
                 side={
                     <StatusBadge tone={r.days > LONG_WAIT_DAYS ? 'red' : 'gray'} className="tabular-nums">
-                        {t('rep_sl_waiting_days').replace('{n}', count(r.days, lang))}
+                        {countText(t, 'rep_sl_waiting_days', count(r.days, lang))}
                     </StatusBadge>
                 }
                 sub={[

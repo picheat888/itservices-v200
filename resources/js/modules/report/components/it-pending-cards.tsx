@@ -4,6 +4,7 @@ import { useT } from '@/lang';
 import { InfoPopover } from '@/shared/components/info-popover';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
+import { countText } from '@/shared/lib/count-key';
 import { localName, localPair } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { TABLE_HEAD } from '@/shared/lib/surface';
@@ -169,7 +170,7 @@ function AgeCard({ data, cardRef, heldHeight }: { data: ItPendingBreakdown; card
                         <b>{t('rep_rqi_n').replace('{n}', f.number(waiting.total))}</b>
                         {waiting.avg_days !== null && (
                             <span className="text-muted-foreground text-xs font-normal">
-                                {t('rep_rqi_avg').replace('{n}', f.decimal(waiting.avg_days))}
+                                {countText(t, 'rep_rqi_avg', f.decimal(waiting.avg_days))}
                             </span>
                         )}
                     </h3>
@@ -186,7 +187,7 @@ function AgeCard({ data, cardRef, heldHeight }: { data: ItPendingBreakdown; card
                             <b>{t('rep_rqi_n').replace('{n}', f.number(delivered.total))}</b>
                         </h3>
                         <p className="text-muted-foreground text-xs">
-                            {(delivered.avg_days !== null ? t('rep_rqi_done_avg').replace('{n}', f.decimal(delivered.avg_days)) + ' ' : '') +
+                            {(delivered.avg_days !== null ? countText(t, 'rep_rqi_done_avg', f.decimal(delivered.avg_days)) + ' ' : '') +
                                 t('rep_rqi_range').replace('{from}', f.date(delivered.from)).replace('{to}', f.date(delivered.to))}
                         </p>
                     </div>
@@ -330,7 +331,7 @@ function HoldersCard({
 }) {
     const t = useT();
     const f = useFormat();
-    const oldest = (days: number | null) => (days === null ? t('rep_rqi_none_waiting') : t('rep_rqi_oldest').replace('{n}', f.number(days)));
+    const oldest = (days: number | null) => (days === null ? t('rep_rqi_none_waiting') : countText(t, 'rep_rqi_oldest', f.number(days)));
 
     const named = data.by_assignee.filter((g) => g.key !== NONE && g.key !== NO_TICKET);
     const apart = data.by_assignee.filter((g) => g.key === NONE || g.key === NO_TICKET);
@@ -524,7 +525,7 @@ function JoinerRow({ joiner, types, left, apart }: { joiner: ItPendingJoiner; ty
             ? t('rep_rqi_jn_last_day').replace('{date}', f.date(joiner.last_day))
             : joiner.days_to_start === 0
               ? t('rep_rqi_jn_today')
-              : t(joiner.days_to_start > 0 ? 'rep_rqi_jn_in' : 'rep_rqi_jn_ago').replace('{n}', f.number(Math.abs(joiner.days_to_start)));
+              : countText(t, joiner.days_to_start > 0 ? 'rep_rqi_jn_in' : 'rep_rqi_jn_ago', f.number(Math.abs(joiner.days_to_start)));
     const cell = 'px-3 py-2.5 align-top';
 
     return (
@@ -576,7 +577,7 @@ function Verdict({ joiner, left }: { joiner: ItPendingJoiner; left?: boolean }) 
         );
     }
     if (joiner.verdict === 'on_time') return <StatusBadge tone="green">{t('rep_rqi_jn_on_time')}</StatusBadge>;
-    if (joiner.verdict === 'late') return <StatusBadge tone="amber">{t('rep_rqi_jn_late_n').replace('{n}', f.number(joiner.late_days))}</StatusBadge>;
+    if (joiner.verdict === 'late') return <StatusBadge tone="amber">{countText(t, 'rep_rqi_jn_late_n', f.number(joiner.late_days))}</StatusBadge>;
     const toIt = joiner.open - joiner.pending;
     const why =
         joiner.pending === 0
@@ -610,7 +611,7 @@ function RequestState({ joiner, request, left }: { joiner: ItPendingJoiner; requ
     if (request.status === 'completed') {
         pill =
             request.late_days > 0 ? (
-                <StatusBadge tone="amber">{t('rep_rqi_rq_done_late').replace('{n}', f.number(request.late_days))}</StatusBadge>
+                <StatusBadge tone="amber">{countText(t, 'rep_rqi_rq_done_late', f.number(request.late_days))}</StatusBadge>
             ) : (
                 <StatusBadge tone="green">{t('req_status_completed')}</StatusBadge>
             );

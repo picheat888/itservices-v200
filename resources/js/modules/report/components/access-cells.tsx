@@ -1,6 +1,8 @@
 // List cells the access reports share: the holder, the resource, its type, the level, and the grant's status (pages/access-*.tsx).
 import { useT } from '@/lang';
 import { StatusBadge } from '@/shared/components/status-badge';
+import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { countText } from '@/shared/lib/count-key';
 import { localPair } from '@/shared/lib/local-name';
 import { useUiStore } from '@/stores/ui';
 import { Link } from 'react-router-dom';
@@ -8,7 +10,6 @@ import { useCanOpen } from '../hooks/use-can-open';
 import type { AccessType, ChartLabel } from '../types';
 import { ACCESS_TYPES, TypeDot, TypeLabel } from './access-overview-cards';
 import { shortDate } from './transfer-cards';
-import { useNumberFormat } from '@/shared/hooks/use-number-format';
 
 export type AccessRow = Record<string, unknown> & { _links?: Record<string, string> };
 
@@ -106,9 +107,7 @@ export function StatusCell({ row }: { row: AccessRow }) {
             );
         case 'left': {
             const days = num(row.left_days);
-            return (
-                <StatusBadge tone="red">{days === null ? t('rep_ac_left_no_date') : t('rep_ac_left_days').replace('{n}', fmtN(days))}</StatusBadge>
-            );
+            return <StatusBadge tone="red">{days === null ? t('rep_ac_left_no_date') : countText(t, 'rep_ac_left_days', fmtN(days))}</StatusBadge>;
         }
         case 'revoked': {
             const at = str(row.revoked_at);

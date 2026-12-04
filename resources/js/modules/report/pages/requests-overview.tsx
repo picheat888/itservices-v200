@@ -1,6 +1,7 @@
 // "ภาพรวมคำขอ" report page (/reports/requests-overview): shared tabular body + RequestOverviewCards + the request list cells.
 import { useT } from '@/lang';
 import { StatusBadge } from '@/shared/components/status-badge';
+import { countText } from '@/shared/lib/count-key';
 import { localName } from '@/shared/lib/local-name';
 import { REQUEST_ONBOARDING_BADGE, REQUEST_ONBOARDING_ROW, REQUEST_STATUS_META } from '@/shared/lib/request-meta';
 import type { ServiceRequestStatus } from '@/shared/types';
@@ -62,7 +63,7 @@ function DaysCell({ row }: { row: Row }) {
     if (typeof row.open_days === 'number') {
         return (
             <span className="text-muted-foreground whitespace-nowrap">
-                {row.open_days < 1 ? t('rep_rqo_today') : t('rep_rqo_open_n').replace('{n}', count(row.open_days, lang))}
+                {row.open_days < 1 ? t('rep_rqo_today') : countText(t, 'rep_rqo_open_n', count(row.open_days, lang))}
             </span>
         );
     }

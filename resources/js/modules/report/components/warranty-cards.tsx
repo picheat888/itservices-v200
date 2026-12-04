@@ -1,6 +1,7 @@
 // Warranty report cards: soon / expired segments, by month, time left, by category and by vendor (data: useAssetWarrantyBreakdown).
 import { useT } from '@/lang';
 import { InfoPopover } from '@/shared/components/info-popover';
+import { countText } from '@/shared/lib/count-key';
 import { localPair } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { TABLE_HEAD } from '@/shared/lib/surface';
@@ -377,7 +378,7 @@ function NearestCell({ row, within, onMore }: { row: WarrantyGroupFigures; withi
     if (!row.nearest) {
         return (
             <span className="text-muted-foreground">
-                {row.next_days === null ? '—' : t('rep_wty_next').replace('{d}', count(row.next_days, lang))}
+                {row.next_days === null ? '—' : countText(t, 'rep_wty_next', count(row.next_days, lang), '{d}')}
             </span>
         );
     }
@@ -514,15 +515,14 @@ function vendorTodo(t: T, lang: Lang, within: number, v: Vendor): { main: string
     if (expired) extra.push(expired);
     if (v.nearest) {
         return {
-            main: t('rep_wty_todo_due')
+            main: countText(t, 'rep_wty_todo_due', count(v.nearest.days_left, lang), '{d}')
                 .replace('{w}', windowText(t, within))
-                .replace('{n}', count(v.periods.within, lang))
-                .replace('{d}', count(v.nearest.days_left, lang)),
+                .replace('{n}', count(v.periods.within, lang)),
             tone: 'warn',
             extra,
         };
     }
-    if (v.next_days !== null) return { main: t('rep_wty_next').replace('{d}', count(v.next_days, lang)), tone: 'muted', extra };
+    if (v.next_days !== null) return { main: countText(t, 'rep_wty_next', count(v.next_days, lang), '{d}'), tone: 'muted', extra };
     return { main: t('rep_wty_todo_none'), tone: 'muted', extra };
 }
 

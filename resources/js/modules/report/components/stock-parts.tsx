@@ -3,6 +3,7 @@ import { useT } from '@/lang';
 import { MV_META } from '@/modules/stock';
 import { InfoPopover } from '@/shared/components/info-popover';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
+import { countText } from '@/shared/lib/count-key';
 import { formatNumber } from '@/shared/lib/number';
 import { cn } from '@/shared/lib/utils';
 import type { StockMovementType } from '@/shared/types';
@@ -112,7 +113,7 @@ export function LastMoveCell({ value, asOf }: { value: unknown; asOf?: unknown }
     return (
         <span>
             <span className="block text-xs">{fmt.date(value)}</span>
-            <small className="text-muted-foreground block text-xs">{t('rep_sva_days_ago').replace('{n}', stockCount(days, lang))}</small>
+            <small className="text-muted-foreground block text-xs">{countText(t, 'rep_sva_days_ago', stockCount(days, lang))}</small>
         </span>
     );
 }

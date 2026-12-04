@@ -3,6 +3,7 @@ import { useT } from '@/lang';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { countText } from '@/shared/lib/count-key';
 import { localPair } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { TABLE_HEAD } from '@/shared/lib/surface';
@@ -370,7 +371,7 @@ function DeadCard({ dead, filters, patch }: { dead: Dead; filters: TabularFilter
                                         <td className={TD}>
                                             <span className="block text-xs">{fmt.date(d.last_move)}</span>
                                             <small className="text-muted-foreground block text-xs">
-                                                {t('rep_sva_days_ago').replace('{n}', stockCount(d.days, lang))}
+                                                {countText(t, 'rep_sva_days_ago', stockCount(d.days, lang))}
                                             </small>
                                         </td>
                                     </tr>

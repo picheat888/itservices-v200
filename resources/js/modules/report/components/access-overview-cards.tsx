@@ -2,6 +2,7 @@
 import { useT } from '@/lang';
 import { InfoPopover } from '@/shared/components/info-popover';
 import { StatusBadge } from '@/shared/components/status-badge';
+import { countText } from '@/shared/lib/count-key';
 import { localName, localPair } from '@/shared/lib/local-name';
 import { TABLE_HEAD } from '@/shared/lib/surface';
 import { cn } from '@/shared/lib/utils';
@@ -485,7 +486,7 @@ export function DaysOut({ days }: { days: number | null }) {
     if (days === null) return <StatusBadge tone="red">{t('rep_ac_left_no_date')}</StatusBadge>;
     return (
         <StatusBadge tone={days > 7 ? 'red' : 'gray'} className="tabular-nums">
-            {t('rep_ac_left_days').replace('{n}', count(days, lang))}
+            {countText(t, 'rep_ac_left_days', count(days, lang))}
         </StatusBadge>
     );
 }
