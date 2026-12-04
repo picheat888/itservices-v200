@@ -204,8 +204,7 @@ function TypesCard({ data, filters, patch }: { data: RequestSlaBreakdown; filter
                             {data.types.map((row) => {
                                 const selected = active === row.type;
                                 return (
-                                    // The row filters the page; keyboard and screen readers reach it through the
-                                    // button in its name cell, whose click bubbles up to the row (one handler).
+                                    // The row filters the page; keyboard users reach it through the name cell's button
                                     <tr
                                         key={row.type}
                                         onClick={() => pick(row.type)}
@@ -332,8 +331,7 @@ function RulesCard({ rules }: { rules: RequestSlaBreakdown['rules'] }) {
     const minutes = rules.response_minutes;
     const response =
         minutes % 60 === 0 ? countText(t, 'rep_rs_hours_business', fmtN(minutes / 60)) : countText(t, 'rep_rs_minutes_business', fmtN(minutes));
-    // One sentence when every type has the same target; otherwise the types grouped by target
-    // ("24 ชม. ทำการ: คอมพิวเตอร์, กู้คืนข้อมูล"), the most shared target first.
+    // One sentence when every type shares a target; otherwise types grouped by target, most shared first
     const targets = rules.resolve.map((r) => (r.hours === null ? t('rep_rs_by_priority') : targetText(t, r.hours, r.clock)));
     const same = new Set(targets).size === 1 && rules.resolve[0]?.hours !== null;
     const groups = new Map<string, string[]>();

@@ -162,8 +162,7 @@ function GroupsCard({ data, filters, patch }: { data: ManualSlaBreakdown; filter
                             {data.groups.map((group) => {
                                 const selected = active === group.key;
                                 return (
-                                    // The row filters the page; keyboard and screen readers reach it through the
-                                    // button in its name cell, whose click bubbles up to the row (one handler).
+                                    // The row filters the page; keyboard users reach it through the name cell's button
                                     <tr
                                         key={group.key}
                                         onClick={() => pick(group.key)}
