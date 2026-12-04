@@ -587,6 +587,27 @@
     }
 }
 
+/* Settings → Sound: the bars that stand in for ▶ while a sound plays; held still under reduced motion */
+@keyframes sound-bar {
+    0%,
+    100% {
+        transform: scaleY(0.35);
+    }
+    50% {
+        transform: scaleY(1);
+    }
+}
+
+.sound-bar {
+    animation: sound-bar 0.7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sound-bar {
+        animation: none;
+    }
+}
+
 /* Table rows: a clickable row tints on hover / keyboard focus through --row-tint */
 .row-hover:focus-visible {
     --row-tint: var(--row-hover);

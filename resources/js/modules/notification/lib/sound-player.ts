@@ -132,12 +132,19 @@ const RECIPES: Record<string, Note[]> = {
 
 const GESTURES = ['pointerdown', 'pointerup', 'keydown', 'touchend'] as const;
 
+/** How long the master chain's echo keeps ringing after the last note. */
+const ECHO_TAIL_S = 0.4;
+
+/** Upper bound for a recorded file, in case its ended event never arrives. */
+const FILE_MAX_MS = 4000;
+
 let unlocked = false;
 let listening = false;
 let audioPrimed = false;
 let sharedCtx: AudioContext | null = null;
 let out: GainNode | null = null;
 let audio: HTMLAudioElement | null = null;
+let endFile: (() => void) | null = null;
 
 function audioContextClass(): typeof AudioContext | undefined {
     const w = window as Window & { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
@@ -219,22 +226,50 @@ function voice(ctx: AudioContext, at: number, n: Note): void {
     osc.stop(at + n.l + 0.05);
 }
 
-function playRecipe(key: string): void {
+/** A synthesised sound's length in ms: its last note's end plus the echo tail. */
+export function recipeLengthMs(key: string): number {
+    const notes = RECIPES[key] || RECIPES.chime;
+    const lastEnd = Math.max(...notes.map((n) => n.d + n.l));
+    return Math.round((0.02 + lastEnd + ECHO_TAIL_S) * 1000);
+}
+
+function playRecipe(key: string, onEnd: () => void): void {
     const ctx = context();
-    if (!ctx) return;
+    if (!ctx) {
+        onEnd();
+        return;
+    }
     void resume(ctx);
     const t = ctx.currentTime + 0.02;
     const notes = RECIPES[key] || RECIPES.chime;
     notes.forEach((n) => voice(ctx, t + n.d, n));
+    window.setTimeout(onEnd, recipeLengthMs(key));
 }
 
-function playFile(key: string): void {
+// One audio element plays the files, so a new file ends the previous one's wait
+function playFile(key: string, onEnd: () => void): void {
     audio ??= new Audio();
+    endFile?.();
+    const el = audio;
+    let finished = false;
+    const done = () => {
+        if (finished) return;
+        finished = true;
+        window.clearTimeout(timer);
+        el.removeEventListener('ended', done);
+        el.removeEventListener('error', done);
+        if (endFile === done) endFile = null;
+        onEnd();
+    };
+    const timer = window.setTimeout(done, FILE_MAX_MS);
+    endFile = done;
+    el.addEventListener('ended', done);
+    el.addEventListener('error', done);
     const src = `/sounds/${key}.mp3`;
-    if (!audio.src.endsWith(src)) audio.src = src;
-    audio.muted = false;
-    audio.currentTime = 0;
-    void audio.play().catch(() => undefined);
+    if (!el.src.endsWith(src)) el.src = src;
+    el.muted = false;
+    el.currentTime = 0;
+    void el.play().catch(done);
 }
 
 // Inside a gesture: start the shared context and let the one audio element play later
@@ -284,17 +319,23 @@ export function unlockSoundOnFirstGesture(): void {
     GESTURES.forEach((name) => window.addEventListener(name, onGesture, { capture: true, passive: true }));
 }
 
-/** Plays a bell sound by key (unknown keys play the default); does nothing before the first gesture and never throws. */
-export function playNotificationSound(key: string): void {
-    if (!unlocked || typeof window === 'undefined') return;
+/**
+ * Plays a bell sound by key (unknown keys play the default); does nothing before the first gesture and never throws.
+ * onEnd runs once when the sound has finished, or straight away when it could not play.
+ */
+export function playNotificationSound(key: string, onEnd: () => void = () => undefined): void {
+    if (!unlocked || typeof window === 'undefined') {
+        onEnd();
+        return;
+    }
     try {
         const sound = isSoundKey(key) ? key : DEFAULT_SOUND;
         if (FILE_KEYS.has(sound)) {
-            playFile(sound);
+            playFile(sound, onEnd);
         } else {
-            playRecipe(sound);
+            playRecipe(sound, onEnd);
         }
     } catch {
-        // Audio is best effort
+        onEnd();
     }
 }

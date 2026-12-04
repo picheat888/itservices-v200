@@ -420,7 +420,7 @@ export const settings: Dict = {
     set_sound_switch: 'เปิด-ปิด เสียงแจ้งเตือน',
     set_sound_list: 'รายการเสียง เลื่อนดูได้',
     set_sound_play: 'ลองฟัง {name}',
-    set_sound_note: 'แจ้งเตือนที่ขึ้นบนจอตอนไม่ได้เปิดระบบ ใช้เสียงของ Windows หรือ iPad เลือกจากที่นี่ไม่ได้',
+    set_sound_note: 'ตอนไม่ได้เปิดระบบ แจ้งเตือนจะใช้เสียงของ Windows หรือ iPad แทน',
 
     // components/about-system-section.tsx — System tab, about this system
     set_about: 'เกี่ยวกับระบบ',

@@ -10,7 +10,7 @@ import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Switch } from '@/shared/ui/switch';
 import { Info, Play } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useSettings, useUpdateSound } from '../hooks/use-settings';
 import { soundChoiceChanged, soundChoiceOf, type SoundChoice } from '../lib/sound-choice';
 
@@ -25,6 +25,8 @@ export function SoundSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean
     // What the section opened with, moved along by refreshes of the stored settings
     const [base, setBase] = useState<SoundChoice | null>(null);
     const [saved, setSaved] = useState(false);
+    const [playing, setPlaying] = useState<string | null>(null);
+    const playToken = useRef(0);
     const stored = data ? soundChoiceOf(data) : null;
 
     useSeedOnce(stored ? 'sound' : null, () => {
@@ -51,6 +53,14 @@ export function SoundSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean
         setSaved(false);
     };
     const save = () => update.mutate(draft, { onSuccess: () => setSaved(true) });
+    // Only the latest ▶ clears the bars, so an earlier sound ending late leaves them on
+    const play = (key: string) => {
+        const token = ++playToken.current;
+        setPlaying(key);
+        playNotificationSound(key, () => {
+            if (playToken.current === token) setPlaying(null);
+        });
+    };
 
     return (
         <section aria-labelledby={titleId} className="max-w-[42.5rem]">
@@ -91,8 +101,10 @@ export function SoundSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean
                                     soundKey={key}
                                     selected={draft.sound === key}
                                     enabled={draft.enabled}
+                                    playing={playing === key}
                                     playLabel={t('set_sound_play').replace('{name}', soundName(key))}
                                     onPick={() => change({ sound: key })}
+                                    onPlay={() => play(key)}
                                 />
                             ))
                         )}
@@ -114,19 +126,23 @@ export function SoundSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean
     );
 }
 
-/** One sound: radio + untranslated name, and a ▶ that stays usable while the switch is off. */
+/** One sound: radio + untranslated name, and a ▶ that stays usable while the switch is off and turns to moving bars while it plays. */
 function SoundRow({
     soundKey,
     selected,
     enabled,
+    playing,
     playLabel,
     onPick,
+    onPlay,
 }: {
     soundKey: string;
     selected: boolean;
     enabled: boolean;
+    playing: boolean;
     playLabel: string;
     onPick: () => void;
+    onPlay: () => void;
 }) {
     return (
         <div className={cn(ROW, selected && enabled && 'bg-brand/5')}>
@@ -151,12 +167,23 @@ function SoundRow({
                 variant="ghost"
                 size="icon"
                 aria-label={playLabel}
-                onClick={() => playNotificationSound(soundKey)}
-                className="touch:h-11 touch:w-11 h-8 w-8 shrink-0"
+                onClick={onPlay}
+                className={cn('touch:h-11 touch:w-11 h-8 w-8 shrink-0', playing && 'text-brand hover:text-brand')}
             >
-                <Play className="fill-current" aria-hidden="true" />
+                {playing ? <SoundBars /> : <Play className="fill-current" aria-hidden="true" />}
             </Button>
         </div>
+    );
+}
+
+/** Three bars rising and falling out of step, in place of ▶ while its sound plays. */
+function SoundBars() {
+    return (
+        <span aria-hidden="true" className="flex h-4 w-4 items-center justify-center gap-[3px]">
+            <span className="sound-bar h-2.5 w-[3px] rounded-full bg-current [animation-delay:-0.45s]" />
+            <span className="sound-bar h-4 w-[3px] rounded-full bg-current" />
+            <span className="sound-bar h-3 w-[3px] rounded-full bg-current [animation-delay:-0.2s]" />
+        </span>
     );
 }
 

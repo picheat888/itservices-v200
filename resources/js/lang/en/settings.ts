@@ -423,7 +423,7 @@ export const settings: Dict = {
     set_sound_switch: 'Notification sound on/off',
     set_sound_list: 'Sound list, scrollable',
     set_sound_play: 'Play {name}',
-    set_sound_note: "Notifications that show on screen while the system isn't open use the Windows or iPad sound, which can't be chosen here.",
+    set_sound_note: 'When the system is closed, notifications play the Windows or iPad sound instead.',
 
     // components/about-system-section.tsx — System tab, about this system
     set_about: 'About this system',
