@@ -225,7 +225,7 @@ export const settings: Dict = {
     set_sla_hours_short: '{n} ชม.',
     set_sla_goal_sub: 'ของเคสต้องปิดทัน',
     set_sla_hours_title: 'วันและเวลาทำการ',
-    set_sla_hours_desc: 'แจ้งนอกเวลาเริ่มนับเมื่อเปิดทำการ และไม่นับช่วงพัก ยกเว้นเป้าหมายที่นับต่อเนื่อง',
+    set_sla_hours_desc: 'ไม่นับเวลานอกเวลาทำการและช่วงพัก ยกเว้นเป้าหมายที่นับต่อเนื่อง',
     set_sla_days: 'วันทำงาน',
     set_sla_work_time: 'เวลาทำงาน',
     set_sla_start: 'เริ่ม',

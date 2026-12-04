@@ -227,8 +227,7 @@ export const settings: Dict = {
     set_sla_hours_short: '{n} h',
     set_sla_goal_sub: 'of cases closed on time',
     set_sla_hours_title: 'Working days and hours',
-    set_sla_hours_desc:
-        'Cases reported out of hours start counting at the next opening, and the break is skipped. Non-stop targets count straight through.',
+    set_sla_hours_desc: 'The clock pauses outside working hours and during the break, except for Non-stop targets.',
     set_sla_days: 'Working days',
     set_sla_work_time: 'Working hours',
     set_sla_start: 'Start',
