@@ -204,7 +204,7 @@ function TypesCard({ data, filters, patch }: { data: RequestSlaBreakdown; filter
                             {data.types.map((row) => {
                                 const selected = active === row.type;
                                 return (
-                                    // The row filters the page; keyboard users reach it through the name cell's button
+                                    // The row filters the page; the name cell's button only bubbles its click here (an onClick there would toggle twice)
                                     <tr
                                         key={row.type}
                                         onClick={() => pick(row.type)}
