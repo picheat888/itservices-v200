@@ -1258,6 +1258,8 @@ function SecurityTab({ onDirtyChange }: { onDirtyChange: OnDirtyChange }) {
         mutationFn: (payload: SecuritySettings) => settingsApi.updateSecurity(payload),
         onSuccess: (d) => {
             qc.setQueryData(SECURITY_KEY, d);
+            // A new expiry period takes every password bell away, the saver's own included
+            void qc.invalidateQueries({ queryKey: ['notifications'] });
             setSaved(true);
         },
         onError: failed,

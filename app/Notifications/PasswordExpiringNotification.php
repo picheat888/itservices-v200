@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Notifications\Concerns\ConfigurableNotification;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\Notification;
 
 /**
@@ -19,11 +20,19 @@ class PasswordExpiringNotification extends Notification
 {
     use ConfigurableNotification;
 
+    public const KEY = 'notif_password_expiring';
+
     public function __construct(private readonly int $daysRemaining) {}
+
+    /** Takes this bell out of every tray: after a new expiry period or a switch-off, no day count in one holds. */
+    public static function withdrawAll(): void
+    {
+        DatabaseNotification::query()->where('type', self::class)->delete();
+    }
 
     protected function notificationKey(): string
     {
-        return 'notif_password_expiring';
+        return self::KEY;
     }
 
     /** @return array<string, mixed> */

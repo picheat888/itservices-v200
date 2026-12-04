@@ -5,6 +5,7 @@ import { useUiStore } from '@/stores/ui';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { notificationApi, notificationTemplateApi, type NotificationsResponse, type NotificationTemplatePayload } from '../api/notificationApi';
+import { bellOverride } from '../lib/bell-wording';
 
 const KEY = ['notifications'] as const;
 // Under KEY, so every invalidation of the tray reaches the tab lists too.
@@ -15,9 +16,7 @@ export function useNotifications() {
     return useQuery({
         queryKey: KEY,
         queryFn: () => notificationApi.list(),
-        // Near-realtime without WebSockets: poll often (even in a background tab) and
-        // refetch the moment the tab regains focus — so new alerts surface within seconds
-        // of a job/command running, no manual reload needed.
+        // Near-realtime without WebSockets: poll often, also in a background tab and on focus
         staleTime: 10_000,
         refetchInterval: 15_000,
         refetchIntervalInBackground: true,
@@ -140,14 +139,19 @@ export function useNotificationText(): (key: string) => string {
     const lang = useUiStore((s) => s.lang);
     const { data: overrides } = useNotificationMessages();
 
-    return useCallback((key: string) => overrides?.[key]?.[lang] ?? t(key), [overrides, lang, t]);
+    return useCallback((key: string) => bellOverride(overrides, key, lang, t) ?? t(key), [overrides, lang, t]);
 }
 
 export function useNotificationTemplateMutations() {
     const qc = useQueryClient();
     const t = useT();
-    // Both lists: the settings table AND the wording every tray reads.
-    const invalidate = () => Promise.all([qc.invalidateQueries({ queryKey: BELLS }), qc.invalidateQueries({ queryKey: BELL_MESSAGES })]);
+    // The settings table, the wording every tray reads, and the tray (switching the password bell off takes it away)
+    const invalidate = () =>
+        Promise.all([
+            qc.invalidateQueries({ queryKey: BELLS }),
+            qc.invalidateQueries({ queryKey: BELL_MESSAGES }),
+            qc.invalidateQueries({ queryKey: KEY }),
+        ]);
 
     return {
         update: useMutation({
@@ -158,8 +162,7 @@ export function useNotificationTemplateMutations() {
                 return invalidate();
             },
         }),
-        // A test lands in the reader's own tray, so the tray query has to refetch — but not
-        // the settings table, which nothing about a sample changes.
+        // A sample lands in the reader's own tray: refetch the tray, not the settings table
         test: useMutation({
             mutationFn: (key: string) => notificationTemplateApi.test(key),
             onSuccess: () => {

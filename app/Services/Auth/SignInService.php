@@ -126,9 +126,11 @@ class SignInService
         }
     }
 
-    /** At each sign-in near the expiry, one tray notice with today's day count; none once a password change is already owed. */
+    /** At each sign-in the old notice goes; a new one with today's day count comes only near the expiry, and none once a password change is already owed. */
     private function warnAboutPasswordExpiry(User $user): void
     {
+        $user->clearPasswordExpiryBell();
+
         if ($user->must_change_password || $user->isPasswordExpired()) {
             return;
         }
@@ -137,10 +139,6 @@ class SignInService
         if ($remaining === null || $remaining > User::PASSWORD_EXPIRY_WARNING_DAYS) {
             return;
         }
-
-        $user->notifications()
-            ->where('type', PasswordExpiringNotification::class)
-            ->delete();
 
         $user->notify(new PasswordExpiringNotification($remaining));
     }

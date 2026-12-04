@@ -24,6 +24,7 @@ class PasswordChangeService
             'password_changed_at' => now(),
             'must_change_password' => false,
         ])->save();
+        $user->clearPasswordExpiryBell();
         RateLimiter::clear($accountThrottleKey);
 
         // A token client has no session to keep

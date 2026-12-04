@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Employee\Employee;
 use App\Models\Notification\NotificationTemplate;
 use App\Models\Permission\Role;
 use App\Models\Settings\AppSetting;
 use App\Models\User;
+use App\Notifications\NotificationTestNotification;
+use App\Notifications\PasswordExpiringNotification;
 use App\Support\NotificationCatalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\DatabaseNotification;
@@ -147,6 +150,56 @@ class PasswordExpiryWarningTest extends TestCase
         $this->assertSame(9, $warnings[0]->data['days_remaining']);
     }
 
+    /** A bell left over from an earlier sign-in, as the tray would hold it. */
+    private function leftoverBell(User $user): void
+    {
+        $user->notify(new PasswordExpiringNotification(3));
+        $this->assertCount(1, $this->warnings($user));
+    }
+
+    public function test_changing_the_password_clears_the_bell(): void
+    {
+        $this->policy(90);
+        $user = $this->user(80);
+        $this->leftoverBell($user);
+
+        $this->actingAs($user)
+            ->putJson('/api/password', ['current_password' => 'password', 'password' => 'N3w-Passw0rd!', 'password_confirmation' => 'N3w-Passw0rd!'])
+            ->assertOk();
+
+        $this->assertSame([], $this->warnings($user));
+    }
+
+    public function test_an_administrator_reset_clears_the_bell(): void
+    {
+        $this->policy(90);
+        $employee = Employee::create(['first_name' => 'Reset', 'last_name' => 'Me']);
+        $user = $this->user(80, ['employee_id' => $employee->id]);
+        $this->leftoverBell($user);
+
+        $this->actingAs(User::factory()->create(['role' => 'super', 'password_changed_at' => now()]))
+            ->putJson("/api/employees/{$employee->id}/credentials", ['reset_password' => true, 'force_change' => false])
+            ->assertOk();
+
+        $this->assertSame([], $this->warnings($user));
+    }
+
+    /** A sign-in with no warning due (plenty of days left, or the policy switched off) takes an old bell away. */
+    public function test_a_sign_in_with_no_warning_due_clears_a_leftover_bell(): void
+    {
+        $this->policy(90);
+        $renewed = $this->user(0);
+        $this->leftoverBell($renewed);
+        $this->signIn($renewed);
+        $this->assertSame([], $this->warnings($renewed));
+
+        $this->policy(0);
+        $policyOff = $this->user(80);
+        $this->leftoverBell($policyOff);
+        $this->signIn($policyOff);
+        $this->assertSame([], $this->warnings($policyOff));
+    }
+
     /** An administrator can silence it from Settings, like every other bell. */
     public function test_switching_it_off_silences_it(): void
     {
@@ -164,6 +217,96 @@ class PasswordExpiryWarningTest extends TestCase
         $this->signIn($user);
 
         $this->assertSame([], $this->warnings($user));
+    }
+
+    private function admin(): User
+    {
+        return User::factory()->create(['role' => 'super', 'password_changed_at' => now()]);
+    }
+
+    /** @param  array<string, int>  $settings */
+    private function saveSecurity(array $settings): void
+    {
+        $this->actingAs($this->admin())
+            ->putJson('/api/settings/security', ['session_timeout_minutes' => 0, 'password_expiry_days' => 90, ...$settings])
+            ->assertOk();
+    }
+
+    /** @param  array<string, mixed>  $changes */
+    private function saveBell(array $changes): void
+    {
+        $standard = NotificationCatalogue::find('notif_password_expiring');
+
+        $this->actingAs($this->admin())
+            ->putJson('/api/notification-templates/notif_password_expiring', [
+                'message_en' => $standard['message_en'],
+                'message_th' => $standard['message_th'],
+                'enabled' => true,
+                ...$changes,
+            ])
+            ->assertOk();
+    }
+
+    /** A new period moves every deadline, so no bell's day count holds any more. */
+    public function test_a_new_expiry_period_takes_every_password_bell_away(): void
+    {
+        $this->policy(90);
+        $first = $this->user(80);
+        $second = $this->user(85);
+        $this->leftoverBell($first);
+        $this->leftoverBell($second);
+
+        $this->saveSecurity(['password_expiry_days' => 180]);
+
+        $this->assertSame([], $this->warnings($first));
+        $this->assertSame([], $this->warnings($second));
+    }
+
+    public function test_turning_the_policy_off_takes_every_password_bell_away(): void
+    {
+        $this->policy(90);
+        $user = $this->user(80);
+        $this->leftoverBell($user);
+
+        $this->saveSecurity(['password_expiry_days' => 0]);
+
+        $this->assertSame([], $this->warnings($user));
+    }
+
+    public function test_saving_security_settings_with_the_same_period_keeps_the_bells(): void
+    {
+        $this->policy(90);
+        $user = $this->user(80);
+        $this->leftoverBell($user);
+
+        $this->saveSecurity(['password_expiry_days' => 90, 'session_timeout_minutes' => 30]);
+
+        $this->assertCount(1, $this->warnings($user));
+    }
+
+    /** Switching the bell off in Settings takes the ones already in trays away too; other bells stay. */
+    public function test_switching_the_bell_off_takes_every_password_bell_away(): void
+    {
+        $this->policy(90);
+        $user = $this->user(80);
+        $this->leftoverBell($user);
+        $user->notify(new NotificationTestNotification('notif_asset_assigned', 'assets'));
+
+        $this->saveBell(['enabled' => false]);
+
+        $this->assertSame([], $this->warnings($user));
+        $this->assertSame(1, DatabaseNotification::where('notifiable_id', $user->id)->count());
+    }
+
+    public function test_rewording_the_bell_keeps_the_bells(): void
+    {
+        $this->policy(90);
+        $user = $this->user(80);
+        $this->leftoverBell($user);
+
+        $this->saveBell(['message_en' => 'Password expires in {days} days.']);
+
+        $this->assertCount(1, $this->warnings($user));
     }
 
     /** The new bell belongs to the catalogue's "other" group, and is seeded with the rest. */

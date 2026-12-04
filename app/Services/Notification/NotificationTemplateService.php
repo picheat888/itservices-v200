@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Notification\NotificationTemplate;
 use App\Models\User;
 use App\Notifications\NotificationTestNotification;
+use App\Notifications\PasswordExpiringNotification;
 use App\Support\EmailTemplates;
 use App\Support\NotificationCatalogue;
 use App\Support\SystemTime;
@@ -119,6 +120,9 @@ class NotificationTemplateService
     }
 
     /**
+     * Saves the wording and the switch. The password bell counts down to a deadline, so switching it off
+     * also takes the ones already in trays away rather than leave them counting.
+     *
      * @param  array{name: string}  $standard
      * @param  array<string, mixed>  $data
      */
@@ -127,6 +131,10 @@ class NotificationTemplateService
         $before = $bell->exists ? $bell->getOriginal() : [];
         $bell->fill($data)->save();
         NotificationCatalogue::forgetSwitches();
+
+        if ($bell->key === PasswordExpiringNotification::KEY && ! $bell->enabled) {
+            PasswordExpiringNotification::withdrawAll();
+        }
 
         AuditLog::record('Updated bell', $standard['name'], AuditLog::changes($before, $bell), subject: $bell);
     }

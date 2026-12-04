@@ -8,6 +8,7 @@ use App\Console\Commands\UpdateGeoIpDatabase;
 use App\Models\AuditLog;
 use App\Models\Settings\AppSetting;
 use App\Models\User;
+use App\Notifications\PasswordExpiringNotification;
 use App\Services\Auth\DeviceService;
 use Closure;
 
@@ -53,7 +54,8 @@ class SecuritySettingsService
     }
 
     /**
-     * Saves the policy values; turning the device limit on or lowering it signs out the extra devices but the saver's own.
+     * Saves the policy values; turning the device limit on or lowering it signs out the extra devices but the saver's own,
+     * and a new password expiry period takes every expiry bell away, since it moves every deadline.
      *
      * @param  array<string, int>  $data  validated by UpdateSecuritySettingsRequest
      * @param  Closure(): ?int  $keepDeviceId  the saver's device, looked up only when devices are trimmed
@@ -67,6 +69,10 @@ class SecuritySettingsService
             AppSetting::put($key, (string) $value);
         }
         $this->recordChanges($before, $data);
+
+        if (isset($data['password_expiry_days']) && (int) $data['password_expiry_days'] !== $before['password_expiry_days']) {
+            PasswordExpiringNotification::withdrawAll();
+        }
 
         if (isset($data['device_limit'])) {
             $newLimit = (int) $data['device_limit'];

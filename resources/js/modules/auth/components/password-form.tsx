@@ -76,6 +76,8 @@ export function PasswordForm({
             announcePasswordSaved(fresh.id);
             // Reads the server refused while the wall was up (403 password_expired) load again
             void qc.invalidateQueries({ predicate: (query) => query.state.status === 'error' });
+            // The server took the expiry bell away
+            void qc.invalidateQueries({ queryKey: ['notifications'] });
             pushToast(t('pwd_saved_toast'), 'success');
         },
     });

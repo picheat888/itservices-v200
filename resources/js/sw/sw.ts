@@ -3,6 +3,7 @@
 import { translate } from '@/lang/translate';
 import type { Lang } from '@/lang/types';
 import type { AppNotification, NotificationData, Translate } from '@/modules/notification';
+import { bellOverride } from '@/modules/notification/lib/bell-wording';
 import { notificationMessage, notificationTarget, notificationTitle } from '@/modules/notification/lib/notification-text';
 import { pushOpenMessage } from '@/modules/notification/lib/push-open';
 import { formatNumber } from '@/shared/lib/number';
@@ -122,7 +123,7 @@ async function onPush(event: SwPushEvent): Promise<void> {
 
     const lang: Lang = payload?.lang === 'th' ? 'th' : 'en';
     const wording = await readWording();
-    const t: Translate = (key) => wording[key]?.[lang] ?? translate(lang, key);
+    const t: Translate = (key) => bellOverride(wording, key, lang, (base) => translate(lang, base)) ?? translate(lang, key);
     let text: { title: string; message: string; target: string };
     try {
         text = bellText(payload, t, lang);

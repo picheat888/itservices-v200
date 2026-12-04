@@ -165,6 +165,7 @@ class EmployeeService
             'password_changed_at' => $mustChangePassword ? null : now(),
             'must_change_password' => $mustChangePassword,
         ])->save();
+        $user->clearPasswordExpiryBell();
         $user->signOutEverywhere();
 
         return $password;

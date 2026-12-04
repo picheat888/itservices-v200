@@ -97,12 +97,7 @@ class NotificationTemplateTest extends TestCase
         $source = file_get_contents(base_path('resources/js/lang/en/notification.ts'));
         preg_match_all("/^\s{4}(notif_[a-z0-9_]+):/m", $source, $matches);
 
-        // Page furniture, not notification messages: the tray's own chrome, the marker a
-        // test row wears, the name of a group, the heading a bell about the reader's
-        // own account wears in place of the record name every other bell names, the January
-        // wording of the one holiday bell (its catalogue key is notif_sla_holidays_missing), the
-        // today / tomorrow wording of the password bell (its key is notif_password_expiring), and
-        // the heading of a bell about several assets.
+        // Tray chrome, headings and variant wordings of a catalogued bell, not catalogue messages
         $chrome = [
             'notif_title', 'notif_all', 'notif_mark_all', 'notif_clear_all', 'notif_empty',
             'notif_dismiss', 'notif_dismiss_failed', 'notif_keys_hint', 'notif_unread', 'notif_test_prefix', 'notif_showing', 'notif_end',

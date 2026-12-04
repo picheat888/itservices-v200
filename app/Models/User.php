@@ -11,6 +11,7 @@ use App\Models\Employee\Employee;
 use App\Models\Permission\Role;
 use App\Models\Permission\RolePermission;
 use App\Models\Settings\AppSetting;
+use App\Notifications\PasswordExpiringNotification;
 use App\Services\Auth\DeviceService;
 use App\Support\Permissions;
 use Database\Factories\UserFactory;
@@ -297,6 +298,12 @@ class User extends Authenticatable
         $changedAt = $this->password_changed_at;
 
         return $changedAt === null || $changedAt->addDays($days)->isPast();
+    }
+
+    /** Takes the password-expiry bell out of the tray: it counts down on its own, so it must go once the password changes or no warning is due. */
+    public function clearPasswordExpiryBell(): void
+    {
+        $this->notifications()->where('type', PasswordExpiringNotification::class)->delete();
     }
 
     /** Thai name of the linked employee, or null; load `employee` with the user when listing. */

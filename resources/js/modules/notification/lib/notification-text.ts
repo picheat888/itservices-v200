@@ -7,6 +7,7 @@ import { formatNumber } from '@/shared/lib/number';
 import { requestTitle } from '@/shared/lib/request-title';
 import type { ServiceRequest, ServiceRequestType } from '@/shared/types';
 import type { AppNotification } from '../api/notificationApi';
+import { passwordDaysLeft } from './bell-wording';
 
 /** Translator signature (matches the function returned by useT). */
 export type Translate = (key: string) => string;
@@ -99,7 +100,7 @@ export function notificationMessage(n: AppNotification, t: Translate, lang: Lang
             : t('notif_contract_expiring').replaceAll('{days}', () => fmtN(days));
     }
     if (n.data.type === 'password_expiring') {
-        const days = n.data.days_remaining ?? 0;
+        const days = passwordDaysLeft(n.data.days_remaining ?? 0, n.created_at_iso);
         const key = days === 0 ? 'notif_password_expiring_today' : days === 1 ? 'notif_password_expiring_tomorrow' : 'notif_password_expiring';
         return t(key).replaceAll('{days}', () => fmtN(days));
     }
