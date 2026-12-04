@@ -310,7 +310,7 @@ export function SlaHolidayEditorDialog({
                         <>
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="text-muted-foreground text-sm">
-                                    {fillText(t(countKey('set_hol_days', fmtN(rows.length))), { n: fmtN(rows.length) })}
+                                    {fillText(t(countKey('set_hol_days', fmtN(tableDates.length))), { n: fmtN(tableDates.length) })}
                                 </span>
                                 <Button id={PASTE_BUTTON_ID} type="button" variant="outline" onClick={() => setPasteOpen(true)}>
                                     <ClipboardPaste aria-hidden />

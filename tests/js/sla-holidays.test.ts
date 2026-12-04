@@ -136,6 +136,8 @@ test('the holiday screen keeps focus, names the picked date and leaves the year 
     );
     assert.match(editor, /\{r\.date && `, \$\{fmt\.date\(r\.date\)\}`\}/);
     assert.match(editor, /existing=\{tableDates\}/);
+    // The count above the table leaves out rows that have no date yet
+    assert.match(editor, /countKey\('set_hol_days', fmtN\(tableDates\.length\)\)/);
     assert.match(page, /for \(const key of \['search', 'page', 'list', 'holidays'\]\) params\.delete\(key\);/);
     // Back to an entry that already scrolled does not scroll again
     const section = readFileSync(new URL('../../resources/js/modules/settings/components/sla-holidays-section.tsx', import.meta.url), 'utf8');
