@@ -213,20 +213,20 @@ class EmployeeService
         AssetTransfer::where('to_owner', $oldCode)->toBase()->update(['to_owner' => $newCode]);
     }
 
-    /** Copies an edited email onto the linked login, unless another account already has it. */
+    /** Copies the employee's email onto the linked login, a cleared one too, unless another account already has it. */
     private function syncAccountEmail(Employee $employee): void
     {
         $user = User::where('employee_id', $employee->id)->first();
-        if ($user === null || ! $employee->email || $user->email === $employee->email) {
+        $email = $employee->email ?: null;
+        if ($user === null || $user->email === $email) {
             return;
         }
 
-        $taken = User::where('email', $employee->email)->where('id', '!=', $user->id)->exists();
-        if ($taken) {
+        if ($email !== null && User::where('email', $email)->where('id', '!=', $user->id)->exists()) {
             return;
         }
 
-        $user->update(['email' => $employee->email]);
+        $user->update(['email' => $email]);
     }
 
     public function resign(Employee $employee, ?string $reason, ?string $lastDay): Employee

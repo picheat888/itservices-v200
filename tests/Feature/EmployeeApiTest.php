@@ -170,6 +170,43 @@ class EmployeeApiTest extends TestCase
             ->assertOk();
     }
 
+    public function test_clearing_an_employees_email_clears_their_login_email_too(): void
+    {
+        $this->actingAs($this->super());
+        $e = Employee::create(['first_name' => 'Gone', 'last_name' => 'Mail', 'email' => 'old@abcd.co.th']);
+        $user = User::factory()->create(['email' => 'old@abcd.co.th', 'employee_id' => $e->id]);
+
+        $this->putJson("/api/employees/{$e->id}", ['first_name' => 'Gone', 'last_name' => 'Mail', 'email' => null])->assertOk();
+
+        $this->assertNull($user->fresh()->email);
+        // My Profile reads the login's email
+        $this->actingAs($user->fresh())->getJson('/api/me')->assertOk()->assertJsonPath('data.email', null);
+    }
+
+    public function test_a_cleared_email_can_go_to_another_employee(): void
+    {
+        $this->actingAs($this->super());
+        $e = Employee::create(['first_name' => 'Gone', 'last_name' => 'Mail', 'email' => 'old@abcd.co.th']);
+        User::factory()->create(['email' => 'old@abcd.co.th', 'employee_id' => $e->id]);
+
+        $this->putJson("/api/employees/{$e->id}", ['first_name' => 'Gone', 'last_name' => 'Mail', 'email' => null])->assertOk();
+
+        $this->postJson('/api/employees', [
+            'first_name' => 'New', 'last_name' => 'Owner', 'joined_at' => '2026-09-01', 'email' => 'old@abcd.co.th',
+        ])->assertCreated();
+    }
+
+    public function test_changing_an_employees_email_moves_their_login_email_along(): void
+    {
+        $this->actingAs($this->super());
+        $e = Employee::create(['first_name' => 'Moved', 'last_name' => 'Mail', 'email' => 'old@abcd.co.th']);
+        $user = User::factory()->create(['email' => 'old@abcd.co.th', 'employee_id' => $e->id]);
+
+        $this->putJson("/api/employees/{$e->id}", ['first_name' => 'Moved', 'last_name' => 'Mail', 'email' => 'new@abcd.co.th'])->assertOk();
+
+        $this->assertSame('new@abcd.co.th', $user->fresh()->email);
+    }
+
     public function test_employee_cannot_be_their_own_manager(): void
     {
         $this->actingAs($this->super());
