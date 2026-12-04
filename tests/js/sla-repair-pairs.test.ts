@@ -59,16 +59,27 @@ test('a new tick starts at the Medium target, an old one gets its saved target b
     const network = tickCell(opening, opening, { category: 'network', work_class: 'repair_internal' }, MEDIUM);
     assert.equal(network['network:repair_internal'].resolve, 24);
     // Unticked by mistake and ticked again
-    const back = tickCell(untickCell(opening, cctvOut), opening, cctvOut, MEDIUM);
+    const back = tickCell(untickCell(opening, opening, cctvOut), opening, cctvOut, MEDIUM);
     assert.deepEqual(back['cctv:repair_vendor'], { resolve: 120, clock: 'calendar', enabled: true });
 });
 
 test('unticking leaves the pair out of the save, so the server deletes it', () => {
-    const cells = untickCell(cellsFrom([...STORED]), hardwareIn);
+    const opening = cellsFrom([...STORED]);
+    const cells = untickCell(opening, opening, hardwareIn);
     assert.deepEqual(
         repairPayload(cells, PAIRS).map((r) => r.category),
         ['cctv'],
     );
+});
+
+test('ticking a pair on and off again leaves the cells as they opened, so fresh server values still come in', () => {
+    const opening = cellsFrom([...STORED]);
+    const network = { category: 'network', work_class: 'repair_internal' } as const;
+    for (const pair of [softwareIn, network]) {
+        const back = untickCell(tickCell(opening, opening, pair, MEDIUM), opening, pair);
+        assert.equal(JSON.stringify(back), JSON.stringify(opening), pair.category);
+    }
+    assert.equal(untickCell(opening, opening, softwareIn), opening);
 });
 
 test('changes count per pair, and an unticked pair hides its numbers', () => {
@@ -76,7 +87,7 @@ test('changes count per pair, and an unticked pair hides its numbers', () => {
     assert.equal(repairChanges(opening, opening, PAIRS), 0);
     const edited = setCell(opening, hardwareIn, { resolve: 16 });
     assert.equal(repairChanges(edited, opening, PAIRS), 1);
-    const unticked = untickCell(edited, hardwareIn);
+    const unticked = untickCell(edited, opening, hardwareIn);
     assert.equal(repairChanges(unticked, opening, PAIRS), 1);
     // Ticked again: its saved target comes back, so nothing changed
     assert.equal(repairChanges(tickCell(unticked, opening, hardwareIn, MEDIUM), opening, PAIRS), 0);
@@ -93,6 +104,9 @@ test('the repair and request tables share their columns, and the old add, remove
     for (const key of ['set_sla_work_add', 'set_sla_work_remove', 'set_sla_pair_taken', 'set_sla_col_work_class', 'set_empty_sla_repair_targets']) {
         assert.ok(!(key in en) && !(key in th), key);
     }
+    // Screen readers count three columns on every row: the technician heading and an unticked name span all three
+    assert.match(table, /<span role="cell" aria-colspan=\{3\}/);
+    assert.match(table, /role="rowheader" aria-colspan=\{on \? undefined : 3\}/);
     assert.match(en.set_sla_work_desc, /ticked/);
     assert.match(th.set_sla_work_desc, /ติ๊ก/);
 });

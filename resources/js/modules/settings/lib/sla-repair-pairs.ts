@@ -43,9 +43,17 @@ export function tickCell(cells: RepairCells, opening: RepairCells, pair: RepairP
     return { ...cells, [key]: { resolve: saved?.resolve ?? medium.resolve, clock: saved?.clock ?? medium.clock, enabled: true } };
 }
 
-export function untickCell(cells: RepairCells, pair: RepairPair): RepairCells {
+/**
+ * Ticks a pair off and puts back what the form opened with: a pair that had no row loses its cell, so ticking
+ * one on and off again leaves the cells equal to the opening ones and the form takes fresh server values again.
+ */
+export function untickCell(cells: RepairCells, opening: RepairCells, pair: RepairPair): RepairCells {
     const key = repairKey(pair);
-    return cells[key] ? { ...cells, [key]: { ...cells[key], enabled: false } } : cells;
+    if (!cells[key]) return cells;
+    const next = { ...cells };
+    if (opening[key]) next[key] = { ...opening[key], enabled: false };
+    else delete next[key];
+    return next;
 }
 
 export function setCell(cells: RepairCells, pair: RepairPair, patch: Partial<ClockTarget>): RepairCells {

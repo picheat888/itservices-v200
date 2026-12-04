@@ -166,7 +166,7 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         return { resolve: base.draft.medium?.resolve ?? 24, clock: base.draft.medium?.clock ?? 'business' };
     };
     const tickRepair = (pair: RepairPair, on: boolean) => {
-        setWorkTargets((cells) => (on ? tickCell(cells, base.workTargets, pair, mediumTarget()) : untickCell(cells, pair)));
+        setWorkTargets((cells) => (on ? tickCell(cells, base.workTargets, pair, mediumTarget()) : untickCell(cells, base.workTargets, pair)));
         touch();
     };
     const setRepair = (pair: RepairPair, patch: Partial<ClockTarget>) => {

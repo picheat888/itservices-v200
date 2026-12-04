@@ -43,7 +43,7 @@ export function RepairTargetsTable({
                     <div key={workClass} role="rowgroup" aria-label={technician}>
                         {/* Technician heading */}
                         <div role="row" className="border-border bg-muted/30 border-t px-3.5 py-1.5">
-                            <span role="cell" className="text-muted-foreground text-xs font-semibold">
+                            <span role="cell" aria-colspan={3} className="text-muted-foreground text-xs font-semibold">
                                 {technician}
                             </span>
                         </div>
@@ -85,7 +85,8 @@ function RepairRow({
     const on = cell?.enabled === true;
     return (
         <div role="row" className={cn(ROW, TYPE_COLS, !on && 'py-3')}>
-            <div role="rowheader" className="col-span-2 flex min-w-0 items-center gap-2.5 text-sm @2xl:col-span-1">
+            {/* Unticked, the name spans all three columns, so table navigation still counts three */}
+            <div role="rowheader" aria-colspan={on ? undefined : 3} className="col-span-2 flex min-w-0 items-center gap-2.5 text-sm @2xl:col-span-1">
                 <Checkbox id={`${id}-on`} checked={on} onCheckedChange={(next) => onTick(pair, next === true)} aria-label={name} />
                 <label
                     htmlFor={`${id}-on`}
