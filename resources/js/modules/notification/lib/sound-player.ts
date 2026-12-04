@@ -138,7 +138,7 @@ const ECHO_TAIL_S = 0.4;
 /** Upper bound for a recorded file once it plays, in case its ended event never arrives. */
 const FILE_MAX_MS = 4000;
 
-/** How long a recorded file may take to load and start before its wait ends anyway. */
+/** How long a recorded file may take to load and start; past it the file is stopped and its wait ends. */
 const FILE_LOAD_MAX_MS = 8000;
 
 let unlocked = false;
@@ -265,13 +265,19 @@ function playFile(key: string, onEnd: () => void): void {
         if (endFile === done) endFile = null;
         onEnd();
     };
+    // A file still loading when the guard ends is stopped, so it never sounds after the bars
+    const giveUp = () => {
+        if (finished) return;
+        el.pause();
+        done();
+    };
     // The load guard gives way to the length cap once the file starts playing
     const started = () => {
         if (finished) return;
         window.clearTimeout(timer);
         timer = window.setTimeout(done, FILE_MAX_MS);
     };
-    timer = window.setTimeout(done, FILE_LOAD_MAX_MS);
+    timer = window.setTimeout(giveUp, FILE_LOAD_MAX_MS);
     endFile = done;
     el.addEventListener('ended', done);
     el.addEventListener('error', done);

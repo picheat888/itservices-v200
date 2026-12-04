@@ -39,8 +39,9 @@ test('the first ▶ after a reload is not paused by the gesture unlock sharing i
     assert.match(player, /if \(!endFile\) audio\?\.pause\(\);/);
 });
 
-test('a recorded file is capped from when it plays, and a throw while starting ends the wait once', () => {
-    assert.match(player, /timer = window\.setTimeout\(done, FILE_LOAD_MAX_MS\);/);
+test('a recorded file is capped from when it plays, one still loading at the guard is stopped, and a throw while starting ends the wait once', () => {
+    assert.match(player, /timer = window\.setTimeout\(giveUp, FILE_LOAD_MAX_MS\);/);
+    assert.match(player, /const giveUp = \(\) => \{\s*if \(finished\) return;\s*el\.pause\(\);\s*done\(\);/);
     assert.match(player, /void el\.play\(\)\.then\(started, done\);\s*\} catch \{\s*done\(\);\s*\}/);
     assert.match(
         player,
