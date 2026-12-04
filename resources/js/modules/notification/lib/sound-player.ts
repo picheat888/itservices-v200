@@ -237,6 +237,11 @@ export function recipeLengthMs(key: string): number {
 }
 
 function playRecipe(key: string, onEnd: () => void): void {
+    // A file still loading or playing stops, so it never sounds over this one
+    if (endFile) {
+        endFile();
+        audio?.pause();
+    }
     const ctx = context();
     if (!ctx) {
         onEnd();
