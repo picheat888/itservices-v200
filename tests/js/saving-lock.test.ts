@@ -9,10 +9,11 @@ import {
     followsSave,
     isTextEntry,
     keepsFieldFocus,
+    refuseDropOn,
     SAVING_FADE_DELAY_MS,
     savingLockProps,
 } from '../../resources/js/shared/hooks/use-saving-lock.ts';
-import { whenUnlocked } from '../../resources/js/shared/lib/utils.ts';
+import { noteFocusAtLock, whenUnlocked } from '../../resources/js/shared/lib/utils.ts';
 
 const root = join(import.meta.dirname, '../../resources/js');
 const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
@@ -158,6 +159,30 @@ test('while a field keeps focus, nothing in its form can be typed, pasted, dropp
     }
 });
 
+test('a file dropped on a locked form is refused, not opened by the browser', () => {
+    const lockEl = { getAttribute: (name: string) => (name === 'data-saving-lock' ? 'f1' : null), parentElement: null };
+    const inside = { getAttribute: () => null, parentElement: lockEl };
+    // An inert form is skipped as a drop target, so the event lands on an element around it
+    const around = { getAttribute: () => null, parentElement: null, querySelectorAll: () => [lockEl] };
+    const elsewhere = { getAttribute: () => null, parentElement: null, querySelectorAll: () => [] };
+    const fire = (type: string, target: unknown) => {
+        const seen = { prevented: false, stopped: false };
+        const event = { type, target, preventDefault: () => (seen.prevented = true), stopPropagation: () => (seen.stopped = true) };
+        refuseDropOn('f1')(event as unknown as Event);
+        return seen;
+    };
+    for (const type of ['dragover', 'drop']) {
+        assert.deepEqual(fire(type, inside), { prevented: true, stopped: false }, `${type} inside`);
+        assert.deepEqual(fire(type, around), { prevented: true, stopped: false }, `${type} around`);
+        assert.deepEqual(fire(type, elsewhere), { prevented: false, stopped: false }, `${type} elsewhere`);
+    }
+
+    const hook = read('shared/hooks/use-saving-lock.ts');
+    assert.match(hook, /if \(!locked\) return;\s*const refuse = refuseDropOn\(id\);/);
+    assert.match(hook, /window\.addEventListener\(type, refuse, true\)/);
+    assert.match(hook, /window\.removeEventListener\(type, refuse, true\)/);
+});
+
 test('the hook marks its fields and listens for that input only while a field keeps focus', () => {
     const hook = read('shared/hooks/use-saving-lock.ts');
     assert.match(hook, /'data-saving-lock': id/);
@@ -181,7 +206,8 @@ test('DialogBody locks itself when told the form is saving', () => {
 
 test('a field that lost focus to the lock gets it back once the lock lifts, unless something else took it', () => {
     const hook = read('shared/hooks/use-saving-lock.ts');
-    assert.match(hook, /if \(locked\) \{\s*focusedAtLock\.current = document\.activeElement;/);
+    assert.match(hook, /if \(locked\) \{\s*focusedAtLock\.current = document\.activeElement;\s*noteFocusAtLock\(id, document\.activeElement\);/);
+    assert.match(hook, /useEffect\(\(\) => \(\) => noteFocusAtLock\(id, null\), \[id\]\);/, 'a lock that unmounts is forgotten');
     assert.match(hook, /const nothingFocused = !document\.activeElement \|\| document\.activeElement === document\.body;/);
     assert.match(hook, /lost\.isConnected && nothingFocused\) lost\.focus\(/);
 });
@@ -203,7 +229,7 @@ test('a focus asked for while the form is still locked waits until the lock lift
         }
     } as unknown as typeof MutationObserver;
     let inert = true;
-    const lock = { hasAttribute: () => inert, contains: () => false };
+    const lock = { hasAttribute: () => inert, contains: () => false, getAttribute: () => 'lock-9' };
     const field = { isConnected: true, closest: () => (inert ? lock : null) } as unknown as Element;
 
     let ran = 0;
@@ -231,6 +257,17 @@ test('a focus asked for while the form is still locked waits until the lock lift
     inert = false;
     notify();
     assert.equal(ran, 2);
+
+    // Focus still on what had it as the lock began (a clicked Save button, given back by the lock) was not moved
+    const saveButton = { id: 'save' };
+    noteFocusAtLock('lock-9', saveButton as unknown as Element);
+    inert = true;
+    whenUnlocked(field, () => ran++);
+    globalThis.document = { activeElement: saveButton, body: {} } as unknown as Document;
+    inert = false;
+    notify();
+    assert.equal(ran, 3, 'the error field still gets focus after a save started from the Save button');
+    noteFocusAtLock('lock-9', null);
 
     assert.match(read('shared/lib/utils.ts'), /el\.closest\('\[data-saving-lock\]\[inert\]'\)/, 'only a saving lock is waited for');
 });

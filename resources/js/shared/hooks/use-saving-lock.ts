@@ -1,6 +1,7 @@
 // While a form saves, nothing in it can be typed into or pressed, so no edit made mid-save is silently dropped;
 // a save that runs long also fades the fields, as the system's disabled look.
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { noteFocusAtLock } from '../lib/utils.ts';
 
 /** How long a save runs before its fields fade; a quicker save locks them without a flicker. */
 export const SAVING_FADE_DELAY_MS = 400;
@@ -99,6 +100,27 @@ export function blockInputInside(id: string, before: Map<Element, string> = new 
     };
 }
 
+/** Whether `target` holds the element a lock with this id marks. */
+function holdsLock(target: EventTarget | null, id: string): boolean {
+    const el = target as Partial<Element> | null;
+    if (!el?.querySelectorAll) return false;
+    for (const lock of el.querySelectorAll('[data-saving-lock]')) {
+        if (lock.getAttribute('data-saving-lock') === id) return true;
+    }
+    return false;
+}
+
+/**
+ * A window capture listener for dragover and drop while a lock is on. An inert form is skipped as a
+ * drop target, so a file dropped on its drop zone lands on an element around it, which has no handler,
+ * and the browser would open the file. Refused here, on the form or around it, the drop does nothing.
+ */
+export function refuseDropOn(id: string): (event: Event) => void {
+    return (event) => {
+        if (insideLock(event.target, id) || holdsLock(event.target, id)) event.preventDefault();
+    };
+}
+
 /** What every field inside the lock with this id holds now, for blockInputInside to put back. */
 function valuesInside(id: string): Map<Element, string> {
     const values = new Map<Element, string>();
@@ -156,15 +178,27 @@ export function useSavingLock(saving: boolean, held = false): SavingLockProps & 
     }, [keepsFocus, id]);
 
     useLayoutEffect(() => {
+        if (!locked) return;
+        const refuse = refuseDropOn(id);
+        for (const type of ['dragover', 'drop'] as const) window.addEventListener(type, refuse, true);
+        return () => {
+            for (const type of ['dragover', 'drop'] as const) window.removeEventListener(type, refuse, true);
+        };
+    }, [locked, id]);
+
+    useEffect(() => () => noteFocusAtLock(id, null), [id]);
+
+    useLayoutEffect(() => {
         if (locked) {
             focusedAtLock.current = document.activeElement;
+            noteFocusAtLock(id, document.activeElement);
             return;
         }
         const lost = focusedAtLock.current;
         focusedAtLock.current = null;
         const nothingFocused = !document.activeElement || document.activeElement === document.body;
         if (lost instanceof HTMLElement && lost.isConnected && nothingFocused) lost.focus({ preventScroll: true });
-    }, [locked]);
+    }, [locked, id]);
 
     return { ...savingLockProps(locked, saving && faded, keepsFocus), 'data-saving-lock': id };
 }

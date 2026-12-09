@@ -46,11 +46,24 @@ export function focusFirstError(errors: Record<string, string>) {
 /** How long a focus asked for on a locked field waits for the lock to lift before it is dropped. */
 export const UNLOCK_WAIT_MS = 10_000;
 
-/** Whether focus is still where a saving lock left it: nowhere, or inside the form it locked. */
+/** What had focus as each saving lock started, by its data-saving-lock id (see useSavingLock). */
+const focusAtLockStart = new Map<string, Element>();
+
+/** Records what had focus as the lock with this id started; null forgets the lock. */
+export function noteFocusAtLock(id: string, el: Element | null): void {
+    if (el) focusAtLockStart.set(id, el);
+    else focusAtLockStart.delete(id);
+}
+
+/**
+ * Whether focus is still where a saving lock left it: nowhere, inside the form it locked, or on what
+ * had it as the lock started, such as a clicked Save button the lock gives back as it lifts.
+ */
 function focusLeftAlone(lock: Element): boolean {
     const doc = globalThis.document;
     const active = doc?.activeElement;
-    return !active || active === doc.body || lock.contains(active);
+    if (!active || active === doc.body || lock.contains(active)) return true;
+    return active === focusAtLockStart.get(lock.getAttribute('data-saving-lock') ?? '');
 }
 
 /**
