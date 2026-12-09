@@ -155,3 +155,19 @@ test('server notes with a day count pick their words in one place', () => {
         assert.match(line, /'(days|d)' =>/, `${key} sends its day count under another name`);
     }
 });
+
+test('an SLA target in hours reads "hrs" in English wherever it shows: reports, the Ticket drawer and the SLA settings', () => {
+    const short = {
+        rep_rs_hours_business: '{n} working hrs',
+        rep_rs_hours_business_one: '{n} working hr',
+        rep_rs_hours_calendar: '{n} hrs',
+        rep_rs_hours_calendar_one: '{n} hr',
+        ticket_sla_target_hours: '{n} working hrs',
+        ticket_sla_target_hours_one: '{n} working hr',
+        ticket_sla_target_hours_calendar: '{n} hrs, non-stop',
+        ticket_sla_target_hours_calendar_one: '{n} hr, non-stop',
+        set_sla_approx_hours: '≈ {n} working hrs',
+        set_sla_approx_hours_one: '≈ {n} working hr',
+    };
+    for (const [key, words] of Object.entries(short)) assert.equal(en[key], words, key);
+});
