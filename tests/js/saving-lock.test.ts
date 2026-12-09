@@ -3,7 +3,15 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { followsSave, SAVING_FADE_DELAY_MS, savingLockProps } from '../../resources/js/shared/hooks/use-saving-lock.ts';
+import {
+    BLOCKED_EVENTS,
+    blockInputInside,
+    followsSave,
+    isTextEntry,
+    keepsFieldFocus,
+    SAVING_FADE_DELAY_MS,
+    savingLockProps,
+} from '../../resources/js/shared/hooks/use-saving-lock.ts';
 import { whenUnlocked } from '../../resources/js/shared/lib/utils.ts';
 
 const root = join(import.meta.dirname, '../../resources/js');
@@ -34,7 +42,7 @@ test('the fade waits for the delay, only while the request runs, and is dropped 
     const hook = read('shared/hooks/use-saving-lock.ts');
     assert.match(hook, /if \(!saving\) return;\s*const timer = setTimeout\(\(\) => setFaded\(true\), SAVING_FADE_DELAY_MS\);/);
     assert.match(hook, /clearTimeout\(timer\);\s*setFaded\(false\);\s*\};\s*\}, \[saving\]\);/);
-    assert.match(hook, /return savingLockProps\(locked, saving && faded\);/, 'the Saved hold stays locked but never fades');
+    assert.match(hook, /savingLockProps\(locked, saving && faded, keepsFocus\)/, 'the Saved hold stays locked but never fades');
 });
 
 test('a Saved hold locks only after a save this lock saw, so a reopened form is not locked by the last Saved', () => {
@@ -86,8 +94,76 @@ test('a dialog that shows Saved before closing passes it as held, not as part of
 
 test('a long upload in the new ticket drawer can still be scrolled: the lock sits inside the scroller', () => {
     const drawer = read('modules/ticket/components/create-ticket-drawer.tsx');
-    assert.match(drawer, /<div inert=\{lock\.inert\} aria-busy=\{lock\['aria-busy'\]\} className="contents">/);
-    assert.doesNotMatch(drawer, /\{\.\.\.lock\}/);
+    assert.match(drawer, /<div \{\.\.\.lock\} className="contents">/);
+    assert.equal(drawer.match(/\{\.\.\.lock\}/g)?.length, 1, 'the scroller itself takes only the fade');
+});
+
+test('a save started from a text field (Enter, or Go on an iPad) leaves it focused, so the keyboard stays up', () => {
+    const typing = savingLockProps(true, false, true);
+    assert.equal(typing.inert, undefined, 'inert takes focus away and hides the iPad keyboard');
+    assert.equal(typing['aria-busy'], true);
+    assert.match(savingLockProps(true, true, true).className ?? '', /opacity-50/);
+
+    // Decided as the lock starts and kept until it lifts, wherever focus goes meanwhile
+    let reads = 0;
+    const fieldFocused = (now: boolean) => () => {
+        reads++;
+        return now;
+    };
+    assert.equal(keepsFieldFocus(false, true, false, fieldFocused(true)), true);
+    assert.equal(keepsFieldFocus(true, true, true, fieldFocused(false)), true);
+    assert.equal(keepsFieldFocus(true, false, true, fieldFocused(true)), false);
+    assert.equal(keepsFieldFocus(false, true, false, fieldFocused(false)), false, 'pressing Save locks as before');
+    assert.equal(keepsFieldFocus(true, true, false, fieldFocused(true)), false);
+    assert.equal(reads, 2, 'focus is read only as the lock starts');
+});
+
+test('only a field that takes typing keeps focus through a save', () => {
+    const input = (type: string) => ({ tagName: 'INPUT', type }) as unknown as Element;
+    for (const type of ['text', 'password', 'tel', 'email', 'search', 'number']) assert.equal(isTextEntry(input(type)), true, type);
+    assert.equal(isTextEntry({ tagName: 'TEXTAREA' } as unknown as Element), true);
+    assert.equal(isTextEntry({ tagName: 'DIV', isContentEditable: true } as unknown as Element), false, 'no value to put back');
+    for (const type of ['checkbox', 'radio', 'submit', 'file']) assert.equal(isTextEntry(input(type)), false, type);
+    assert.equal(isTextEntry({ tagName: 'BUTTON', isContentEditable: false } as unknown as Element), false);
+    assert.equal(isTextEntry(null), false);
+});
+
+test('while a field keeps focus, nothing in its form can be typed, pasted, dropped or pressed', () => {
+    const node = (lockId: string | null, parentElement: unknown) => ({
+        getAttribute: (name: string) => (name === 'data-saving-lock' ? lockId : null),
+        parentElement,
+    });
+    const form = node('f1', null);
+    const field = node(null, node('f2', form)); // inside another lock nested in this form
+    const outside = node(null, null);
+    const fire = (type: string, target: unknown, key?: string, before = new Map<Element, string>()) => {
+        const seen = { prevented: false, stopped: false };
+        const event = { type, key, target, preventDefault: () => (seen.prevented = true), stopPropagation: () => (seen.stopped = true) };
+        blockInputInside('f1', before)(event as unknown as Event);
+        return seen;
+    };
+    for (const type of ['keydown', 'beforeinput', 'input', 'paste', 'dragover', 'drop', 'click', 'pointerdown', 'mousedown']) {
+        assert.deepEqual(fire(type, field, 'a'), { prevented: true, stopped: true }, type);
+    }
+    assert.deepEqual(fire('keydown', field, 'Escape'), { prevented: false, stopped: false });
+    assert.deepEqual(fire('keydown', field, 'Tab'), { prevented: false, stopped: false }, 'the keyboard can still leave the field');
+    assert.deepEqual(fire('keydown', outside, 'a'), { prevented: false, stopped: false });
+
+    // Text that cannot be cancelled (an IME, autofill) is put back to what the field held as the lock began
+    const typed = { ...node(null, form), value: 'Dell' };
+    fire('input', typed, undefined, new Map([[typed as unknown as Element, 'Del']]));
+    assert.equal(typed.value, 'Del');
+    for (const type of ['keydown', 'beforeinput', 'input', 'change', 'paste', 'cut', 'dragover', 'drop', 'click', 'pointerdown', 'mousedown']) {
+        assert.ok(BLOCKED_EVENTS.includes(type as (typeof BLOCKED_EVENTS)[number]), type);
+    }
+});
+
+test('the hook marks its fields and listens for that input only while a field keeps focus', () => {
+    const hook = read('shared/hooks/use-saving-lock.ts');
+    assert.match(hook, /'data-saving-lock': id/);
+    assert.match(hook, /if \(!keepsFocus\) return;\s*const block = blockInputInside\(id, valuesInside\(id\)\);/);
+    assert.match(hook, /window\.addEventListener\(type, block, true\)/);
+    assert.match(hook, /window\.removeEventListener\(type, block, true\)/);
 });
 
 test('a confirm returns focus to a field only once the saving lock lifts', () => {
@@ -110,7 +186,11 @@ test('a field that lost focus to the lock gets it back once the lock lifts, unle
     assert.match(hook, /lost\.isConnected && nothingFocused\) lost\.focus\(/);
 });
 
-test('a focus asked for while the form is still locked waits until the lock lifts', () => {
+test('a focus asked for while the form is still locked waits until the lock lifts', (t) => {
+    const realObserver = globalThis.MutationObserver;
+    t.after(() => {
+        globalThis.MutationObserver = realObserver;
+    });
     let notify = () => {};
     let disconnected = false;
     globalThis.MutationObserver = class {
@@ -123,7 +203,7 @@ test('a focus asked for while the form is still locked waits until the lock lift
         }
     } as unknown as typeof MutationObserver;
     let inert = true;
-    const lock = { hasAttribute: () => inert };
+    const lock = { hasAttribute: () => inert, contains: () => false };
     const field = { isConnected: true, closest: () => (inert ? lock : null) } as unknown as Element;
 
     let ran = 0;
@@ -139,6 +219,20 @@ test('a focus asked for while the form is still locked waits until the lock lift
     const free = { isConnected: true, closest: () => null } as unknown as Element;
     whenUnlocked(free, () => ran++);
     assert.equal(ran, 2, 'a field that is not locked runs at once');
+
+    // Focus the user put elsewhere while the form was locked stays there
+    inert = true;
+    whenUnlocked(field, () => ran++);
+    const realDocument = globalThis.document;
+    t.after(() => {
+        globalThis.document = realDocument;
+    });
+    globalThis.document = { activeElement: { id: 'search' }, body: {} } as unknown as Document;
+    inert = false;
+    notify();
+    assert.equal(ran, 2);
+
+    assert.match(read('shared/lib/utils.ts'), /el\.closest\('\[data-saving-lock\]\[inert\]'\)/, 'only a saving lock is waited for');
 });
 
 test('focusFirstError waits for the lock, and no form focuses a field straight from a failed save', () => {

@@ -151,7 +151,7 @@ export function CreateTicketDrawer({ open, onClose }: { open: boolean; onClose: 
                     )}
                 >
                     {/* The lock sits inside the scroller, so a long upload can still be scrolled to its progress bar */}
-                    <div inert={lock.inert} aria-busy={lock['aria-busy']} className="contents">
+                    <div {...lock} className="contents">
                         <FormErrorBanner
                             message={created && formError.message ? `${t('ticket_open_files_pending')} ${formError.message}` : formError.message}
                             shakeKey={formError.shakeKey}

@@ -46,14 +46,22 @@ export function focusFirstError(errors: Record<string, string>) {
 /** How long a focus asked for on a locked field waits for the lock to lift before it is dropped. */
 export const UNLOCK_WAIT_MS = 10_000;
 
+/** Whether focus is still where a saving lock left it: nowhere, or inside the form it locked. */
+function focusLeftAlone(lock: Element): boolean {
+    const doc = globalThis.document;
+    const active = doc?.activeElement;
+    return !active || active === doc.body || lock.contains(active);
+}
+
 /**
- * Runs `run` once `el` takes input again: at once when it is not inside an inert area, or as
- * soon as that area's saving lock lifts (see useSavingLock). A failed save reports back a tick
- * before its form unlocks, and focus on a field that is still inert is silently ignored.
+ * Runs `run` once `el` takes input again: at once when no inert saving lock holds it, or as soon
+ * as that lock lifts (see useSavingLock). A failed save reports back a tick before its form unlocks,
+ * and focus on a field that is still inert is silently ignored. A run that had to wait is dropped
+ * when focus has meanwhile gone outside the form, so it never pulls focus from where the user put it.
  */
 export function whenUnlocked(el: Element | null | undefined, run: () => void): void {
     if (!el) return;
-    const lock = el.closest('[inert]');
+    const lock = el.closest('[data-saving-lock][inert]');
     if (!lock) {
         run();
         return;
@@ -62,7 +70,7 @@ export function whenUnlocked(el: Element | null | undefined, run: () => void): v
         if (lock.hasAttribute('inert')) return;
         observer.disconnect();
         clearTimeout(giveUp);
-        if (el.isConnected) whenUnlocked(el, run);
+        if (el.isConnected && focusLeftAlone(lock)) whenUnlocked(el, run);
     });
     const giveUp = setTimeout(() => observer.disconnect(), UNLOCK_WAIT_MS);
     observer.observe(lock, { attributes: true, attributeFilter: ['inert'] });
