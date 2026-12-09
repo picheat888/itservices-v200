@@ -5,7 +5,7 @@ import { FormErrorBanner } from '@/shared/components/field';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { TABLE_HEAD } from '@/shared/lib/surface';
-import { cn } from '@/shared/lib/utils';
+import { cn, focusField } from '@/shared/lib/utils';
 import type { StockLotRow } from '@/shared/types';
 import { useEffect, useId, useRef } from 'react';
 
@@ -41,7 +41,7 @@ export function TransferLotList({
 
     // A server refusal lands on the lot list, so keyboard and screen-reader users hear it there
     useEffect(() => {
-        if (error) groupRef.current?.focus();
+        if (error) focusField(groupRef.current);
     }, [error]);
     const total = picked.reduce((sum, l) => sum + l.qty_remaining, 0);
 

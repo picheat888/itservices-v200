@@ -9,7 +9,7 @@ import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { digitsOnly } from '@/shared/lib/number';
 import { TABLE_HEAD } from '@/shared/lib/surface';
-import { cn } from '@/shared/lib/utils';
+import { cn, focusField } from '@/shared/lib/utils';
 import type { ReturnableRequest } from '@/shared/types';
 import { Input } from '@/shared/ui/input';
 import { Check } from 'lucide-react';
@@ -28,7 +28,7 @@ const FOCUS_RING = 'focus-visible:ring-ring focus-visible:ring-2 focus-visible:o
 function useFocusOnError<T extends HTMLElement>(error?: string) {
     const ref = useRef<T>(null);
     useEffect(() => {
-        if (error) ref.current?.focus();
+        if (error) focusField(ref.current);
     }, [error]);
     return ref;
 }

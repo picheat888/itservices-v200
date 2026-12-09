@@ -304,6 +304,19 @@ test('focusFirstError waits for the lock, and no form focuses a field straight f
     assert.deepEqual(direct, []);
 });
 
+test('an error a refused save shows takes focus through focusField, so a form still locked gets it once it unlocks', () => {
+    // React may render the error before TanStack's isPending=false (its own setTimeout), with the body still inert
+    const effect = /useEffect\(\(\) => \{([^{}]*)\}, \[([^\]]*)\]\)/g;
+    const direct = tsxFiles('modules').flatMap((file) =>
+        [...read(file).matchAll(effect)].filter(([, body, deps]) => /\b(error|attempt)\b/.test(deps) && /\.focus\(/.test(body)).map(() => file),
+    );
+    assert.deepEqual(direct, []);
+
+    assert.match(read('modules/settings/components/sla-parts.tsx'), /if \(attempt > 0\) focusField\(ref\.current\);/);
+    assert.match(read('modules/stock/components/return-request-fields.tsx'), /if \(error\) focusField\(ref\.current\);/);
+    assert.match(read('modules/stock/components/transfer-lot-list.tsx'), /if \(error\) focusField\(groupRef\.current\);/);
+});
+
 test('every form that saves locks its fields while saving, with a Save button or a plain one', () => {
     const forms = savingForms();
     assert.ok(forms.length >= 50, `found ${forms.length} forms`);

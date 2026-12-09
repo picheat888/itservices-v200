@@ -3,7 +3,7 @@ import { useT } from '@/lang';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { countKey, countText } from '@/shared/lib/count-key';
-import { cn } from '@/shared/lib/utils';
+import { cn, focusField } from '@/shared/lib/utils';
 import { Input } from '@/shared/ui/input';
 import { AlertCircle, CornerDownRight } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
@@ -231,7 +231,7 @@ export function ErrorSummary({ errors, attempt }: { errors: SlaError[]; attempt:
     const ref = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        if (attempt > 0) ref.current?.focus();
+        if (attempt > 0) focusField(ref.current);
     }, [attempt]);
 
     return (
