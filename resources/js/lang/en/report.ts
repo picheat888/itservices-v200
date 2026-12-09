@@ -779,12 +779,12 @@ export const report: Dict = {
     rep_rs_rule_close_varied: "Within each request type's own target, counted from taking the case",
     rep_rs_rule_hint:
         'Average time to close counts real time from opening to closing, nights and holidays included, so it can be longer than the target even when the case closed in time',
-    rep_rs_hours_business: '{n} working hours',
-    rep_rs_hours_business_one: '{n} working hour',
-    rep_rs_hours_calendar: '{n} hours',
-    rep_rs_hours_calendar_one: '{n} hour',
-    rep_rs_minutes_business: '{n} working minutes',
-    rep_rs_minutes_business_one: '{n} working minute',
+    rep_rs_hours_business: '{n} working hrs',
+    rep_rs_hours_business_one: '{n} working hr',
+    rep_rs_hours_calendar: '{n} hrs',
+    rep_rs_hours_calendar_one: '{n} hr',
+    rep_rs_minutes_business: '{n} working min',
+    rep_rs_minutes_business_one: '{n} working min',
     rep_rs_minutes: '{n} min',
     rep_rs_by_priority: 'by priority',
     // pages/tickets-manual-sla.tsx · components/manual-sla-cards.tsx

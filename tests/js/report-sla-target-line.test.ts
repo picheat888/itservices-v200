@@ -14,15 +14,19 @@ const read = (rel: string) => readFileSync(join(import.meta.dirname, '../../reso
 test('a take target reads in hours when whole, in minutes otherwise', () => {
     assert.equal(slaTargetLine({ minutes: 120 }, tTh, String), 'เป้า 2 ชม. ทำการ');
     assert.equal(slaTargetLine({ minutes: 90 }, tTh, String), 'เป้า 90 นาที ทำการ');
-    assert.equal(slaTargetLine({ minutes: 120 }, tEn, String), 'Target 2 working hours');
-    assert.equal(slaTargetLine({ minutes: 60 }, tEn, String), 'Target 1 working hour');
+    assert.equal(slaTargetLine({ minutes: 120 }, tEn, String), 'Target 2 working hrs');
+    assert.equal(slaTargetLine({ minutes: 60 }, tEn, String), 'Target 1 working hr');
+    assert.equal(
+        slaTargetLine({ minutes: 1050 }, tEn, (n) => n.toLocaleString('en-US')),
+        'Target 1,050 working min',
+    );
 });
 
 test('a close target says whether it counts working hours or runs non-stop', () => {
     assert.equal(slaTargetLine({ hours: 8, clock: 'business' }, tTh, String), 'เป้า 8 ชม. ทำการ');
     assert.equal(slaTargetLine({ hours: 240, clock: 'calendar' }, tTh, String), 'เป้า 240 ชม.');
-    assert.equal(slaTargetLine({ hours: 24, clock: 'business' }, tEn, String), 'Target 24 working hours');
-    assert.equal(slaTargetLine({ hours: 240, clock: 'calendar' }, tEn, String), 'Target 240 hours');
+    assert.equal(slaTargetLine({ hours: 24, clock: 'business' }, tEn, String), 'Target 24 working hrs');
+    assert.equal(slaTargetLine({ hours: 240, clock: 'calendar' }, tEn, String), 'Target 240 hrs');
 });
 
 test('no target, no line', () => {
@@ -44,7 +48,7 @@ test('both SLA report pages draw the verdict with its target line from the row',
 
 test('the overview list widens its SLA column per language so the target line never wraps', () => {
     const table = read('modules/report/components/ticket-report-table.tsx');
-    assert.match(table, /key: 'sla',\s*header: t\('rep_col_sla'\),\s*(\/\/[^\n]*\n\s*)?width: lang === 'th' \? '140px' : '175px',/);
+    assert.match(table, /key: 'sla',\s*header: t\('rep_col_sla'\),\s*(\/\/[^\n]*\n\s*)?width: lang === 'th' \? '140px' : '165px',/);
     assert.match(table, /const target = slaTargetLine\(r\.sla_note, t, \(n\) => formatNumber\(n, lang\)\);/);
     assert.match(table, /\{target && <div className="text-muted-foreground mt-0\.5 text-\[11px\] font-normal whitespace-nowrap">\{target\}<\/div>\}/);
     assert.match(read('modules/report/types.ts'), /sla_note\?: unknown;/);

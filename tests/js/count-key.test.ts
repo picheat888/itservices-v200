@@ -121,8 +121,8 @@ test('every key has EN singular words and TH the same text', () => {
     for (const key of [...PAGE_KEYS, ...NOTE_KEYS]) {
         const one = en[`${key}_one`];
         assert.ok(one, `${key}_one missing in EN`);
-        assert.doesNotMatch(one, /\} (working )?(days|hours|minutes|holidays|changes|lines|types|groups)\b/, `${key}_one still plural`);
-        assert.match(one, /\} (working )?(day|hour|minute|holiday|change|line|type|group)\b/, `${key}_one has no singular unit`);
+        assert.doesNotMatch(one, /\} (working )?(days|hours|hrs|minutes|holidays|changes|lines|types|groups)\b/, `${key}_one still plural`);
+        assert.match(one, /\} (working )?(day|hour|hr|minute|min|holiday|change|line|type|group)\b/, `${key}_one has no singular unit`);
         assert.equal(th[`${key}_one`], th[key], `${key}_one TH differs`);
     }
 });

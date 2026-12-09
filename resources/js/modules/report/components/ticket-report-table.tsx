@@ -121,8 +121,8 @@ export function TicketReportTable({ filters }: { filters: TicketReportFilters })
         {
             key: 'sla',
             header: t('rep_col_sla'),
-            // Room for the target line on one row: "Target 24 working hours" is longer than its Thai
-            width: lang === 'th' ? '140px' : '175px',
+            // Room for the target line on one row: the longest, "Target 10,079 working min", is wider than its Thai
+            width: lang === 'th' ? '140px' : '165px',
             render: (r) => {
                 if (r.sla !== 'met' && r.sla !== 'over_sla') return '—';
                 const target = slaTargetLine(r.sla_note, t, (n) => formatNumber(n, lang));
