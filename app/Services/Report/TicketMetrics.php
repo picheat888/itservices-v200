@@ -101,9 +101,13 @@ final class TicketMetrics
      */
     public static function activeDue(Ticket $ticket): ?CarbonInterface
     {
-        return $ticket->status === TicketStatus::Open && $ticket->responded_at === null
-            ? $ticket->sla_response_due_at
-            : $ticket->sla_resolve_due_at;
+        return self::waitingToBeTaken($ticket) ? $ticket->sla_response_due_at : $ticket->sla_resolve_due_at;
+    }
+
+    /** Whether nobody has taken the case yet, so it runs on its take deadline rather than its close one. */
+    public static function waitingToBeTaken(Ticket $ticket): bool
+    {
+        return $ticket->status === TicketStatus::Open && $ticket->responded_at === null;
     }
 
     /** Hours before a deadline that count as "due soon" — the backlog report's and the Dashboard's. */

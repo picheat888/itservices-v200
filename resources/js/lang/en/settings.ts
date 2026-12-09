@@ -245,7 +245,7 @@ export const settings: Dict = {
     set_sla_response_help: 'From the report until someone takes the case. Applies to every case.',
     set_sla_goal: 'SLA goal',
     set_sla_confirm_title: 'Save the new SLA rules?',
-    set_sla_confirm_text: 'The new rules apply to cases still open.\nClosed and Accepted cases follow the existing rules.',
+    set_sla_confirm_text: 'The new rules apply to cases not yet closed.\nClosed cases, and pick-ups that already happened, keep the existing rules.',
     set_sla_goal_help: 'Of 100 closed cases, at least {n} must be on time',
     set_sla_pri_title: 'Close by priority',
     set_sla_pri_desc: 'Reported cases, from pick-up to close',

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Report;
 
 use App\Enums\Ticket\SlaScope;
+use App\Enums\Ticket\TicketStatus;
 use App\Exports\Report\TicketOverviewRawSheet;
 use App\Models\Employee\Employee;
 use App\Models\Permission\Role;
@@ -13,6 +14,8 @@ use App\Models\Settings\SlaTarget;
 use App\Models\Ticket\Ticket;
 use App\Models\User;
 use App\Services\Report\Tabular\ReportColumn;
+use App\Services\Report\Ticket\TicketSlaTargetText;
+use App\Services\Report\TicketMetrics;
 use App\Services\Report\TicketOverviewReportService;
 use App\Support\CompanyProfile;
 use App\Support\DateDisplay;
@@ -127,6 +130,9 @@ class TicketSlaTargetReportTest extends TestCase
         $this->assertStringContainsString('<div class="note">เป้า 8 ชม. ทำการ</div>', $html);
         $this->assertStringContainsString('<div class="note">เป้า 2 ชม. ทำการ</div>', $html);
         $this->assertStringContainsString('เป้าใต้ผล ทัน/ไม่ทัน', $html);
+        // New rules move the targets of cases still open, but a take that already happened keeps its target
+        $this->assertStringContainsString('ถ้าแก้เกณฑ์ SLA ภายหลัง เคสที่ปิดแล้วยังแสดงเป้าเดิม ส่วนเคสที่ยังไม่ปิดจะเปลี่ยนเป็นเป้าใหม่ ยกเว้นเป้ารับเคสของเคสที่มีคนรับแล้ว', $html);
+        $this->assertStringNotContainsString('เคสเก่ายังวัดด้วยเป้าเดิม', $html);
     }
 
     public function test_a_non_stop_target_and_minutes_read_as_such(): void
@@ -191,6 +197,25 @@ class TicketSlaTargetReportTest extends TestCase
 
         $this->assertMatchesRegularExpression('/ทัน SLA<div class="note">เป้า 8 ชม\. ทำการ<\/div>/u', $html);
         $this->assertStringContainsString('เป้าใต้ผล SLA คือเป้าที่ใช้วัดเคสนั้น', $html);
+        $this->assertStringContainsString('ถ้าแก้เกณฑ์ SLA ภายหลัง เคสที่ปิดแล้วยังแสดงเป้าเดิม ส่วนเคสที่ยังไม่ปิดจะเปลี่ยนเป็นเป้าใหม่', $html);
+        $this->assertStringNotContainsString('เคสเก่ายังวัดด้วยเป้าเดิม', $html);
+    }
+
+    public function test_the_target_line_waits_for_a_take_by_the_same_rule_as_the_verdict(): void
+    {
+        $waiting = new Ticket;
+        $waiting->status = TicketStatus::Open;
+        $taken = new Ticket;
+        $taken->status = TicketStatus::Open;
+        $taken->responded_at = now();
+        $working = new Ticket;
+        $working->status = TicketStatus::InProgress;
+
+        $this->assertTrue(TicketMetrics::waitingToBeTaken($waiting));
+        $this->assertFalse(TicketMetrics::waitingToBeTaken($taken));
+        $this->assertFalse(TicketMetrics::waitingToBeTaken($working));
+        // One rule for both, so the line under a verdict always names the target that verdict was measured by
+        $this->assertFalse(method_exists(TicketSlaTargetText::class, 'waitingToBeTaken'));
     }
 
     public function test_the_overview_workbook_has_the_same_four_columns_beside_its_deadlines(): void
