@@ -41,6 +41,7 @@ export function TicketReportTable({ filters }: { filters: TicketReportFilters })
             // The one flexible column: subject, with the ticket number (the link) under it.
             key: 'subject',
             header: t('rep_col_subject'),
+            minWidth: '17rem',
             render: (r) => (
                 <div className="min-w-0">
                     <div className="truncate" title={r.subject}>
@@ -155,8 +156,6 @@ export function TicketReportTable({ filters }: { filters: TicketReportFilters })
             rowKey={(r) => r.id}
             loading={isLoading || (isFetching && isPlaceholderData)}
             empty={{ kind: 'search', title: t('rep_empty_tickets_overview_rows'), hint: t('rep_empty_tickets_overview_rows_hint') }}
-            // Fixed columns 1,200px + a ~230px subject; narrower screens scroll sideways
-            tableClassName="min-w-[1430px]"
             server={{ ...list.table.paging, total: data?.meta.total ?? 0 }}
         />
     );

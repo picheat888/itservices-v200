@@ -49,3 +49,10 @@ test('the overview list widens its SLA column per language so the target line ne
     assert.match(table, /\{target && <div className="text-muted-foreground mt-0\.5 text-\[11px\] font-normal whitespace-nowrap">\{target\}<\/div>\}/);
     assert.match(read('modules/report/types.ts'), /sla_note\?: unknown;/);
 });
+
+test('the overview list keeps the subject its room however wide the fixed columns grow', () => {
+    const table = read('modules/report/components/ticket-report-table.tsx');
+    // The table's floor is the fixed widths plus this, worked out per language by DataTable
+    assert.match(table, /key: 'subject',\s*header: t\('rep_col_subject'\),\s*minWidth: '17rem',/);
+    assert.doesNotMatch(table, /tableClassName="min-w-\[/, 'a fixed table width goes stale when a column widens');
+});
