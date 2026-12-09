@@ -22,7 +22,7 @@ export function SoundSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean
     const titleId = useId();
     const { data, isLoading } = useSettings();
     const update = useUpdateSound();
-    const lock = useSavingLock(update.isPending);
+    const lock = useSavingLock(update.isPending, false, { scrollsInside: true });
     const [draft, setDraft] = useState<SoundChoice>({ sound: DEFAULT_SOUND, enabled: true });
     // What the section opened with, moved along by refreshes of the stored settings
     const [base, setBase] = useState<SoundChoice | null>(null);

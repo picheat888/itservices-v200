@@ -1,5 +1,5 @@
 import { useT } from '@/lang';
-import { AssetStatusBadge, assetApi } from '@/modules/asset';
+import { assetApi, AssetStatusBadge } from '@/modules/asset';
 import { useCurrency, useVendors } from '@/modules/settings';
 import { FocusDialogHeader } from '@/shared/components/dialog-header';
 import { EmptyState } from '@/shared/components/empty-state';
@@ -29,7 +29,7 @@ import { Button } from '@/shared/ui/button';
 import { ChoiceCard } from '@/shared/ui/choice-card';
 import { useConfirmEdit } from '@/shared/ui/confirm-dialog';
 import { DateInput } from '@/shared/ui/date-input';
-import { Dialog, DialogContent, DialogFooterBar, focusDialogContentClass } from '@/shared/ui/dialog';
+import { Dialog, DialogContent, DialogFooterBar, focusDialogContentClass, LockedFields } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { Textarea } from '@/shared/ui/textarea';
 import { useUiStore } from '@/stores/ui';
@@ -438,7 +438,7 @@ export function ContractFormDrawer({
     };
 
     const saving = create.isPending || update.isPending || uploadAttachments.isPending || deleteAttachment.isPending;
-    const lock = useSavingLock(saving, saveState === 'done');
+    const lock = useSavingLock(saving, saveState === 'done', { scrollsInside: true });
     // Asset links compare as a set — unticking then re-ticking only reorders them.
     const comparable = (f: FormState) => JSON.stringify({ ...f, asset_ids: [...f.asset_ids].sort((a, b) => a - b) });
     const isDirty = comparable(form) !== comparable(base) || removedIds.length > 0 || pending.length > 0;
@@ -519,469 +519,475 @@ export function ContractFormDrawer({
                 </div>
 
                 {/* Body — only this scrolls */}
-                <div {...lock} className={cn('flex-1 overflow-y-auto px-6 py-7', lock.className)}>
-                    <FormErrorBanner message={formError} shakeKey={formErrorCount} className="mx-auto mb-4 w-full max-w-[820px]" />
-                    <div key={step} className="animate-in fade-in-0 slide-in-from-bottom-2 duration-300">
-                        {/* ── Step 1 · Type ───────────────────────────── */}
-                        {step === 0 && (
-                            <div className="mx-auto w-full max-w-[820px]">
-                                <p className="text-brand mb-1 text-xs font-bold tracking-wide uppercase">
-                                    {t('contract_step_n').replace('{n}', '1')}
-                                </p>
-                                <h2 className="text-xl font-extrabold tracking-tight">{t('contract_type')}</h2>
-                                <p className="text-muted-foreground mt-1 mb-6 text-sm">{t('contract_step_type_sub')}</p>
-                                {/* A hardware contract with assets already back (returned or written off) stays hardware */}
-                                {typeLocked && (
-                                    <p className="text-muted-foreground -mt-3 mb-4 flex items-center gap-1.5 text-xs">
-                                        <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                        {t('contract_type_locked')}
+                <div className={cn('flex-1 overflow-y-auto px-6 py-7', lock.className)}>
+                    <LockedFields lock={lock}>
+                        <FormErrorBanner message={formError} shakeKey={formErrorCount} className="mx-auto mb-4 w-full max-w-[820px]" />
+                        <div key={step} className="animate-in fade-in-0 slide-in-from-bottom-2 duration-300">
+                            {/* ── Step 1 · Type ───────────────────────────── */}
+                            {step === 0 && (
+                                <div className="mx-auto w-full max-w-[820px]">
+                                    <p className="text-brand mb-1 text-xs font-bold tracking-wide uppercase">
+                                        {t('contract_step_n').replace('{n}', '1')}
                                     </p>
-                                )}
-                                <div className="grid grid-cols-5 gap-3">
-                                    {TYPE_META.map((tp) => {
-                                        const Icon = tp.icon;
-                                        const sel = form.type === tp.value;
-                                        return (
-                                            <ChoiceCard
-                                                key={tp.value}
-                                                selected={sel}
-                                                disabled={typeLocked && tp.value !== 'hardware'}
-                                                onClick={() => {
-                                                    upd('type', tp.value);
-                                                    // Only hardware contracts can hold assets — drop any selection on other types.
-                                                    if (tp.value !== 'hardware') setForm((f) => ({ ...f, asset_ids: [] }));
-                                                }}
-                                                className={cn(
-                                                    'flex flex-col items-center gap-2.5 rounded-xl p-5 text-center disabled:cursor-not-allowed disabled:opacity-50',
-                                                    sel && 'text-brand-ink',
-                                                )}
-                                            >
-                                                <Icon className="h-6 w-6" />
-                                                <span className="text-[13px] leading-tight font-semibold">
-                                                    {t(tp.labelKey)}
-                                                    <span className="text-muted-foreground mt-0.5 block text-[11px] font-medium">{t(tp.subKey)}</span>
-                                                </span>
-                                            </ChoiceCard>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        )}
-
-                        {/* ── Step 2 · Contract info (+ attachments) ───── */}
-                        {step === 1 && (
-                            <div className="mx-auto w-full max-w-[860px] space-y-6">
-                                <StepHead num={2} title={t('contract_step_details_title')} sub={t('contract_step_details_sub')} />
-
-                                <div className="grid grid-cols-2 gap-6">
-                                    {/* Left — contract info */}
-                                    <div className="space-y-5">
-                                        <Field label={t('contract_code')} help={t('contract_code_hint')} required error={err.code} name="code">
-                                            <Input
-                                                value={form.code}
-                                                onChange={(e) => upd('code', e.target.value)}
-                                                placeholder="CT-2026-001"
-                                                autoComplete="off"
-                                                autoCorrect="off"
-                                                autoCapitalize="none"
-                                                spellCheck={false}
-                                            />
-                                        </Field>
-
-                                        <Field label={t('contract_details')} required error={err.details} name="details">
-                                            <Input
-                                                value={form.details}
-                                                onChange={(e) => upd('details', e.target.value)}
-                                                placeholder={t('contract_details_ph')}
-                                                autoComplete="off"
-                                            />
-                                        </Field>
-
-                                        <Field label={t('contract_vendor')} required error={err.vendor_id} name="vendor_id">
-                                            <SearchableSelect
-                                                value={form.vendor_id}
-                                                onChange={(v) => upd('vendor_id', v)}
-                                                options={vendorOptions}
-                                                refresh={refreshVendors}
-                                                flagRemoved
-                                                placeholder={t('contract_vendor_ph')}
-                                            />
-                                        </Field>
-
-                                        <Field label={t('contract_name')} required error={err.name} name="name">
-                                            <Input
-                                                value={form.name}
-                                                onChange={(e) => upd('name', e.target.value)}
-                                                placeholder={t('contract_name_ph')}
-                                                autoComplete="off"
-                                            />
-                                        </Field>
-
-                                        <Field label={t('contract_notes')}>
-                                            <Textarea
-                                                value={form.notes}
-                                                onChange={(e) => upd('notes', e.target.value)}
-                                                rows={3}
-                                                placeholder={t('contract_notes_ph')}
-                                            />
-                                        </Field>
-                                    </div>
-
-                                    {/* Right — attachments */}
-                                    <Field label={t('contract_attachments')}>
-                                        <div className="space-y-2">
-                                            {visibleExisting.map((a) => (
-                                                <div
-                                                    key={`e-${a.id}`}
-                                                    className="border-border flex items-center gap-2 rounded-md border px-3 py-2 text-sm"
-                                                >
-                                                    <FileText className="text-muted-foreground h-4 w-4 shrink-0" />
-                                                    <a
-                                                        href={a.url}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="hover:text-brand min-w-0 flex-1 truncate hover:underline"
-                                                    >
-                                                        {a.name}
-                                                    </a>
-                                                    <span className="text-muted-foreground shrink-0 text-xs">{formatFileSize(a.size)}</span>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setRemovedIds((r) => [...r, a.id])}
-                                                        aria-label={`${t('delete')} ${a.name}`}
-                                                        className="text-muted-foreground hover:bg-accent hover:text-destructive shrink-0 rounded-md p-1"
-                                                    >
-                                                        <X className="h-4 w-4" />
-                                                    </button>
-                                                </div>
-                                            ))}
-
-                                            {pending.map((f, i) => (
-                                                <div
-                                                    key={`p-${i}`}
-                                                    className="border-brand/30 bg-brand/5 flex items-center gap-2 rounded-md border px-3 py-2 text-sm"
-                                                >
-                                                    <FileText className="text-brand h-4 w-4 shrink-0" />
-                                                    <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                                                    <span className="bg-brand/10 text-brand-ink shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium">
-                                                        {t('attachment_new')}
-                                                    </span>
-                                                    <span className="text-muted-foreground shrink-0 text-xs">{formatFileSize(f.size)}</span>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setPending((p) => p.filter((_, j) => j !== i))}
-                                                        aria-label={`${t('delete')} ${f.name}`}
-                                                        className="text-muted-foreground hover:bg-accent hover:text-destructive shrink-0 rounded-md p-1"
-                                                    >
-                                                        <X className="h-4 w-4" />
-                                                    </button>
-                                                </div>
-                                            ))}
-
-                                            {!atMax && (
-                                                <FileDropZone
-                                                    accept={['pdf']}
-                                                    hint={t('attachment_hint')}
-                                                    compact={visibleExisting.length + pending.length > 0}
-                                                    onPick={onPickFiles}
-                                                />
-                                            )}
-
-                                            {fileErr && (
-                                                <p role="alert" className="text-destructive text-xs">
-                                                    {fileErr}
-                                                </p>
-                                            )}
-                                        </div>
-                                    </Field>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* ── Step 3 · Term & value ───────────────────── */}
-                        {step === 2 && (
-                            <div className="mx-auto w-full max-w-[560px] space-y-5">
-                                <StepHead num={3} title={t('contract_step_term_title')} sub={t('contract_step_term_sub')} />
-
-                                <div className="grid grid-cols-2 gap-4">
-                                    <Field label={t('contract_start')} required error={err.start_date} name="start_date">
-                                        <DateInput value={form.start_date} onChange={(v) => upd('start_date', v)} />
-                                    </Field>
-                                    <Field label={t('contract_end')} required error={err.end_date} name="end_date">
-                                        <DateInput value={form.end_date} onChange={(v) => upd('end_date', v)} />
-                                    </Field>
-                                </div>
-
-                                <div className="grid grid-cols-2 gap-4">
-                                    <Field label={`${t('contract_value_per_cycle')} (${symbol})`} required error={err.value} name="value">
-                                        <MoneyInput value={form.value} onValueChange={(v) => upd('value', v)} />
-                                    </Field>
-                                    <Field label={t('contract_billing')}>
-                                        <SearchableSelect
-                                            value={form.billing_cycle}
-                                            onChange={(v) => upd('billing_cycle', v as BillingCycle)}
-                                            options={[
-                                                { value: 'monthly', label: t('contract_billing_monthly'), search: t('contract_billing_monthly') },
-                                                {
-                                                    value: 'quarterly',
-                                                    label: t('contract_billing_quarterly'),
-                                                    search: t('contract_billing_quarterly'),
-                                                },
-                                                { value: 'yearly', label: t('contract_billing_yearly'), search: t('contract_billing_yearly') },
-                                            ]}
-                                        />
-                                    </Field>
-                                </div>
-                                <Field
-                                    label={`${t('contract_total_value')} (${symbol})`}
-                                    required={!editing}
-                                    error={err.total_value}
-                                    name="total_value"
-                                >
-                                    {(control) => (
-                                        <>
-                                            <MoneyInput {...control} value={form.total_value} onValueChange={(v) => upd('total_value', v)} />
-                                            {totalValueEstimate != null && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => upd('total_value', toMoneyText(totalValueEstimate))}
-                                                    className="text-muted-foreground hover:text-brand mt-1 text-xs transition-colors"
-                                                >
-                                                    {t('contract_estimate')} ≈{' '}
-                                                    <span className="text-foreground font-semibold">{format(totalValueEstimate)}</span>
-                                                    <span className="ml-3 underline-offset-2 hover:underline">{t('contract_estimate_use')}</span>
-                                                </button>
-                                            )}
-                                        </>
+                                    <h2 className="text-xl font-extrabold tracking-tight">{t('contract_type')}</h2>
+                                    <p className="text-muted-foreground mt-1 mb-6 text-sm">{t('contract_step_type_sub')}</p>
+                                    {/* A hardware contract with assets already back (returned or written off) stays hardware */}
+                                    {typeLocked && (
+                                        <p className="text-muted-foreground -mt-3 mb-4 flex items-center gap-1.5 text-xs">
+                                            <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                            {t('contract_type_locked')}
+                                        </p>
                                     )}
-                                </Field>
-                            </div>
-                        )}
-
-                        {/* ── Step 4 · Reminders ──────────────────────── */}
-                        {step === 3 && (
-                            <div className="mx-auto w-full max-w-[560px] space-y-5">
-                                <StepHead num={4} title={t('contract_step_reminders_title')} sub={t('contract_step_reminders_sub')} />
-                                <Field label={t('contract_notify')} required error={err.notify} name="notify">
-                                    <div role="group" aria-label={t('contract_notify')} className="flex flex-wrap gap-2">
-                                        {REMINDER_DAYS.map((d) => {
-                                            const key = `notify_${d}` as ReminderKey;
-                                            const on = form[key];
+                                    <div className="grid grid-cols-5 gap-3">
+                                        {TYPE_META.map((tp) => {
+                                            const Icon = tp.icon;
+                                            const sel = form.type === tp.value;
                                             return (
-                                                <button
-                                                    type="button"
-                                                    key={d}
-                                                    onClick={() => upd(key, !on)}
-                                                    aria-pressed={on}
+                                                <ChoiceCard
+                                                    key={tp.value}
+                                                    selected={sel}
+                                                    disabled={typeLocked && tp.value !== 'hardware'}
+                                                    onClick={() => {
+                                                        upd('type', tp.value);
+                                                        // Only hardware contracts can hold assets — drop any selection on other types.
+                                                        if (tp.value !== 'hardware') setForm((f) => ({ ...f, asset_ids: [] }));
+                                                    }}
                                                     className={cn(
-                                                        'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                                                        on
-                                                            ? 'border-brand bg-brand/10 text-brand-ink'
-                                                            : 'border-border text-muted-foreground hover:bg-accent',
+                                                        'flex flex-col items-center gap-2.5 rounded-xl p-5 text-center disabled:cursor-not-allowed disabled:opacity-50',
+                                                        sel && 'text-brand-ink',
                                                     )}
                                                 >
-                                                    {t('contract_days_many').replace('{n}', fmtN(d))}
-                                                </button>
+                                                    <Icon className="h-6 w-6" />
+                                                    <span className="text-[13px] leading-tight font-semibold">
+                                                        {t(tp.labelKey)}
+                                                        <span className="text-muted-foreground mt-0.5 block text-[11px] font-medium">
+                                                            {t(tp.subKey)}
+                                                        </span>
+                                                    </span>
+                                                </ChoiceCard>
                                             );
                                         })}
                                     </div>
-                                </Field>
-                            </div>
-                        )}
+                                </div>
+                            )}
 
-                        {/* ── Step 5 · Link assets ────────────────────── */}
-                        {step === 4 && (
-                            <div className="mx-auto w-full max-w-[560px] space-y-5">
-                                <StepHead num={5} title={t('contract_step_link_assets')} sub={t('contract_step_link_assets_sub')} />
+                            {/* ── Step 2 · Contract info (+ attachments) ───── */}
+                            {step === 1 && (
+                                <div className="mx-auto w-full max-w-[860px] space-y-6">
+                                    <StepHead num={2} title={t('contract_step_details_title')} sub={t('contract_step_details_sub')} />
 
-                                {!isHardware ? (
-                                    <div className="border-input bg-muted/40 text-muted-foreground flex items-center justify-center gap-2 rounded-md border border-dashed px-4 py-3 text-sm">
-                                        <Info className="h-4 w-4 shrink-0" />
-                                        {t('contract_link_assets_hardware_only')}
-                                    </div>
-                                ) : (
-                                    <Field label={t('contract_link_assets')} help={t('contract_link_assets_sub')}>
-                                        <div className="border-border overflow-hidden rounded-md border">
-                                            <div className="border-border relative border-b">
-                                                <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+                                    <div className="grid grid-cols-2 gap-6">
+                                        {/* Left — contract info */}
+                                        <div className="space-y-5">
+                                            <Field label={t('contract_code')} help={t('contract_code_hint')} required error={err.code} name="code">
                                                 <Input
-                                                    value={assetSearch}
-                                                    onChange={(e) => setAssetSearch(e.target.value)}
-                                                    placeholder={t('contract_link_assets_search_ph')}
-                                                    aria-label={searchLabel(t('contract_link_assets_search_ph'))}
+                                                    value={form.code}
+                                                    onChange={(e) => upd('code', e.target.value)}
+                                                    placeholder="CT-2026-001"
                                                     autoComplete="off"
+                                                    autoCorrect="off"
+                                                    autoCapitalize="none"
                                                     spellCheck={false}
-                                                    className="border-0 pl-9 text-ellipsis focus-visible:ring-inset"
                                                 />
-                                            </div>
-                                            <div className="max-h-72 overflow-auto">
-                                                {assetsLoading ? (
-                                                    <div className="text-muted-foreground px-3 py-4 text-center text-sm">
-                                                        {t('contract_link_assets_loading')}
+                                            </Field>
+
+                                            <Field label={t('contract_details')} required error={err.details} name="details">
+                                                <Input
+                                                    value={form.details}
+                                                    onChange={(e) => upd('details', e.target.value)}
+                                                    placeholder={t('contract_details_ph')}
+                                                    autoComplete="off"
+                                                />
+                                            </Field>
+
+                                            <Field label={t('contract_vendor')} required error={err.vendor_id} name="vendor_id">
+                                                <SearchableSelect
+                                                    value={form.vendor_id}
+                                                    onChange={(v) => upd('vendor_id', v)}
+                                                    options={vendorOptions}
+                                                    refresh={refreshVendors}
+                                                    flagRemoved
+                                                    placeholder={t('contract_vendor_ph')}
+                                                />
+                                            </Field>
+
+                                            <Field label={t('contract_name')} required error={err.name} name="name">
+                                                <Input
+                                                    value={form.name}
+                                                    onChange={(e) => upd('name', e.target.value)}
+                                                    placeholder={t('contract_name_ph')}
+                                                    autoComplete="off"
+                                                />
+                                            </Field>
+
+                                            <Field label={t('contract_notes')}>
+                                                <Textarea
+                                                    value={form.notes}
+                                                    onChange={(e) => upd('notes', e.target.value)}
+                                                    rows={3}
+                                                    placeholder={t('contract_notes_ph')}
+                                                />
+                                            </Field>
+                                        </div>
+
+                                        {/* Right — attachments */}
+                                        <Field label={t('contract_attachments')}>
+                                            <div className="space-y-2">
+                                                {visibleExisting.map((a) => (
+                                                    <div
+                                                        key={`e-${a.id}`}
+                                                        className="border-border flex items-center gap-2 rounded-md border px-3 py-2 text-sm"
+                                                    >
+                                                        <FileText className="text-muted-foreground h-4 w-4 shrink-0" />
+                                                        <a
+                                                            href={a.url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="hover:text-brand min-w-0 flex-1 truncate hover:underline"
+                                                        >
+                                                            {a.name}
+                                                        </a>
+                                                        <span className="text-muted-foreground shrink-0 text-xs">{formatFileSize(a.size)}</span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setRemovedIds((r) => [...r, a.id])}
+                                                            aria-label={`${t('delete')} ${a.name}`}
+                                                            className="text-muted-foreground hover:bg-accent hover:text-destructive shrink-0 rounded-md p-1"
+                                                        >
+                                                            <X className="h-4 w-4" />
+                                                        </button>
                                                     </div>
-                                                ) : filteredAssets.length === 0 ? (
-                                                    <EmptyState
-                                                        kind={assetSearch.trim() ? 'search' : 'pick'}
-                                                        title={t(
-                                                            assetSearch.trim()
-                                                                ? 'contract_empty_form_link_assets_search'
-                                                                : 'contract_empty_form_link_assets',
-                                                        )}
-                                                        hint={t(
-                                                            assetSearch.trim()
-                                                                ? 'contract_empty_form_link_assets_search_hint'
-                                                                : 'contract_empty_form_link_assets_hint',
-                                                        )}
-                                                        className="min-h-0 py-4"
-                                                    />
-                                                ) : (
-                                                    filteredAssets.map((a) => {
-                                                        const checked = form.asset_ids.includes(a.id);
-                                                        // A written-off asset on this contract stays linked: the server refuses to unlink it
-                                                        const locked = checked && a.status === 'writeoff';
-                                                        return (
-                                                            <div
-                                                                key={a.id}
-                                                                className="border-border/60 hover:bg-accent/40 flex items-center border-b last:border-0 has-[:disabled]:hover:bg-transparent"
-                                                            >
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => toggleAsset(a.id)}
-                                                                    role="checkbox"
-                                                                    aria-checked={checked}
-                                                                    disabled={locked}
-                                                                    className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left disabled:cursor-not-allowed disabled:opacity-60"
-                                                                >
-                                                                    <span
-                                                                        className={cn(
-                                                                            'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
-                                                                            checked ? 'border-brand bg-brand text-brand-foreground' : 'border-input',
-                                                                        )}
-                                                                    >
-                                                                        {checked && <Check className="h-3 w-3" />}
-                                                                    </span>
-                                                                    <span className="text-xs">{a.asset_code}</span>
-                                                                    <span className="min-w-0 flex-1 truncate text-sm">{a.name}</span>
-                                                                    {locked && (
-                                                                        <span className="text-muted-foreground shrink-0 text-xs">
-                                                                            {t('contract_link_asset_on_contract')}
-                                                                        </span>
-                                                                    )}
-                                                                    <AssetStatusBadge status={a.status as AssetStatus} t={t} />
-                                                                </button>
-                                                                {/* Beside the row, not around it, so the checkbox keeps its own name and state */}
-                                                                {locked && (
-                                                                    <InfoPopover
-                                                                        openOnFocus
-                                                                        label={t('contract_link_asset_locked')}
-                                                                        content={t('contract_link_asset_locked')}
-                                                                        className="text-muted-foreground relative mr-3 inline-flex rounded-full before:absolute before:-inset-1.5 before:content-['']"
-                                                                    >
-                                                                        <Lock className="h-3.5 w-3.5" aria-hidden />
-                                                                    </InfoPopover>
-                                                                )}
-                                                            </div>
-                                                        );
-                                                    })
-                                                )}
-                                            </div>
-                                            <div className="border-border text-muted-foreground flex items-center gap-3 border-t px-3 py-1.5 text-xs">
-                                                <span className="mr-auto">
-                                                    {t('contract_link_assets_selected').replace('{n}', fmtN(form.asset_ids.length))}
-                                                </span>
-                                                {/* Same range and arrows as the shared DataTable pager */}
-                                                {assetMeta && assetMeta.last_page > 1 && (
-                                                    <>
-                                                        <span>
-                                                            {fmtN((assetMeta.current_page - 1) * assetMeta.per_page + 1)}–
-                                                            {fmtN(Math.min(assetMeta.current_page * assetMeta.per_page, assetMeta.total))}{' '}
-                                                            {t('cmn_of')} {fmtN(assetMeta.total)}
+                                                ))}
+
+                                                {pending.map((f, i) => (
+                                                    <div
+                                                        key={`p-${i}`}
+                                                        className="border-brand/30 bg-brand/5 flex items-center gap-2 rounded-md border px-3 py-2 text-sm"
+                                                    >
+                                                        <FileText className="text-brand h-4 w-4 shrink-0" />
+                                                        <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                                                        <span className="bg-brand/10 text-brand-ink shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium">
+                                                            {t('attachment_new')}
                                                         </span>
-                                                        <div className="flex items-center gap-1">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setAssetPage((p) => Math.max(1, p - 1))}
-                                                                disabled={assetMeta.current_page <= 1}
-                                                                aria-label={t('page_prev')}
-                                                                className="press-icon touch-hit border-border hover:bg-accent focus-visible:ring-ring relative flex h-7 w-7 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
-                                                            >
-                                                                <ChevronLeft aria-hidden className="h-4 w-4" />
-                                                            </button>
-                                                            <span className="text-foreground px-1 font-medium">
-                                                                {fmtN(assetMeta.current_page)} / {fmtN(assetMeta.last_page)}
-                                                            </span>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setAssetPage((p) => Math.min(assetMeta.last_page, p + 1))}
-                                                                disabled={assetMeta.current_page >= assetMeta.last_page}
-                                                                aria-label={t('page_next')}
-                                                                className="press-icon touch-hit border-border hover:bg-accent focus-visible:ring-ring relative flex h-7 w-7 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
-                                                            >
-                                                                <ChevronRight aria-hidden className="h-4 w-4" />
-                                                            </button>
-                                                        </div>
-                                                    </>
+                                                        <span className="text-muted-foreground shrink-0 text-xs">{formatFileSize(f.size)}</span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setPending((p) => p.filter((_, j) => j !== i))}
+                                                            aria-label={`${t('delete')} ${f.name}`}
+                                                            className="text-muted-foreground hover:bg-accent hover:text-destructive shrink-0 rounded-md p-1"
+                                                        >
+                                                            <X className="h-4 w-4" />
+                                                        </button>
+                                                    </div>
+                                                ))}
+
+                                                {!atMax && (
+                                                    <FileDropZone
+                                                        accept={['pdf']}
+                                                        hint={t('attachment_hint')}
+                                                        compact={visibleExisting.length + pending.length > 0}
+                                                        onPick={onPickFiles}
+                                                    />
+                                                )}
+
+                                                {fileErr && (
+                                                    <p role="alert" className="text-destructive text-xs">
+                                                        {fileErr}
+                                                    </p>
                                                 )}
                                             </div>
+                                        </Field>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* ── Step 3 · Term & value ───────────────────── */}
+                            {step === 2 && (
+                                <div className="mx-auto w-full max-w-[560px] space-y-5">
+                                    <StepHead num={3} title={t('contract_step_term_title')} sub={t('contract_step_term_sub')} />
+
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <Field label={t('contract_start')} required error={err.start_date} name="start_date">
+                                            <DateInput value={form.start_date} onChange={(v) => upd('start_date', v)} />
+                                        </Field>
+                                        <Field label={t('contract_end')} required error={err.end_date} name="end_date">
+                                            <DateInput value={form.end_date} onChange={(v) => upd('end_date', v)} />
+                                        </Field>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <Field label={`${t('contract_value_per_cycle')} (${symbol})`} required error={err.value} name="value">
+                                            <MoneyInput value={form.value} onValueChange={(v) => upd('value', v)} />
+                                        </Field>
+                                        <Field label={t('contract_billing')}>
+                                            <SearchableSelect
+                                                value={form.billing_cycle}
+                                                onChange={(v) => upd('billing_cycle', v as BillingCycle)}
+                                                options={[
+                                                    { value: 'monthly', label: t('contract_billing_monthly'), search: t('contract_billing_monthly') },
+                                                    {
+                                                        value: 'quarterly',
+                                                        label: t('contract_billing_quarterly'),
+                                                        search: t('contract_billing_quarterly'),
+                                                    },
+                                                    { value: 'yearly', label: t('contract_billing_yearly'), search: t('contract_billing_yearly') },
+                                                ]}
+                                            />
+                                        </Field>
+                                    </div>
+                                    <Field
+                                        label={`${t('contract_total_value')} (${symbol})`}
+                                        required={!editing}
+                                        error={err.total_value}
+                                        name="total_value"
+                                    >
+                                        {(control) => (
+                                            <>
+                                                <MoneyInput {...control} value={form.total_value} onValueChange={(v) => upd('total_value', v)} />
+                                                {totalValueEstimate != null && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => upd('total_value', toMoneyText(totalValueEstimate))}
+                                                        className="text-muted-foreground hover:text-brand mt-1 text-xs transition-colors"
+                                                    >
+                                                        {t('contract_estimate')} ≈{' '}
+                                                        <span className="text-foreground font-semibold">{format(totalValueEstimate)}</span>
+                                                        <span className="ml-3 underline-offset-2 hover:underline">{t('contract_estimate_use')}</span>
+                                                    </button>
+                                                )}
+                                            </>
+                                        )}
+                                    </Field>
+                                </div>
+                            )}
+
+                            {/* ── Step 4 · Reminders ──────────────────────── */}
+                            {step === 3 && (
+                                <div className="mx-auto w-full max-w-[560px] space-y-5">
+                                    <StepHead num={4} title={t('contract_step_reminders_title')} sub={t('contract_step_reminders_sub')} />
+                                    <Field label={t('contract_notify')} required error={err.notify} name="notify">
+                                        <div role="group" aria-label={t('contract_notify')} className="flex flex-wrap gap-2">
+                                            {REMINDER_DAYS.map((d) => {
+                                                const key = `notify_${d}` as ReminderKey;
+                                                const on = form[key];
+                                                return (
+                                                    <button
+                                                        type="button"
+                                                        key={d}
+                                                        onClick={() => upd(key, !on)}
+                                                        aria-pressed={on}
+                                                        className={cn(
+                                                            'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                                                            on
+                                                                ? 'border-brand bg-brand/10 text-brand-ink'
+                                                                : 'border-border text-muted-foreground hover:bg-accent',
+                                                        )}
+                                                    >
+                                                        {t('contract_days_many').replace('{n}', fmtN(d))}
+                                                    </button>
+                                                );
+                                            })}
                                         </div>
                                     </Field>
-                                )}
-                            </div>
-                        )}
-
-                        {/* ── Step 6 · Review ─────────────────────────── */}
-                        {step === 5 && (
-                            <div className="mx-auto w-full max-w-[640px] space-y-5">
-                                <StepHead num={6} title={t('contract_step_review_title')} sub={t('contract_step_review_sub')} />
-
-                                <div className="border-border overflow-hidden rounded-xl border">
-                                    <div className="border-border/60 grid grid-cols-2 gap-5 border-b px-4 py-3.5">
-                                        <div>
-                                            <div className="text-muted-foreground mb-0.5 text-[10.5px] font-bold tracking-wide uppercase">
-                                                {t('contract_review_code')}
-                                            </div>
-                                            <div className="text-sm font-bold">{form.code || '—'}</div>
-                                        </div>
-                                        <div className="text-right">
-                                            <div className="text-muted-foreground mb-0.5 text-[10.5px] font-bold tracking-wide uppercase">
-                                                {t('contract_review_name')}
-                                            </div>
-                                            <div className="text-sm font-semibold">{form.name || form.details || '—'}</div>
-                                        </div>
-                                    </div>
-                                    <ReviewRow k={t('contract_label_type')} v={t(TYPE_META.find((m) => m.value === form.type)!.labelKey)} />
-                                    <ReviewRow k={t('contract_vendor')} v={vendorOptions.find((o) => o.value === form.vendor_id)?.label || '—'} />
-                                    <ReviewRow
-                                        k={t('contract_review_term')}
-                                        v={form.start_date && form.end_date ? `${fmt.date(form.start_date)} – ${fmt.date(form.end_date)}` : '—'}
-                                    />
-                                    <ReviewRow
-                                        k={t('contract_value_per_cycle')}
-                                        v={`${format(Number(form.value) || 0)} (${t(`contract_billing_${form.billing_cycle}`)})`}
-                                    />
-                                    {form.total_value && <ReviewRow k={t('contract_total_value')} v={format(Number(form.total_value) || 0)} />}
-                                    <ReviewRow
-                                        k={t('contract_notify')}
-                                        v={selectedNotify.length ? t('contract_days_many').replace('{n}', selectedNotify.join(', ')) : '—'}
-                                    />
-                                    {isHardware && (
-                                        <ReviewRow
-                                            k={t('contract_link_assets')}
-                                            v={t('contract_review_assets_linked').replace('{n}', fmtN(form.asset_ids.length))}
-                                        />
-                                    )}
-                                    <ReviewRow
-                                        k={t('contract_attachments')}
-                                        v={t(attachmentCount === 1 ? 'contract_files_one' : 'contract_files_many').replace(
-                                            '{n}',
-                                            String(attachmentCount),
-                                        )}
-                                    />
                                 </div>
-                                {fileErr && <p className="text-destructive text-xs">{fileErr}</p>}
-                            </div>
-                        )}
-                    </div>
+                            )}
+
+                            {/* ── Step 5 · Link assets ────────────────────── */}
+                            {step === 4 && (
+                                <div className="mx-auto w-full max-w-[560px] space-y-5">
+                                    <StepHead num={5} title={t('contract_step_link_assets')} sub={t('contract_step_link_assets_sub')} />
+
+                                    {!isHardware ? (
+                                        <div className="border-input bg-muted/40 text-muted-foreground flex items-center justify-center gap-2 rounded-md border border-dashed px-4 py-3 text-sm">
+                                            <Info className="h-4 w-4 shrink-0" />
+                                            {t('contract_link_assets_hardware_only')}
+                                        </div>
+                                    ) : (
+                                        <Field label={t('contract_link_assets')} help={t('contract_link_assets_sub')}>
+                                            <div className="border-border overflow-hidden rounded-md border">
+                                                <div className="border-border relative border-b">
+                                                    <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+                                                    <Input
+                                                        value={assetSearch}
+                                                        onChange={(e) => setAssetSearch(e.target.value)}
+                                                        placeholder={t('contract_link_assets_search_ph')}
+                                                        aria-label={searchLabel(t('contract_link_assets_search_ph'))}
+                                                        autoComplete="off"
+                                                        spellCheck={false}
+                                                        className="border-0 pl-9 text-ellipsis focus-visible:ring-inset"
+                                                    />
+                                                </div>
+                                                <div className="max-h-72 overflow-auto">
+                                                    {assetsLoading ? (
+                                                        <div className="text-muted-foreground px-3 py-4 text-center text-sm">
+                                                            {t('contract_link_assets_loading')}
+                                                        </div>
+                                                    ) : filteredAssets.length === 0 ? (
+                                                        <EmptyState
+                                                            kind={assetSearch.trim() ? 'search' : 'pick'}
+                                                            title={t(
+                                                                assetSearch.trim()
+                                                                    ? 'contract_empty_form_link_assets_search'
+                                                                    : 'contract_empty_form_link_assets',
+                                                            )}
+                                                            hint={t(
+                                                                assetSearch.trim()
+                                                                    ? 'contract_empty_form_link_assets_search_hint'
+                                                                    : 'contract_empty_form_link_assets_hint',
+                                                            )}
+                                                            className="min-h-0 py-4"
+                                                        />
+                                                    ) : (
+                                                        filteredAssets.map((a) => {
+                                                            const checked = form.asset_ids.includes(a.id);
+                                                            // A written-off asset on this contract stays linked: the server refuses to unlink it
+                                                            const locked = checked && a.status === 'writeoff';
+                                                            return (
+                                                                <div
+                                                                    key={a.id}
+                                                                    className="border-border/60 hover:bg-accent/40 flex items-center border-b last:border-0 has-[:disabled]:hover:bg-transparent"
+                                                                >
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => toggleAsset(a.id)}
+                                                                        role="checkbox"
+                                                                        aria-checked={checked}
+                                                                        disabled={locked}
+                                                                        className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left disabled:cursor-not-allowed disabled:opacity-60"
+                                                                    >
+                                                                        <span
+                                                                            className={cn(
+                                                                                'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
+                                                                                checked
+                                                                                    ? 'border-brand bg-brand text-brand-foreground'
+                                                                                    : 'border-input',
+                                                                            )}
+                                                                        >
+                                                                            {checked && <Check className="h-3 w-3" />}
+                                                                        </span>
+                                                                        <span className="text-xs">{a.asset_code}</span>
+                                                                        <span className="min-w-0 flex-1 truncate text-sm">{a.name}</span>
+                                                                        {locked && (
+                                                                            <span className="text-muted-foreground shrink-0 text-xs">
+                                                                                {t('contract_link_asset_on_contract')}
+                                                                            </span>
+                                                                        )}
+                                                                        <AssetStatusBadge status={a.status as AssetStatus} t={t} />
+                                                                    </button>
+                                                                    {/* Beside the row, not around it, so the checkbox keeps its own name and state */}
+                                                                    {locked && (
+                                                                        <InfoPopover
+                                                                            openOnFocus
+                                                                            label={t('contract_link_asset_locked')}
+                                                                            content={t('contract_link_asset_locked')}
+                                                                            className="text-muted-foreground relative mr-3 inline-flex rounded-full before:absolute before:-inset-1.5 before:content-['']"
+                                                                        >
+                                                                            <Lock className="h-3.5 w-3.5" aria-hidden />
+                                                                        </InfoPopover>
+                                                                    )}
+                                                                </div>
+                                                            );
+                                                        })
+                                                    )}
+                                                </div>
+                                                <div className="border-border text-muted-foreground flex items-center gap-3 border-t px-3 py-1.5 text-xs">
+                                                    <span className="mr-auto">
+                                                        {t('contract_link_assets_selected').replace('{n}', fmtN(form.asset_ids.length))}
+                                                    </span>
+                                                    {/* Same range and arrows as the shared DataTable pager */}
+                                                    {assetMeta && assetMeta.last_page > 1 && (
+                                                        <>
+                                                            <span>
+                                                                {fmtN((assetMeta.current_page - 1) * assetMeta.per_page + 1)}–
+                                                                {fmtN(Math.min(assetMeta.current_page * assetMeta.per_page, assetMeta.total))}{' '}
+                                                                {t('cmn_of')} {fmtN(assetMeta.total)}
+                                                            </span>
+                                                            <div className="flex items-center gap-1">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setAssetPage((p) => Math.max(1, p - 1))}
+                                                                    disabled={assetMeta.current_page <= 1}
+                                                                    aria-label={t('page_prev')}
+                                                                    className="press-icon touch-hit border-border hover:bg-accent focus-visible:ring-ring relative flex h-7 w-7 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+                                                                >
+                                                                    <ChevronLeft aria-hidden className="h-4 w-4" />
+                                                                </button>
+                                                                <span className="text-foreground px-1 font-medium">
+                                                                    {fmtN(assetMeta.current_page)} / {fmtN(assetMeta.last_page)}
+                                                                </span>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setAssetPage((p) => Math.min(assetMeta.last_page, p + 1))}
+                                                                    disabled={assetMeta.current_page >= assetMeta.last_page}
+                                                                    aria-label={t('page_next')}
+                                                                    className="press-icon touch-hit border-border hover:bg-accent focus-visible:ring-ring relative flex h-7 w-7 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+                                                                >
+                                                                    <ChevronRight aria-hidden className="h-4 w-4" />
+                                                                </button>
+                                                            </div>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </Field>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* ── Step 6 · Review ─────────────────────────── */}
+                            {step === 5 && (
+                                <div className="mx-auto w-full max-w-[640px] space-y-5">
+                                    <StepHead num={6} title={t('contract_step_review_title')} sub={t('contract_step_review_sub')} />
+
+                                    <div className="border-border overflow-hidden rounded-xl border">
+                                        <div className="border-border/60 grid grid-cols-2 gap-5 border-b px-4 py-3.5">
+                                            <div>
+                                                <div className="text-muted-foreground mb-0.5 text-[10.5px] font-bold tracking-wide uppercase">
+                                                    {t('contract_review_code')}
+                                                </div>
+                                                <div className="text-sm font-bold">{form.code || '—'}</div>
+                                            </div>
+                                            <div className="text-right">
+                                                <div className="text-muted-foreground mb-0.5 text-[10.5px] font-bold tracking-wide uppercase">
+                                                    {t('contract_review_name')}
+                                                </div>
+                                                <div className="text-sm font-semibold">{form.name || form.details || '—'}</div>
+                                            </div>
+                                        </div>
+                                        <ReviewRow k={t('contract_label_type')} v={t(TYPE_META.find((m) => m.value === form.type)!.labelKey)} />
+                                        <ReviewRow k={t('contract_vendor')} v={vendorOptions.find((o) => o.value === form.vendor_id)?.label || '—'} />
+                                        <ReviewRow
+                                            k={t('contract_review_term')}
+                                            v={form.start_date && form.end_date ? `${fmt.date(form.start_date)} – ${fmt.date(form.end_date)}` : '—'}
+                                        />
+                                        <ReviewRow
+                                            k={t('contract_value_per_cycle')}
+                                            v={`${format(Number(form.value) || 0)} (${t(`contract_billing_${form.billing_cycle}`)})`}
+                                        />
+                                        {form.total_value && <ReviewRow k={t('contract_total_value')} v={format(Number(form.total_value) || 0)} />}
+                                        <ReviewRow
+                                            k={t('contract_notify')}
+                                            v={selectedNotify.length ? t('contract_days_many').replace('{n}', selectedNotify.join(', ')) : '—'}
+                                        />
+                                        {isHardware && (
+                                            <ReviewRow
+                                                k={t('contract_link_assets')}
+                                                v={t('contract_review_assets_linked').replace('{n}', fmtN(form.asset_ids.length))}
+                                            />
+                                        )}
+                                        <ReviewRow
+                                            k={t('contract_attachments')}
+                                            v={t(attachmentCount === 1 ? 'contract_files_one' : 'contract_files_many').replace(
+                                                '{n}',
+                                                String(attachmentCount),
+                                            )}
+                                        />
+                                    </div>
+                                    {fileErr && <p className="text-destructive text-xs">{fileErr}</p>}
+                                </div>
+                            )}
+                        </div>
+                    </LockedFields>
                 </div>
 
                 {/* Footer — Back / Next / Save */}

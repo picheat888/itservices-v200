@@ -20,7 +20,7 @@ import { cn, focusFirstError } from '@/shared/lib/utils';
 import type { ServiceRequestType, Workflow, WorkflowActorType, WorkflowStep } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { useConfirmEdit } from '@/shared/ui/confirm-dialog';
-import { Dialog, DialogContent, DialogFooterBar, focusDialogContentClass } from '@/shared/ui/dialog';
+import { Dialog, DialogContent, DialogFooterBar, focusDialogContentClass, LockedFields } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Switch } from '@/shared/ui/switch';
@@ -278,258 +278,262 @@ export function WorkflowEditorDialog({ workflow, onClose }: { workflow: Workflow
                     }
                 />
 
-                <div {...lock} className={cn('border-border/60 flex-1 space-y-6 overflow-y-auto border-t px-6 py-6', lock.className)}>
-                    {/* Name + flags */}
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <Field label={t('wf_name')} name="name" required error={nameErr}>
-                            <Input
-                                autoComplete="off"
-                                value={name}
-                                onChange={(e) => {
-                                    setName(e.target.value);
-                                    if (nameErr) setNameErr('');
-                                }}
-                            />
-                        </Field>
-                        <div className="grid grid-cols-2 gap-3">
-                            <FlagCard label={t('wf_active')} on={active} onChange={setActive} icon={<Check className="h-4 w-4" />} />
-                            <FlagCard
-                                label={t('wf_auto_ticket')}
-                                hint={t('wf_auto_ticket_hint')}
-                                on={autoTicket}
-                                onChange={setAutoTicket}
-                                icon={<Zap className="h-4 w-4" />}
-                            />
-                        </div>
-                    </div>
-
-                    {/* The ladder — the last step carries a flag, not a number */}
-                    <div>
-                        <div className="mb-3 flex items-end justify-between gap-3">
-                            <SectionLabel className="mb-0">
-                                {t('wf_steps')}{' '}
-                                <span className="text-muted-foreground text-xs">({t('wf_steps_count').replace('{n}', fmtN(approvalCount))})</span>
-                            </SectionLabel>
-                            <Button variant="outline" size="sm" onClick={addStep}>
-                                <Plus className="h-4 w-4" />
-                                {t('wf_add_step')}
-                            </Button>
-                        </div>
-
-                        <div className="ml-3 space-y-3 pl-5">
-                            {steps.map((s, i) => {
-                                const isEnd = s.actor_type === 'it_staff';
-                                const chosen = positions.filter((p) => s.position_ids.includes(p.id));
-                                return (
-                                    <div key={i} className="relative">
-                                        {/* Rail segment to the next rung */}
-                                        {i < steps.length - 1 && (
-                                            <span aria-hidden className="bg-border/70 absolute top-[30px] -bottom-[22px] left-[-18px] w-px" />
-                                        )}
-                                        {/* Rung marker on an opaque base */}
-                                        <span className="bg-background absolute top-2 -left-[29px] h-[22px] w-[22px] rounded-full">
-                                            <span
-                                                className={cn(
-                                                    'flex h-full w-full items-center justify-center rounded-full border-2 text-[11px] font-bold',
-                                                    isEnd
-                                                        ? 'border-brand/40 bg-brand/10 text-brand'
-                                                        : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-                                                )}
-                                            >
-                                                {isEnd ? <Flag className="h-3 w-3" /> : i + 1}
-                                            </span>
-                                        </span>
-
-                                        <div className="border-border hover:border-border rounded-xl border px-3 py-2.5">
-                                            <div className="flex items-center gap-2">
-                                                <Select
-                                                    value={s.actor_type}
-                                                    onValueChange={(v) => {
-                                                        const actor = v as WorkflowActorType;
-                                                        updStep(i, {
-                                                            actor_type: actor,
-                                                            department_id: actor === 'department' ? s.department_id : null,
-                                                            approver_employee_ids: actor === 'department' ? s.approver_employee_ids : [],
-                                                            by_person: actor === 'department' ? s.by_person : false,
-                                                            kind: actor === 'it_staff' ? 'completion' : 'approval',
-                                                            label:
-                                                                actor === 'owner'
-                                                                    ? t('wf_actor_owner')
-                                                                    : actor === 'it_staff'
-                                                                      ? t('wf_actor_it')
-                                                                      : s.label,
-                                                            position_ids: actor === 'chain' || actor === 'department' ? s.position_ids : [],
-                                                        });
-                                                    }}
-                                                >
-                                                    <SelectTrigger aria-label={t('wf_step_type')} className="h-9 w-[168px] shrink-0 font-medium">
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        <SelectItem value="chain">{t('wf_actor_chain')}</SelectItem>
-                                                        <SelectItem value="department">{t('wf_actor_department')}</SelectItem>
-                                                        {ownerAllowed && <SelectItem value="owner">{t('wf_actor_owner')}</SelectItem>}
-                                                        <SelectItem value="it_staff">{t('wf_actor_it')}</SelectItem>
-                                                    </SelectContent>
-                                                </Select>
-                                                <span className="flex-1" />
-                                                <span className="text-muted-foreground shrink-0 text-[11px]">{t('wf_step_label')}</span>
-                                                <Input
-                                                    className="h-9 w-[190px] shrink-0 text-sm"
-                                                    value={s.label}
-                                                    onChange={(e) => updStep(i, { label: e.target.value, label_touched: true })}
-                                                    list={s.actor_type === 'chain' ? 'wf-chain-labels' : undefined}
-                                                    aria-label={t('wf_step_label')}
-                                                />
-                                                <div className="touch:gap-1 flex shrink-0 items-center">
-                                                    <IconBtn
-                                                        disabled={i === 0}
-                                                        onClick={() => moveStep(i, -1)}
-                                                        label={t('wf_step_move_up').replace('{n}', fmtN(i + 1))}
-                                                    >
-                                                        <ArrowUp className="h-3.5 w-3.5" />
-                                                    </IconBtn>
-                                                    <IconBtn
-                                                        disabled={i === steps.length - 1}
-                                                        onClick={() => moveStep(i, 1)}
-                                                        label={t('wf_step_move_down').replace('{n}', fmtN(i + 1))}
-                                                    >
-                                                        <ArrowDown className="h-3.5 w-3.5" />
-                                                    </IconBtn>
-                                                    <IconBtn
-                                                        onClick={() => removeStep(i)}
-                                                        label={t('wf_step_remove').replace('{n}', fmtN(i + 1))}
-                                                        className="text-destructive/70 hover:text-destructive"
-                                                    >
-                                                        <Trash2 className="h-4 w-4" />
-                                                    </IconBtn>
-                                                </div>
-                                            </div>
-
-                                            {/* Who may sign this rung */}
-                                            {s.actor_type === 'department' && (
-                                                <DepartmentStepFields step={s} onChange={(patch) => updStep(i, patch)} t={t} />
-                                            )}
-
-                                            {(s.actor_type === 'chain' || (s.actor_type === 'department' && !s.by_person)) && (
-                                                <div className="mt-2 border-t border-dashed pt-2">
-                                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                                                        <span className="text-muted-foreground text-xs">{t('wf_step_positions')}</span>
-                                                        {chosen.map((p) => (
-                                                            <span
-                                                                key={p.id}
-                                                                className="border-brand/30 bg-brand/5 text-brand rounded-full border px-2 py-0.5 text-xs font-medium"
-                                                            >
-                                                                {p.title}
-                                                            </span>
-                                                        ))}
-                                                        {positions.length > 0 && chosen.length === 0 && (
-                                                            <span className="text-destructive text-xs">{t('wf_step_positions_required')}</span>
-                                                        )}
-                                                        <span className="text-muted-foreground ml-auto text-[11px]">
-                                                            {s.actor_type === 'chain'
-                                                                ? t('wf_step_skip_note_chain')
-                                                                : t('wf_step_skip_note_department')}
-                                                        </span>
-                                                        <button
-                                                            type="button"
-                                                            aria-expanded={openRanks === i}
-                                                            aria-controls={`wf-ranks-${i}`}
-                                                            onClick={() => setOpenRanks(openRanks === i ? null : i)}
-                                                            className="text-brand text-xs font-semibold hover:underline"
-                                                        >
-                                                            {openRanks === i ? t('wf_ranks_done') : t('wf_ranks_edit')}
-                                                        </button>
-                                                    </div>
-
-                                                    {openRanks === i && (
-                                                        <div
-                                                            id={`wf-ranks-${i}`}
-                                                            className="border-border/70 bg-muted/30 mt-2 rounded-lg border p-2.5"
-                                                        >
-                                                            <div className="flex flex-wrap gap-1.5">
-                                                                {positions.map((p) => {
-                                                                    const on = s.position_ids.includes(p.id);
-                                                                    return (
-                                                                        <button
-                                                                            key={p.id}
-                                                                            type="button"
-                                                                            aria-pressed={on}
-                                                                            onClick={() =>
-                                                                                updStep(i, {
-                                                                                    position_ids: on
-                                                                                        ? s.position_ids.filter((id) => id !== p.id)
-                                                                                        : [...s.position_ids, p.id],
-                                                                                })
-                                                                            }
-                                                                            className={cn(
-                                                                                'flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
-                                                                                on
-                                                                                    ? 'border-brand bg-brand/10 text-brand'
-                                                                                    : 'border-border text-muted-foreground hover:bg-accent/50',
-                                                                            )}
-                                                                        >
-                                                                            {on && <Check className="h-3 w-3" />}
-                                                                            {p.title}
-                                                                        </button>
-                                                                    );
-                                                                })}
-                                                            </div>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                        <datalist id="wf-chain-labels">
-                            {CHAIN_LABEL_PRESET_KEYS.map((key) => (
-                                <option key={key} value={t(key)} />
-                            ))}
-                        </datalist>
-                    </div>
-
-                    {/* Resolve against a real reporting line */}
-                    <div className="border-brand/40 bg-brand/5 rounded-xl border px-4 py-4">
-                        <div className="text-brand flex items-center gap-2 text-xs font-bold tracking-wide uppercase [&:lang(th)]:tracking-normal [&:lang(th)]:normal-case">
-                            <Users className="h-4 w-4" />
-                            {t('wf_resolve_title')}
-                        </div>
-                        <p className="text-foreground/65 dark:text-muted-foreground mt-1.5 mb-3 text-xs leading-relaxed">{t('wf_resolve_hint')}</p>
-                        <div className="flex items-center gap-2.5">
-                            <label htmlFor="wf-test-with" className="text-xs font-semibold whitespace-nowrap">
-                                {t('wf_test_with')}
-                            </label>
-                            <div className="min-w-0 flex-1">
-                                <SearchableSelect
-                                    id="wf-test-with"
-                                    value={previewEmployee}
-                                    onChange={setPreviewEmployee}
-                                    options={employeeOptions}
-                                    refresh={refreshEmployees}
-                                    clearable
+                <div className={cn('border-border/60 flex-1 overflow-y-auto border-t px-6 py-6', lock.className)}>
+                    <LockedFields lock={lock} className="space-y-6">
+                        {/* Name + flags */}
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <Field label={t('wf_name')} name="name" required error={nameErr}>
+                                <Input
+                                    autoComplete="off"
+                                    value={name}
+                                    onChange={(e) => {
+                                        setName(e.target.value);
+                                        if (nameErr) setNameErr('');
+                                    }}
+                                />
+                            </Field>
+                            <div className="grid grid-cols-2 gap-3">
+                                <FlagCard label={t('wf_active')} on={active} onChange={setActive} icon={<Check className="h-4 w-4" />} />
+                                <FlagCard
+                                    label={t('wf_auto_ticket')}
+                                    hint={t('wf_auto_ticket_hint')}
+                                    on={autoTicket}
+                                    onChange={setAutoTicket}
+                                    icon={<Zap className="h-4 w-4" />}
                                 />
                             </div>
                         </div>
-                        <div aria-live="polite">
-                            {preview.isPending && (
-                                <div className="text-muted-foreground mt-3 flex items-center gap-2 text-xs">
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                                    {t('wf_preview_loading')}
-                                </div>
-                            )}
-                            {previewFailed && !preview.isPending && <p className="text-destructive mt-3 text-xs">{t('wf_preview_error')}</p>}
-                            {previewRows && !preview.isPending && (
-                                <div className="bg-background mt-3 space-y-3 rounded-xl px-4 py-4">
-                                    {previewRows.map((row, i) => (
-                                        <ResolvedRow key={i} row={row} autoTicket={autoTicket} t={t} />
-                                    ))}
-                                </div>
-                            )}
+
+                        {/* The ladder — the last step carries a flag, not a number */}
+                        <div>
+                            <div className="mb-3 flex items-end justify-between gap-3">
+                                <SectionLabel className="mb-0">
+                                    {t('wf_steps')}{' '}
+                                    <span className="text-muted-foreground text-xs">({t('wf_steps_count').replace('{n}', fmtN(approvalCount))})</span>
+                                </SectionLabel>
+                                <Button variant="outline" size="sm" onClick={addStep}>
+                                    <Plus className="h-4 w-4" />
+                                    {t('wf_add_step')}
+                                </Button>
+                            </div>
+
+                            <div className="ml-3 space-y-3 pl-5">
+                                {steps.map((s, i) => {
+                                    const isEnd = s.actor_type === 'it_staff';
+                                    const chosen = positions.filter((p) => s.position_ids.includes(p.id));
+                                    return (
+                                        <div key={i} className="relative">
+                                            {/* Rail segment to the next rung */}
+                                            {i < steps.length - 1 && (
+                                                <span aria-hidden className="bg-border/70 absolute top-[30px] -bottom-[22px] left-[-18px] w-px" />
+                                            )}
+                                            {/* Rung marker on an opaque base */}
+                                            <span className="bg-background absolute top-2 -left-[29px] h-[22px] w-[22px] rounded-full">
+                                                <span
+                                                    className={cn(
+                                                        'flex h-full w-full items-center justify-center rounded-full border-2 text-[11px] font-bold',
+                                                        isEnd
+                                                            ? 'border-brand/40 bg-brand/10 text-brand'
+                                                            : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+                                                    )}
+                                                >
+                                                    {isEnd ? <Flag className="h-3 w-3" /> : i + 1}
+                                                </span>
+                                            </span>
+
+                                            <div className="border-border hover:border-border rounded-xl border px-3 py-2.5">
+                                                <div className="flex items-center gap-2">
+                                                    <Select
+                                                        value={s.actor_type}
+                                                        onValueChange={(v) => {
+                                                            const actor = v as WorkflowActorType;
+                                                            updStep(i, {
+                                                                actor_type: actor,
+                                                                department_id: actor === 'department' ? s.department_id : null,
+                                                                approver_employee_ids: actor === 'department' ? s.approver_employee_ids : [],
+                                                                by_person: actor === 'department' ? s.by_person : false,
+                                                                kind: actor === 'it_staff' ? 'completion' : 'approval',
+                                                                label:
+                                                                    actor === 'owner'
+                                                                        ? t('wf_actor_owner')
+                                                                        : actor === 'it_staff'
+                                                                          ? t('wf_actor_it')
+                                                                          : s.label,
+                                                                position_ids: actor === 'chain' || actor === 'department' ? s.position_ids : [],
+                                                            });
+                                                        }}
+                                                    >
+                                                        <SelectTrigger aria-label={t('wf_step_type')} className="h-9 w-[168px] shrink-0 font-medium">
+                                                            <SelectValue />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value="chain">{t('wf_actor_chain')}</SelectItem>
+                                                            <SelectItem value="department">{t('wf_actor_department')}</SelectItem>
+                                                            {ownerAllowed && <SelectItem value="owner">{t('wf_actor_owner')}</SelectItem>}
+                                                            <SelectItem value="it_staff">{t('wf_actor_it')}</SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                                    <span className="flex-1" />
+                                                    <span className="text-muted-foreground shrink-0 text-[11px]">{t('wf_step_label')}</span>
+                                                    <Input
+                                                        className="h-9 w-[190px] shrink-0 text-sm"
+                                                        value={s.label}
+                                                        onChange={(e) => updStep(i, { label: e.target.value, label_touched: true })}
+                                                        list={s.actor_type === 'chain' ? 'wf-chain-labels' : undefined}
+                                                        aria-label={t('wf_step_label')}
+                                                    />
+                                                    <div className="touch:gap-1 flex shrink-0 items-center">
+                                                        <IconBtn
+                                                            disabled={i === 0}
+                                                            onClick={() => moveStep(i, -1)}
+                                                            label={t('wf_step_move_up').replace('{n}', fmtN(i + 1))}
+                                                        >
+                                                            <ArrowUp className="h-3.5 w-3.5" />
+                                                        </IconBtn>
+                                                        <IconBtn
+                                                            disabled={i === steps.length - 1}
+                                                            onClick={() => moveStep(i, 1)}
+                                                            label={t('wf_step_move_down').replace('{n}', fmtN(i + 1))}
+                                                        >
+                                                            <ArrowDown className="h-3.5 w-3.5" />
+                                                        </IconBtn>
+                                                        <IconBtn
+                                                            onClick={() => removeStep(i)}
+                                                            label={t('wf_step_remove').replace('{n}', fmtN(i + 1))}
+                                                            className="text-destructive/70 hover:text-destructive"
+                                                        >
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </IconBtn>
+                                                    </div>
+                                                </div>
+
+                                                {/* Who may sign this rung */}
+                                                {s.actor_type === 'department' && (
+                                                    <DepartmentStepFields step={s} onChange={(patch) => updStep(i, patch)} t={t} />
+                                                )}
+
+                                                {(s.actor_type === 'chain' || (s.actor_type === 'department' && !s.by_person)) && (
+                                                    <div className="mt-2 border-t border-dashed pt-2">
+                                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                                                            <span className="text-muted-foreground text-xs">{t('wf_step_positions')}</span>
+                                                            {chosen.map((p) => (
+                                                                <span
+                                                                    key={p.id}
+                                                                    className="border-brand/30 bg-brand/5 text-brand rounded-full border px-2 py-0.5 text-xs font-medium"
+                                                                >
+                                                                    {p.title}
+                                                                </span>
+                                                            ))}
+                                                            {positions.length > 0 && chosen.length === 0 && (
+                                                                <span className="text-destructive text-xs">{t('wf_step_positions_required')}</span>
+                                                            )}
+                                                            <span className="text-muted-foreground ml-auto text-[11px]">
+                                                                {s.actor_type === 'chain'
+                                                                    ? t('wf_step_skip_note_chain')
+                                                                    : t('wf_step_skip_note_department')}
+                                                            </span>
+                                                            <button
+                                                                type="button"
+                                                                aria-expanded={openRanks === i}
+                                                                aria-controls={`wf-ranks-${i}`}
+                                                                onClick={() => setOpenRanks(openRanks === i ? null : i)}
+                                                                className="text-brand text-xs font-semibold hover:underline"
+                                                            >
+                                                                {openRanks === i ? t('wf_ranks_done') : t('wf_ranks_edit')}
+                                                            </button>
+                                                        </div>
+
+                                                        {openRanks === i && (
+                                                            <div
+                                                                id={`wf-ranks-${i}`}
+                                                                className="border-border/70 bg-muted/30 mt-2 rounded-lg border p-2.5"
+                                                            >
+                                                                <div className="flex flex-wrap gap-1.5">
+                                                                    {positions.map((p) => {
+                                                                        const on = s.position_ids.includes(p.id);
+                                                                        return (
+                                                                            <button
+                                                                                key={p.id}
+                                                                                type="button"
+                                                                                aria-pressed={on}
+                                                                                onClick={() =>
+                                                                                    updStep(i, {
+                                                                                        position_ids: on
+                                                                                            ? s.position_ids.filter((id) => id !== p.id)
+                                                                                            : [...s.position_ids, p.id],
+                                                                                    })
+                                                                                }
+                                                                                className={cn(
+                                                                                    'flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                                                                                    on
+                                                                                        ? 'border-brand bg-brand/10 text-brand'
+                                                                                        : 'border-border text-muted-foreground hover:bg-accent/50',
+                                                                                )}
+                                                                            >
+                                                                                {on && <Check className="h-3 w-3" />}
+                                                                                {p.title}
+                                                                            </button>
+                                                                        );
+                                                                    })}
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                            <datalist id="wf-chain-labels">
+                                {CHAIN_LABEL_PRESET_KEYS.map((key) => (
+                                    <option key={key} value={t(key)} />
+                                ))}
+                            </datalist>
                         </div>
-                    </div>
+
+                        {/* Resolve against a real reporting line */}
+                        <div className="border-brand/40 bg-brand/5 rounded-xl border px-4 py-4">
+                            <div className="text-brand flex items-center gap-2 text-xs font-bold tracking-wide uppercase [&:lang(th)]:tracking-normal [&:lang(th)]:normal-case">
+                                <Users className="h-4 w-4" />
+                                {t('wf_resolve_title')}
+                            </div>
+                            <p className="text-foreground/65 dark:text-muted-foreground mt-1.5 mb-3 text-xs leading-relaxed">
+                                {t('wf_resolve_hint')}
+                            </p>
+                            <div className="flex items-center gap-2.5">
+                                <label htmlFor="wf-test-with" className="text-xs font-semibold whitespace-nowrap">
+                                    {t('wf_test_with')}
+                                </label>
+                                <div className="min-w-0 flex-1">
+                                    <SearchableSelect
+                                        id="wf-test-with"
+                                        value={previewEmployee}
+                                        onChange={setPreviewEmployee}
+                                        options={employeeOptions}
+                                        refresh={refreshEmployees}
+                                        clearable
+                                    />
+                                </div>
+                            </div>
+                            <div aria-live="polite">
+                                {preview.isPending && (
+                                    <div className="text-muted-foreground mt-3 flex items-center gap-2 text-xs">
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                                        {t('wf_preview_loading')}
+                                    </div>
+                                )}
+                                {previewFailed && !preview.isPending && <p className="text-destructive mt-3 text-xs">{t('wf_preview_error')}</p>}
+                                {previewRows && !preview.isPending && (
+                                    <div className="bg-background mt-3 space-y-3 rounded-xl px-4 py-4">
+                                        {previewRows.map((row, i) => (
+                                            <ResolvedRow key={i} row={row} autoTicket={autoTicket} t={t} />
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </LockedFields>
                 </div>
 
                 <DialogFooterBar className="justify-start">

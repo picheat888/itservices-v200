@@ -14,7 +14,7 @@ import {
     SAVING_FADE_DELAY_MS,
     savingLockProps,
 } from '../../resources/js/shared/hooks/use-saving-lock.ts';
-import { noteFocusAtLock, whenUnlocked } from '../../resources/js/shared/lib/utils.ts';
+import { noteFocusAtLock, splitSpacing, whenUnlocked } from '../../resources/js/shared/lib/utils.ts';
 
 const root = join(import.meta.dirname, '../../resources/js');
 const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
@@ -112,8 +112,8 @@ test('a dialog that shows Saved before closing passes it as held, not as part of
 
 test('a long upload in the new ticket drawer can still be scrolled: the lock sits inside the scroller', () => {
     const drawer = read('modules/ticket/components/create-ticket-drawer.tsx');
-    assert.match(drawer, /<div \{\.\.\.lock\} className="contents">/);
-    assert.equal(drawer.match(/\{\.\.\.lock\}/g)?.length, 1, 'the scroller itself takes only the fade');
+    assert.match(drawer, /overflow-y-auto border-t px-6 py-6 sm:grid-cols-2">\s*\{\/\*[^*]*\*\/\}\s*<LockedFields lock=\{lock\}>/);
+    assert.doesNotMatch(drawer, /\{\.\.\.lock\}/, 'the scroller itself is not locked');
 });
 
 test('a save started from a text field (Enter, or Go on an iPad) leaves it focused, so the keyboard stays up', () => {
@@ -201,9 +201,12 @@ test('a stray input during the Saved hold goes back to what the form shows now, 
 
 test('a file dropped on a locked form is refused, not opened by the browser', (t) => {
     const lockEl = { getAttribute: (name: string) => (name === 'data-saving-lock' ? 'f1' : null), parentElement: null, isConnected: true };
+    // One lock can mark two parts of a form, as the Security tab and the profile drawer do
+    const secondEl = { getAttribute: (name: string) => (name === 'data-saving-lock' ? 'f1' : null), parentElement: null, isConnected: true };
     const inside = { getAttribute: () => null, parentElement: lockEl, contains: () => false };
     // An inert form is skipped as a drop target, so the event lands on an element around it
     const around = { getAttribute: () => null, parentElement: null, contains: (el: unknown) => el === lockEl };
+    const aroundSecond = { getAttribute: () => null, parentElement: null, contains: (el: unknown) => el === secondEl };
     const elsewhere = { getAttribute: () => null, parentElement: null, contains: () => false };
     let lookups = 0;
     const realDocument = globalThis.document;
@@ -213,7 +216,7 @@ test('a file dropped on a locked form is refused, not opened by the browser', (t
     globalThis.document = {
         querySelectorAll: () => {
             lookups++;
-            return [lockEl];
+            return [lockEl, secondEl];
         },
     } as unknown as Document;
     const refuse = refuseDropOn('f1');
@@ -226,6 +229,7 @@ test('a file dropped on a locked form is refused, not opened by the browser', (t
     for (const type of ['dragover', 'drop']) {
         assert.deepEqual(fire(type, inside), { prevented: true, stopped: false }, `${type} inside`);
         assert.deepEqual(fire(type, around), { prevented: true, stopped: false }, `${type} around`);
+        assert.deepEqual(fire(type, aroundSecond), { prevented: true, stopped: false }, `${type} around the second part`);
         assert.deepEqual(fire(type, elsewhere), { prevented: false, stopped: false }, `${type} elsewhere`);
     }
     // The form is looked up once for the lock, not searched for on every drag event over the page
@@ -251,13 +255,90 @@ test('a confirm returns focus to a field only once the saving lock lifts', () =>
     assert.match(read('shared/ui/confirm-dialog.tsx'), /!contentRef\.current\?\.contains\(target\)\) focusField\(target\);/);
 });
 
-test('DialogBody locks itself when told the form is saving', () => {
+test('DialogBody locks its fields inside the scroller, so a long form still scrolls while it saves', () => {
     const dialog = read('shared/ui/dialog.tsx');
-    assert.match(dialog, /const lock = useSavingLock\(locked, held\);/);
+    assert.match(dialog, /const lock = useSavingLock\(locked, held, \{ scrollsInside \}\);/);
+    // An inert element cannot be scrolled: the scroller keeps the fade, the lock sits on a contents wrapper inside it
     assert.match(
         dialog,
-        /<div \{\.\.\.lock\} className=\{cn\('min-h-0 flex-1 space-y-6 overflow-y-auto border-t px-6 py-6', lock\.className, className\)\} \{\.\.\.props\} \/>/,
+        /<div className=\{cn\('min-h-0 flex-1 overflow-y-auto border-t px-6 py-6', lock\.className, layout\)\} \{\.\.\.props\}>\s*<LockedFields lock=\{lock\} className=\{cn\('space-y-6', spacing\)\}>/,
     );
+    // The explicit className after the spread drops the lock's fade from the wrapper
+    assert.match(dialog, /const LockedFields = [^\n]*=> \(\s*<div \{\.\.\.lock\} className=\{cn\('contents', className\)\}>/);
+});
+
+test('a body class list splits into the spacing the fields take and the layout the scroller keeps', () => {
+    assert.deepEqual(splitSpacing('space-y-4 py-5'), { spacing: 'space-y-4', layout: 'py-5' });
+    assert.deepEqual(splitSpacing('flex flex-col gap-3 space-y-0 overflow-hidden py-4'), {
+        spacing: 'space-y-0',
+        layout: 'flex flex-col gap-3 overflow-hidden py-4',
+    });
+    assert.deepEqual(splitSpacing(undefined), { spacing: '', layout: '' });
+    // Anything else aimed at the fields goes with them: a spacing at a breakpoint, dividers, child variants
+    assert.deepEqual(splitSpacing('space-y-3 md:space-y-6 !space-y-0 divide-y *:py-2 [&>*]:mt-0 [&_svg]:size-4 py-4'), {
+        spacing: 'space-y-3 md:space-y-6 !space-y-0 divide-y *:py-2 [&>*]:mt-0',
+        layout: '[&_svg]:size-4 py-4',
+    });
+});
+
+test('the new ticket form fades its fields while it saves, but not the upload bar', () => {
+    const src = read('modules/ticket/components/create-ticket-drawer.tsx');
+    assert.doesNotMatch(src, /sm:grid-cols-2',\s*lock\.className/, 'the scroller holding the upload bar does not fade');
+    assert.match(src, /<LockedFields lock=\{lock\}>/);
+    // The fade ends before the attachment list, whose bar shows the upload going on
+    assert.match(
+        src,
+        /<div className=\{lock\.className\}>\s*<SectionLabel>\{t\('ticket_attach'\)\}<\/SectionLabel>[\s\S]*?<FileDropZone[^>]*\/>\s*<\/div>\s*\{hasFiles && \(\s*<AttachmentList/,
+    );
+    assert.equal(src.match(/lock\.className/g)?.length, 3, 'left column, contact and the drop zone');
+    // The list stays bright, so its remove buttons go as the save starts rather than looking usable while locked
+    assert.match(src, /onRemove=\{\s*pending \|\| i < savedFiles \? undefined :/);
+});
+
+/** The JSX from the opening tag at `start` to its matching close: the part of a form a lock on that tag covers. */
+function enclosed(src: string, start: number): string {
+    const name = /^<([\w.]+)/.exec(src.slice(start))?.[1] ?? '';
+    const tags = new RegExp(`<(/?)${name.replace('.', '\\.')}\\b`, 'g');
+    tags.lastIndex = start;
+    let depth = 0;
+    for (let m = tags.exec(src); m; m = tags.exec(src)) {
+        if (m[1]) {
+            depth--;
+            if (depth === 0) return src.slice(start, m.index);
+            continue;
+        }
+        let end = m.index;
+        for (let braces = 0; end < src.length; end++) {
+            if (src[end] === '{') braces++;
+            else if (src[end] === '}') braces--;
+            else if (src[end] === '>' && braces === 0) break;
+        }
+        if (src[end - 1] !== '/') depth++;
+        tags.lastIndex = end;
+    }
+    return src.slice(start);
+}
+
+test('no inert saving lock covers a scroller, which inert would stop scrolling', () => {
+    const scroller = /overflow-(y-)?auto|<ScrollTable\b/;
+    // A lock over a list that scrolls blocks input with listeners instead (scrollsInside), so the list still scrolls
+    const scrolls = (src: string, name: string) => new RegExp(`const ${name} = useSavingLock\\([^;]*scrollsInside: true`).test(src);
+    const offenders = tsxFiles('modules').flatMap((file) => {
+        const src = read(file);
+        const sites = [
+            ...[...src.matchAll(/\{\.\.\.(\w*[lL]ock)\}/g)].map((m) => ({ at: src.lastIndexOf('<', m.index), soft: scrolls(src, m[1]) })),
+            ...[...src.matchAll(/<LockedFields lock=\{(\w+)\}/g)].map((m) => ({ at: m.index, soft: scrolls(src, m[1]) })),
+            ...[...src.matchAll(/<DialogBody\b[^>]*\slocked=\{[^>]*>/g)].map((m) => ({ at: m.index, soft: /\sscrollsInside\b/.test(m[0]) })),
+        ];
+        return sites
+            .filter(({ at, soft }) => !soft && scroller.test(enclosed(src, at)))
+            .map(({ at }) => `${file}:${src.slice(0, at).split('\n').length}`);
+    });
+    assert.deepEqual(offenders, []);
+
+    const hook = read('shared/hooks/use-saving-lock.ts');
+    assert.match(hook, /\(\) => scrollsInside \|\| \(isTextEntry\(document\.activeElement\) && insideLock\(document\.activeElement, id\)\)/);
+    assert.match(read('shared/ui/dialog.tsx'), /const lock = useSavingLock\(locked, held, \{ scrollsInside \}\);/);
 });
 
 test('a field that lost focus to the lock gets it back once the lock lifts, unless something else took it', () => {

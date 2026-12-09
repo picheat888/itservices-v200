@@ -19,7 +19,7 @@ import { cn, focusFirstError } from '@/shared/lib/utils';
 import type { AccessKind, EmailGroup, EmployeeOption, FileShare, SocialPlatform, Software, SoftwareLicenseType } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { useConfirmEdit } from '@/shared/ui/confirm-dialog';
-import { Dialog, DialogFooterBar, FormDialogContent } from '@/shared/ui/dialog';
+import { Dialog, DialogFooterBar, FormDialogContent, LockedFields } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Textarea } from '@/shared/ui/textarea';
@@ -470,303 +470,298 @@ export function ResourceModal({
                     srDescription={titleByKind[curKind]}
                 />
 
-                <div
-                    {...lock}
-                    className={cn(
-                        'min-h-0 flex-1 overflow-y-auto px-6',
-                        curKind === 'software' ? 'space-y-3.5 py-4' : 'space-y-4 py-5',
-                        lock.className,
-                    )}
-                >
-                    <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
-                    {/* Software and Social lead with their logo beside the name instead of the shared Name. */}
-                    {(curKind === 'email-groups' || curKind === 'file-shares') && (
-                        <Field label={t('access_name')} required name="name" error={errors.name}>
-                            <Input
-                                name="resource_name"
-                                value={form.name}
-                                onChange={(e) => set('name', e.target.value)}
-                                placeholder={curKind === 'email-groups' ? t('access_ph_group_name') : t('access_ph_share_name')}
-                                autoFocus
-                                autoComplete="off"
-                            />
-                        </Field>
-                    )}
-
-                    {curKind === 'email-groups' && (
-                        <>
-                            <Field label={t('access_email')} required name="email" error={errors.email}>
+                <div className={cn('min-h-0 flex-1 overflow-y-auto px-6', curKind === 'software' ? 'py-4' : 'py-5', lock.className)}>
+                    <LockedFields lock={lock} className={curKind === 'software' ? 'space-y-3.5' : 'space-y-4'}>
+                        <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
+                        {/* Software and Social lead with their logo beside the name instead of the shared Name. */}
+                        {(curKind === 'email-groups' || curKind === 'file-shares') && (
+                            <Field label={t('access_name')} required name="name" error={errors.name}>
                                 <Input
-                                    value={form.email}
-                                    onChange={(e) => set('email', e.target.value)}
-                                    placeholder={t('access_ph_email')}
+                                    name="resource_name"
+                                    value={form.name}
+                                    onChange={(e) => set('name', e.target.value)}
+                                    placeholder={curKind === 'email-groups' ? t('access_ph_group_name') : t('access_ph_share_name')}
+                                    autoFocus
                                     autoComplete="off"
-                                    inputMode="email"
-                                    autoCapitalize="none"
-                                    autoCorrect="off"
-                                    spellCheck={false}
                                 />
                             </Field>
-                            <Field label={t('access_department')} required name="department_id" error={errors.department_id}>
-                                <SearchableSelect
-                                    value={form.department_id}
-                                    onChange={(v) => set('department_id', v)}
-                                    options={departmentOptions}
-                                    refresh={refreshDepartments}
-                                    flagRemoved
-                                />
-                            </Field>
-                            {!curRow && (
-                                <Field label={t('access_owner_approver')} required name="owner_employee_id" error={errors.owner_employee_id}>
-                                    <SearchableSelect
-                                        value={form.owner_employee_id}
-                                        onChange={(v) => set('owner_employee_id', v)}
-                                        options={employeeOptions}
-                                        {...pickerProps}
-                                        selectedOption={chosenOwner}
-                                        placeholder={t('access_pick_employee')}
-                                    />
-                                </Field>
-                            )}
-                            <Field label={t('access_description')}>
-                                <Input value={form.description} onChange={(e) => set('description', e.target.value)} autoComplete="off" />
-                            </Field>
-                        </>
-                    )}
+                        )}
 
-                    {curKind === 'file-shares' && (
-                        <>
-                            <Field label={t('access_path')} required name="path" error={errors.path}>
-                                <Input
-                                    value={form.path}
-                                    onChange={(e) => set('path', e.target.value)}
-                                    placeholder={t('access_ph_path')}
-                                    autoComplete="off"
-                                    autoCorrect="off"
-                                    autoCapitalize="none"
-                                    spellCheck={false}
-                                />
-                            </Field>
-                            <Field label={t('access_department')} required name="department_id" error={errors.department_id}>
-                                <SearchableSelect
-                                    value={form.department_id}
-                                    onChange={(v) => set('department_id', v)}
-                                    options={departmentOptions}
-                                    refresh={refreshDepartments}
-                                    flagRemoved
-                                />
-                            </Field>
-                            <Field
-                                label={t('access_size')}
-                                required
-                                name="size_value"
-                                error={errors.size_value}
-                                help={t('access_size_unlimited_hint')}
-                            >
-                                <div
-                                    className={cn(
-                                        'border-input bg-background hover:border-brand/50 focus-within:border-brand focus-within:ring-brand/15 flex h-10 w-full overflow-hidden rounded-md border transition-colors focus-within:ring-[3px]',
-                                        errors.size_value && 'border-destructive',
-                                    )}
-                                >
-                                    <input
-                                        name="size_value"
-                                        ref={sizeInputRef}
-                                        type="text"
-                                        inputMode="decimal"
+                        {curKind === 'email-groups' && (
+                            <>
+                                <Field label={t('access_email')} required name="email" error={errors.email}>
+                                    <Input
+                                        value={form.email}
+                                        onChange={(e) => set('email', e.target.value)}
+                                        placeholder={t('access_ph_email')}
                                         autoComplete="off"
-                                        value={formatSizeValue(form.size_value)}
-                                        onChange={(e) => set('size_value', e.target.value.replace(/,/g, '').replace(/[^\d.]/g, ''))}
-                                        placeholder={t('access_ph_size')}
-                                        aria-label={t('access_size')}
-                                        aria-invalid={!!errors.size_value}
-                                        title={t('access_size_wheel_hint')}
-                                        className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent px-3 py-2 text-right text-sm outline-hidden"
-                                    />
-                                    {/* When 0 (unlimited) the unit is meaningless — show the label instead of the picker. */}
-                                    {parseFloat(form.size_value) === 0 ? (
-                                        <span className="bg-muted/40 border-input text-muted-foreground grid w-24 shrink-0 place-items-center border-l px-3 text-sm font-medium">
-                                            {t('access_size_unlimited')}
-                                        </span>
-                                    ) : (
-                                        <Select value={form.size_unit} onValueChange={(v) => set('size_unit', v as SizeUnit)}>
-                                            <SelectTrigger
-                                                aria-label={t('access_size_unit')}
-                                                className="border-input bg-muted/40 h-full w-24 shrink-0 justify-center gap-1 rounded-none border-0 border-l px-3 text-sm focus:ring-0 focus:ring-offset-0"
-                                            >
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent className="min-w-0">
-                                                {SIZE_UNITS.map((u) => (
-                                                    <SelectItem key={u} value={u}>
-                                                        {u}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    )}
-                                </div>
-                            </Field>
-                            {!curRow && (
-                                <Field label={t('access_owner')} required name="owner_employee_id" error={errors.owner_employee_id}>
-                                    <SearchableSelect
-                                        value={form.owner_employee_id}
-                                        onChange={(v) => set('owner_employee_id', v)}
-                                        options={employeeOptions}
-                                        {...pickerProps}
-                                        selectedOption={chosenOwner}
-                                        placeholder={t('access_pick_employee')}
+                                        inputMode="email"
+                                        autoCapitalize="none"
+                                        autoCorrect="off"
+                                        spellCheck={false}
                                     />
                                 </Field>
-                            )}
-                            <Field label={t('access_description')}>
-                                <Input value={form.description} onChange={(e) => set('description', e.target.value)} autoComplete="off" />
-                            </Field>
-                        </>
-                    )}
-
-                    {curKind === 'social-platforms' && (
-                        <>
-                            {/* Identity — logo beside name + URL (same layout as Software) */}
-                            <div className="grid grid-cols-[104px_minmax(0,1fr)] items-start gap-5">
-                                <LogoPicker
-                                    preview={logoPreview}
-                                    icon={Globe}
-                                    tone="indigo"
-                                    onPick={onLogo}
-                                    onRemove={() => {
-                                        setLogo(null);
-                                        setRemoveLogo(true);
-                                    }}
-                                />
-                                <div className="min-w-0 space-y-3">
-                                    <Field label={t('access_name')} required name="name" error={errors.name}>
-                                        <Input
-                                            value={form.name}
-                                            onChange={(e) => set('name', e.target.value)}
-                                            placeholder={t('access_ph_platform_name')}
-                                            autoFocus
-                                            autoComplete="off"
-                                        />
-                                    </Field>
-                                    <Field label={t('access_url')}>
-                                        <Input
-                                            value={form.url}
-                                            onChange={(e) => set('url', e.target.value)}
-                                            placeholder={t('access_ph_url')}
-                                            autoComplete="off"
-                                            inputMode="url"
-                                            autoCapitalize="none"
-                                            autoCorrect="off"
-                                            spellCheck={false}
-                                        />
-                                    </Field>
-                                </div>
-                            </div>
-                            {logoError && (
-                                <p role="alert" className="text-destructive -mt-1.5 text-xs">
-                                    {logoError}
-                                </p>
-                            )}
-                            <ColorSwatchPicker label={t('access_color')} showLabel value={form.color} onChange={(hex) => set('color', hex)} />
-                            <Field label={t('access_policy')}>
-                                <Input value={form.policy} onChange={(e) => set('policy', e.target.value)} autoComplete="off" />
-                            </Field>
-                        </>
-                    )}
-
-                    {curKind === 'software' && (
-                        <>
-                            {/* Identity — logo beside name + brand */}
-                            <div className="grid grid-cols-[104px_minmax(0,1fr)] items-start gap-5">
-                                <LogoPicker
-                                    preview={logoPreview}
-                                    icon={Package}
-                                    tone="amber"
-                                    onPick={onLogo}
-                                    onRemove={() => {
-                                        setLogo(null);
-                                        setRemoveLogo(true);
-                                    }}
-                                />
-                                <div className="min-w-0 space-y-3">
-                                    <Field label={t('access_software_name')} required name="name" error={errors.name}>
-                                        <Input
-                                            name="software_name"
-                                            value={form.name}
-                                            onChange={(e) => set('name', e.target.value)}
-                                            placeholder={t('access_ph_software_name')}
-                                            autoFocus
-                                            autoComplete="off"
-                                        />
-                                    </Field>
-                                    <Field label={t('access_publisher')}>
+                                <Field label={t('access_department')} required name="department_id" error={errors.department_id}>
+                                    <SearchableSelect
+                                        value={form.department_id}
+                                        onChange={(v) => set('department_id', v)}
+                                        options={departmentOptions}
+                                        refresh={refreshDepartments}
+                                        flagRemoved
+                                    />
+                                </Field>
+                                {!curRow && (
+                                    <Field label={t('access_owner_approver')} required name="owner_employee_id" error={errors.owner_employee_id}>
                                         <SearchableSelect
-                                            value={form.brand_id}
-                                            onChange={(v) => set('brand_id', v)}
-                                            options={brandOptions}
-                                            refresh={refreshBrands}
-                                            flagRemoved
-                                            placeholder={t('access_select_brand')}
-                                            clearable
+                                            value={form.owner_employee_id}
+                                            onChange={(v) => set('owner_employee_id', v)}
+                                            options={employeeOptions}
+                                            {...pickerProps}
+                                            selectedOption={chosenOwner}
+                                            placeholder={t('access_pick_employee')}
+                                        />
+                                    </Field>
+                                )}
+                                <Field label={t('access_description')}>
+                                    <Input value={form.description} onChange={(e) => set('description', e.target.value)} autoComplete="off" />
+                                </Field>
+                            </>
+                        )}
+
+                        {curKind === 'file-shares' && (
+                            <>
+                                <Field label={t('access_path')} required name="path" error={errors.path}>
+                                    <Input
+                                        value={form.path}
+                                        onChange={(e) => set('path', e.target.value)}
+                                        placeholder={t('access_ph_path')}
+                                        autoComplete="off"
+                                        autoCorrect="off"
+                                        autoCapitalize="none"
+                                        spellCheck={false}
+                                    />
+                                </Field>
+                                <Field label={t('access_department')} required name="department_id" error={errors.department_id}>
+                                    <SearchableSelect
+                                        value={form.department_id}
+                                        onChange={(v) => set('department_id', v)}
+                                        options={departmentOptions}
+                                        refresh={refreshDepartments}
+                                        flagRemoved
+                                    />
+                                </Field>
+                                <Field
+                                    label={t('access_size')}
+                                    required
+                                    name="size_value"
+                                    error={errors.size_value}
+                                    help={t('access_size_unlimited_hint')}
+                                >
+                                    <div
+                                        className={cn(
+                                            'border-input bg-background hover:border-brand/50 focus-within:border-brand focus-within:ring-brand/15 flex h-10 w-full overflow-hidden rounded-md border transition-colors focus-within:ring-[3px]',
+                                            errors.size_value && 'border-destructive',
+                                        )}
+                                    >
+                                        <input
+                                            name="size_value"
+                                            ref={sizeInputRef}
+                                            type="text"
+                                            inputMode="decimal"
+                                            autoComplete="off"
+                                            value={formatSizeValue(form.size_value)}
+                                            onChange={(e) => set('size_value', e.target.value.replace(/,/g, '').replace(/[^\d.]/g, ''))}
+                                            placeholder={t('access_ph_size')}
+                                            aria-label={t('access_size')}
+                                            aria-invalid={!!errors.size_value}
+                                            title={t('access_size_wheel_hint')}
+                                            className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent px-3 py-2 text-right text-sm outline-hidden"
+                                        />
+                                        {/* When 0 (unlimited) the unit is meaningless — show the label instead of the picker. */}
+                                        {parseFloat(form.size_value) === 0 ? (
+                                            <span className="bg-muted/40 border-input text-muted-foreground grid w-24 shrink-0 place-items-center border-l px-3 text-sm font-medium">
+                                                {t('access_size_unlimited')}
+                                            </span>
+                                        ) : (
+                                            <Select value={form.size_unit} onValueChange={(v) => set('size_unit', v as SizeUnit)}>
+                                                <SelectTrigger
+                                                    aria-label={t('access_size_unit')}
+                                                    className="border-input bg-muted/40 h-full w-24 shrink-0 justify-center gap-1 rounded-none border-0 border-l px-3 text-sm focus:ring-0 focus:ring-offset-0"
+                                                >
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent className="min-w-0">
+                                                    {SIZE_UNITS.map((u) => (
+                                                        <SelectItem key={u} value={u}>
+                                                            {u}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        )}
+                                    </div>
+                                </Field>
+                                {!curRow && (
+                                    <Field label={t('access_owner')} required name="owner_employee_id" error={errors.owner_employee_id}>
+                                        <SearchableSelect
+                                            value={form.owner_employee_id}
+                                            onChange={(v) => set('owner_employee_id', v)}
+                                            options={employeeOptions}
+                                            {...pickerProps}
+                                            selectedOption={chosenOwner}
+                                            placeholder={t('access_pick_employee')}
+                                        />
+                                    </Field>
+                                )}
+                                <Field label={t('access_description')}>
+                                    <Input value={form.description} onChange={(e) => set('description', e.target.value)} autoComplete="off" />
+                                </Field>
+                            </>
+                        )}
+
+                        {curKind === 'social-platforms' && (
+                            <>
+                                {/* Identity — logo beside name + URL (same layout as Software) */}
+                                <div className="grid grid-cols-[104px_minmax(0,1fr)] items-start gap-5">
+                                    <LogoPicker
+                                        preview={logoPreview}
+                                        icon={Globe}
+                                        tone="indigo"
+                                        onPick={onLogo}
+                                        onRemove={() => {
+                                            setLogo(null);
+                                            setRemoveLogo(true);
+                                        }}
+                                    />
+                                    <div className="min-w-0 space-y-3">
+                                        <Field label={t('access_name')} required name="name" error={errors.name}>
+                                            <Input
+                                                value={form.name}
+                                                onChange={(e) => set('name', e.target.value)}
+                                                placeholder={t('access_ph_platform_name')}
+                                                autoFocus
+                                                autoComplete="off"
+                                            />
+                                        </Field>
+                                        <Field label={t('access_url')}>
+                                            <Input
+                                                value={form.url}
+                                                onChange={(e) => set('url', e.target.value)}
+                                                placeholder={t('access_ph_url')}
+                                                autoComplete="off"
+                                                inputMode="url"
+                                                autoCapitalize="none"
+                                                autoCorrect="off"
+                                                spellCheck={false}
+                                            />
+                                        </Field>
+                                    </div>
+                                </div>
+                                {logoError && (
+                                    <p role="alert" className="text-destructive -mt-1.5 text-xs">
+                                        {logoError}
+                                    </p>
+                                )}
+                                <ColorSwatchPicker label={t('access_color')} showLabel value={form.color} onChange={(hex) => set('color', hex)} />
+                                <Field label={t('access_policy')}>
+                                    <Input value={form.policy} onChange={(e) => set('policy', e.target.value)} autoComplete="off" />
+                                </Field>
+                            </>
+                        )}
+
+                        {curKind === 'software' && (
+                            <>
+                                {/* Identity — logo beside name + brand */}
+                                <div className="grid grid-cols-[104px_minmax(0,1fr)] items-start gap-5">
+                                    <LogoPicker
+                                        preview={logoPreview}
+                                        icon={Package}
+                                        tone="amber"
+                                        onPick={onLogo}
+                                        onRemove={() => {
+                                            setLogo(null);
+                                            setRemoveLogo(true);
+                                        }}
+                                    />
+                                    <div className="min-w-0 space-y-3">
+                                        <Field label={t('access_software_name')} required name="name" error={errors.name}>
+                                            <Input
+                                                name="software_name"
+                                                value={form.name}
+                                                onChange={(e) => set('name', e.target.value)}
+                                                placeholder={t('access_ph_software_name')}
+                                                autoFocus
+                                                autoComplete="off"
+                                            />
+                                        </Field>
+                                        <Field label={t('access_publisher')}>
+                                            <SearchableSelect
+                                                value={form.brand_id}
+                                                onChange={(v) => set('brand_id', v)}
+                                                options={brandOptions}
+                                                refresh={refreshBrands}
+                                                flagRemoved
+                                                placeholder={t('access_select_brand')}
+                                                clearable
+                                            />
+                                        </Field>
+                                    </div>
+                                </div>
+                                {logoError && (
+                                    <p role="alert" className="text-destructive -mt-1.5 text-xs">
+                                        {logoError}
+                                    </p>
+                                )}
+
+                                {/* License */}
+                                <div className="border-border space-y-3 border-t pt-3.5">
+                                    <h3 className="text-[14.5px] font-bold">{t('access_license_group')}</h3>
+                                    <LicenseTypePicker value={form.license_type} onChange={pickLicense} />
+                                    <SeatsField
+                                        seats={form.seats}
+                                        unlimited={form.seats_unlimited}
+                                        autoUnlimited={form.seats_unlimited && isFreeLicense(form.license_type)}
+                                        min={Math.max(1, seatsInUse)}
+                                        error={errors.seats}
+                                        onSeatsChange={(v) => set('seats', v)}
+                                        onUnlimitedChange={setUnlimitedSeats}
+                                    />
+                                </div>
+
+                                {/* Product key */}
+                                <div className="border-border border-t pt-3.5">
+                                    <ProductKeySection
+                                        enabled={storeKey}
+                                        onEnabledChange={setStoreKey}
+                                        value={form.product_key}
+                                        onChange={(v) => set('product_key', v)}
+                                    />
+                                </div>
+
+                                {/* Notes */}
+                                <div className="border-border border-t pt-3.5">
+                                    <Field
+                                        label={t('access_notes')}
+                                        action={
+                                            <span className="text-muted-foreground text-[11.5px] tabular-nums">
+                                                {formatNumber(form.notes.length, lang)} / 2,000
+                                            </span>
+                                        }
+                                    >
+                                        <Textarea
+                                            rows={2}
+                                            maxLength={2000}
+                                            value={form.notes}
+                                            onChange={(e) => set('notes', e.target.value)}
+                                            placeholder={t('access_ph_notes')}
+                                            autoComplete="off"
+                                            className="min-h-16"
                                         />
                                     </Field>
                                 </div>
-                            </div>
-                            {logoError && (
-                                <p role="alert" className="text-destructive -mt-1.5 text-xs">
-                                    {logoError}
-                                </p>
-                            )}
-
-                            {/* License */}
-                            <div className="border-border space-y-3 border-t pt-3.5">
-                                <h3 className="text-[14.5px] font-bold">{t('access_license_group')}</h3>
-                                <LicenseTypePicker value={form.license_type} onChange={pickLicense} />
-                                <SeatsField
-                                    seats={form.seats}
-                                    unlimited={form.seats_unlimited}
-                                    autoUnlimited={form.seats_unlimited && isFreeLicense(form.license_type)}
-                                    min={Math.max(1, seatsInUse)}
-                                    error={errors.seats}
-                                    onSeatsChange={(v) => set('seats', v)}
-                                    onUnlimitedChange={setUnlimitedSeats}
-                                />
-                            </div>
-
-                            {/* Product key */}
-                            <div className="border-border border-t pt-3.5">
-                                <ProductKeySection
-                                    enabled={storeKey}
-                                    onEnabledChange={setStoreKey}
-                                    value={form.product_key}
-                                    onChange={(v) => set('product_key', v)}
-                                />
-                            </div>
-
-                            {/* Notes */}
-                            <div className="border-border border-t pt-3.5">
-                                <Field
-                                    label={t('access_notes')}
-                                    action={
-                                        <span className="text-muted-foreground text-[11.5px] tabular-nums">
-                                            {formatNumber(form.notes.length, lang)} / 2,000
-                                        </span>
-                                    }
-                                >
-                                    <Textarea
-                                        rows={2}
-                                        maxLength={2000}
-                                        value={form.notes}
-                                        onChange={(e) => set('notes', e.target.value)}
-                                        placeholder={t('access_ph_notes')}
-                                        autoComplete="off"
-                                        className="min-h-16"
-                                    />
-                                </Field>
-                            </div>
-                        </>
-                    )}
+                            </>
+                        )}
+                    </LockedFields>
                 </div>
 
                 <DialogFooterBar className="justify-between">

@@ -37,7 +37,7 @@ import { cn, focusField, toRecordId } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { useConfirm, useConfirmEdit } from '@/shared/ui/confirm-dialog';
-import { Dialog, DialogContent, DialogFooterBar, largeDialogContentClass } from '@/shared/ui/dialog';
+import { Dialog, DialogContent, DialogFooterBar, largeDialogContentClass, LockedFields } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -1869,34 +1869,32 @@ function EditorDialog({
 
                         {/* Body: preview left and form right on lg; stacked and scrolling as one below */}
                         <div className="border-border flex min-h-0 flex-1 flex-col overflow-y-auto border-t lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:overflow-hidden">
-                            <div
-                                ref={formRef}
-                                {...lock}
-                                className={cn('flex shrink-0 flex-col gap-4 p-5 lg:min-h-0 lg:overflow-y-auto', lock.className)}
-                            >
-                                {hasErrors && <FormErrorBanner message={t('email_err_fix')} shakeKey={attempt} />}
-                                {!rights.edit && <p className="text-muted-foreground text-xs">{t('email_no_edit_right')}</p>}
-                                <Field label={t('email_template')} error={errors.name} required>
-                                    <Input
-                                        name="name"
-                                        autoComplete="off"
-                                        readOnly={!rights.edit}
-                                        value={name}
-                                        onChange={(e) => edit('name', setName)(e.target.value)}
-                                    />
-                                </Field>
-                                <Field label={t('email_subject')} error={errors.subject} required>
-                                    <SubjectField value={subject} onChange={edit('subject', setSubject)} readOnly={!rights.edit} />
-                                </Field>
-                                <Field label={t('email_body')} error={errors.body_html} required grow>
-                                    <BodyEditor
-                                        value={body}
-                                        onChange={edit('body_html', setBody)}
-                                        extraText={subject}
-                                        variables={shown.variables}
-                                        readOnly={!rights.edit}
-                                    />
-                                </Field>
+                            <div ref={formRef} className={cn('flex shrink-0 flex-col gap-4 p-5 lg:min-h-0 lg:overflow-y-auto', lock.className)}>
+                                <LockedFields lock={lock}>
+                                    {hasErrors && <FormErrorBanner message={t('email_err_fix')} shakeKey={attempt} />}
+                                    {!rights.edit && <p className="text-muted-foreground text-xs">{t('email_no_edit_right')}</p>}
+                                    <Field label={t('email_template')} error={errors.name} required>
+                                        <Input
+                                            name="name"
+                                            autoComplete="off"
+                                            readOnly={!rights.edit}
+                                            value={name}
+                                            onChange={(e) => edit('name', setName)(e.target.value)}
+                                        />
+                                    </Field>
+                                    <Field label={t('email_subject')} error={errors.subject} required>
+                                        <SubjectField value={subject} onChange={edit('subject', setSubject)} readOnly={!rights.edit} />
+                                    </Field>
+                                    <Field label={t('email_body')} error={errors.body_html} required grow>
+                                        <BodyEditor
+                                            value={body}
+                                            onChange={edit('body_html', setBody)}
+                                            extraText={subject}
+                                            variables={shown.variables}
+                                            readOnly={!rights.edit}
+                                        />
+                                    </Field>
+                                </LockedFields>
                             </div>
 
                             <PreviewPane

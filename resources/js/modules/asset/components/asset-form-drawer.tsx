@@ -21,7 +21,7 @@ import { Button } from '@/shared/ui/button';
 import { ChoiceCard } from '@/shared/ui/choice-card';
 import { useConfirmEdit } from '@/shared/ui/confirm-dialog';
 import { DateInput } from '@/shared/ui/date-input';
-import { Dialog, DialogContent, DialogFooterBar, focusDialogContentClass } from '@/shared/ui/dialog';
+import { Dialog, DialogContent, DialogFooterBar, focusDialogContentClass, LockedFields } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Switch } from '@/shared/ui/switch';
@@ -365,259 +365,261 @@ export function AssetFormDrawer({
                 />
 
                 {/* Body */}
-                <div {...lock} className={cn('min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4', lock.className)}>
-                    <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
+                <div className={cn('min-h-0 flex-1 overflow-y-auto px-6 py-4', lock.className)}>
+                    <LockedFields lock={lock} className="space-y-4">
+                        <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
 
-                    {/* Asset nature — purchased vs rented */}
-                    <div>
-                        <SectionLabel>{t('asset_nature')}</SectionLabel>
-                        <div className="grid grid-cols-2 gap-3">
-                            {(['purchased', 'rented'] as AssetSource[]).map((s) => {
-                                const on = form.source === s;
-                                return (
-                                    <ChoiceCard
-                                        key={s}
-                                        selected={on}
-                                        onClick={() => upd('source', s)}
-                                        className="flex items-start gap-3 rounded-xl p-3 text-left"
-                                    >
-                                        <span
-                                            className={cn(
-                                                'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
-                                                on ? 'bg-brand/10 text-brand' : 'bg-accent text-muted-foreground',
-                                            )}
+                        {/* Asset nature — purchased vs rented */}
+                        <div>
+                            <SectionLabel>{t('asset_nature')}</SectionLabel>
+                            <div className="grid grid-cols-2 gap-3">
+                                {(['purchased', 'rented'] as AssetSource[]).map((s) => {
+                                    const on = form.source === s;
+                                    return (
+                                        <ChoiceCard
+                                            key={s}
+                                            selected={on}
+                                            onClick={() => upd('source', s)}
+                                            className="flex items-start gap-3 rounded-xl p-3 text-left"
                                         >
-                                            {s === 'rented' ? <FileText className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
-                                        </span>
-                                        <span className="min-w-0">
-                                            <span className={cn('block text-sm font-bold', on ? 'text-brand' : 'text-foreground')}>
-                                                {s === 'rented' ? t('asset_lease') : t('asset_purchase')}
+                                            <span
+                                                className={cn(
+                                                    'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
+                                                    on ? 'bg-brand/10 text-brand' : 'bg-accent text-muted-foreground',
+                                                )}
+                                            >
+                                                {s === 'rented' ? <FileText className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
                                             </span>
-                                            <span className="text-muted-foreground mt-0.5 block text-[11px]">
-                                                {s === 'rented' ? t('asset_source_rented_sub') : t('asset_source_purchased_sub')}
+                                            <span className="min-w-0">
+                                                <span className={cn('block text-sm font-bold', on ? 'text-brand' : 'text-foreground')}>
+                                                    {s === 'rented' ? t('asset_lease') : t('asset_purchase')}
+                                                </span>
+                                                <span className="text-muted-foreground mt-0.5 block text-[11px]">
+                                                    {s === 'rented' ? t('asset_source_rented_sub') : t('asset_source_purchased_sub')}
+                                                </span>
                                             </span>
-                                        </span>
-                                    </ChoiceCard>
-                                );
-                            })}
+                                        </ChoiceCard>
+                                    );
+                                })}
+                            </div>
                         </div>
-                    </div>
 
-                    {/* General — identity + acquisition, all general asset info */}
-                    <div>
-                        <SectionLabel>{t('asset_general')}</SectionLabel>
-                        <div className="space-y-4">
-                            <div className="grid grid-cols-2 gap-4">
-                                <Field label={t('asset_type')} required error={err.type} name="type">
-                                    <SearchableSelect
-                                        value={form.category_id}
-                                        onChange={(v) => upd('category_id', v)}
-                                        options={typeOptions}
-                                        refresh={refreshCategories}
-                                        flagRemoved
-                                        placeholder={t('asset_select_type')}
-                                    />
-                                </Field>
-                                <Field label={t('asset_brand')} required error={err.brand} name="brand">
-                                    <SearchableSelect
-                                        value={form.brand_id}
-                                        refresh={refreshBrands}
-                                        flagRemoved
-                                        onChange={(v) => {
-                                            // Picking a brand resets the model (models are brand-scoped).
-                                            setForm((f) => ({ ...f, brand_id: v, model_id: '' }));
-                                            setModelGone(null);
-                                            setErr((prev) => {
-                                                if (!('brand' in prev)) return prev;
-                                                const next = { ...prev };
-                                                delete next.brand;
-                                                return next;
-                                            });
-                                        }}
-                                        options={brandOptions}
-                                        placeholder={t('asset_select_brand')}
-                                    />
-                                </Field>
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
-                                <Field label={t('asset_model')} required error={err.model} name="model">
-                                    <SearchableSelect
-                                        value={form.model_id}
-                                        note={
-                                            modelGone && !form.model_id
-                                                ? t('asset_model_gone')
-                                                      .replace('{brand}', goneBrandName)
-                                                      .replace('{model}', goneModel?.name ?? '')
-                                                : null
-                                        }
-                                        onChange={(v) => {
-                                            upd('model_id', v);
-                                            setModelGone(null);
-                                        }}
-                                        options={modelOptions}
-                                        refresh={refreshModels}
-                                        disabled={!selectedBrand}
-                                        placeholder={selectedBrand ? t('asset_select_model') : t('asset_pick_brand_first')}
-                                    />
-                                </Field>
-                                <Field label={t('asset_serial')} required error={err.serial} name="serial">
-                                    <Input
-                                        value={form.serial}
-                                        onChange={(e) => upd('serial', e.target.value)}
-                                        placeholder="SN-XXXXXXXX"
-                                        autoComplete="off"
-                                        autoCorrect="off"
-                                        autoCapitalize="none"
-                                        spellCheck={false}
-                                    />
-                                </Field>
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
-                                {warehouseApplies ? (
-                                    <Field label={t('asset_warehouse')} required error={err.warehouse} name="warehouse">
+                        {/* General — identity + acquisition, all general asset info */}
+                        <div>
+                            <SectionLabel>{t('asset_general')}</SectionLabel>
+                            <div className="space-y-4">
+                                <div className="grid grid-cols-2 gap-4">
+                                    <Field label={t('asset_type')} required error={err.type} name="type">
                                         <SearchableSelect
-                                            value={form.warehouse_id}
-                                            onChange={(v) => upd('warehouse_id', v)}
-                                            options={warehouseOptions}
-                                            refresh={refreshWarehouses}
+                                            value={form.category_id}
+                                            onChange={(v) => upd('category_id', v)}
+                                            options={typeOptions}
+                                            refresh={refreshCategories}
                                             flagRemoved
-                                            placeholder={t('asset_select_warehouse')}
-                                            clearable
+                                            placeholder={t('asset_select_type')}
                                         />
                                     </Field>
-                                ) : (
-                                    // Deployed / pending asset: it's out of the pool, so warehouse doesn't apply here.
-                                    <Field label={t('asset_warehouse')}>
-                                        <div className="border-input bg-muted/40 text-muted-foreground flex h-10 items-center rounded-md border px-3 text-sm">
-                                            {t('asset_warehouse_na')}
-                                        </div>
-                                    </Field>
-                                )}
-                                <Field label={t('asset_nickname')} icon={Tag} help={t('asset_nickname_help')} error={err.tag} name="tag">
-                                    <Input
-                                        value={form.tag}
-                                        maxLength={10}
-                                        onChange={(e) => upd('tag', e.target.value)}
-                                        placeholder={t('asset_nickname_ph')}
-                                        autoComplete="off"
-                                    />
-                                </Field>
-                            </div>
-
-                            {/* Acquisition fields (no separate heading — general asset info) */}
-                            {rented ? (
-                                <div className="space-y-3">
-                                    <Field
-                                        label={t('asset_linked_contract')}
-                                        required={contractRequired(editing, rented)}
-                                        error={err.contract_id}
-                                        name="contract_id"
-                                    >
+                                    <Field label={t('asset_brand')} required error={err.brand} name="brand">
                                         <SearchableSelect
-                                            value={form.contract_id}
-                                            onChange={(v) => upd('contract_id', v)}
-                                            options={contractOptions}
-                                            refresh={refreshContracts}
-                                            placeholder={t('asset_select_lease_contract')}
+                                            value={form.brand_id}
+                                            refresh={refreshBrands}
+                                            flagRemoved
+                                            onChange={(v) => {
+                                                // Picking a brand resets the model (models are brand-scoped).
+                                                setForm((f) => ({ ...f, brand_id: v, model_id: '' }));
+                                                setModelGone(null);
+                                                setErr((prev) => {
+                                                    if (!('brand' in prev)) return prev;
+                                                    const next = { ...prev };
+                                                    delete next.brand;
+                                                    return next;
+                                                });
+                                            }}
+                                            options={brandOptions}
+                                            placeholder={t('asset_select_brand')}
                                         />
                                     </Field>
-                                    <p className="text-muted-foreground text-xs leading-relaxed">{t('asset_rented_from_contract')}</p>
                                 </div>
-                            ) : (
-                                <>
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <Field label={`${t('asset_purchase_price')} (${symbol})`} required error={err.value} name="value">
-                                            <MoneyInput value={form.value} onValueChange={(v) => upd('value', v)} />
-                                        </Field>
-                                        <Field label={t('asset_supplier')} required error={err.supplier} name="supplier">
+                                <div className="grid grid-cols-2 gap-4">
+                                    <Field label={t('asset_model')} required error={err.model} name="model">
+                                        <SearchableSelect
+                                            value={form.model_id}
+                                            note={
+                                                modelGone && !form.model_id
+                                                    ? t('asset_model_gone')
+                                                          .replace('{brand}', goneBrandName)
+                                                          .replace('{model}', goneModel?.name ?? '')
+                                                    : null
+                                            }
+                                            onChange={(v) => {
+                                                upd('model_id', v);
+                                                setModelGone(null);
+                                            }}
+                                            options={modelOptions}
+                                            refresh={refreshModels}
+                                            disabled={!selectedBrand}
+                                            placeholder={selectedBrand ? t('asset_select_model') : t('asset_pick_brand_first')}
+                                        />
+                                    </Field>
+                                    <Field label={t('asset_serial')} required error={err.serial} name="serial">
+                                        <Input
+                                            value={form.serial}
+                                            onChange={(e) => upd('serial', e.target.value)}
+                                            placeholder="SN-XXXXXXXX"
+                                            autoComplete="off"
+                                            autoCorrect="off"
+                                            autoCapitalize="none"
+                                            spellCheck={false}
+                                        />
+                                    </Field>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    {warehouseApplies ? (
+                                        <Field label={t('asset_warehouse')} required error={err.warehouse} name="warehouse">
                                             <SearchableSelect
-                                                value={form.vendor_id}
-                                                onChange={(v) => upd('vendor_id', v)}
-                                                options={vendorOptions}
-                                                refresh={refreshVendors}
+                                                value={form.warehouse_id}
+                                                onChange={(v) => upd('warehouse_id', v)}
+                                                options={warehouseOptions}
+                                                refresh={refreshWarehouses}
                                                 flagRemoved
-                                                placeholder={t('asset_select_supplier')}
+                                                placeholder={t('asset_select_warehouse')}
+                                                clearable
                                             />
                                         </Field>
-                                    </div>
-                                    {/* Purchase date + warranty end: both label rows are h-5 so the inputs line up */}
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="space-y-1.5" data-field="purchase_date">
-                                            <div className="flex h-5 items-center">
-                                                <Label htmlFor={purchaseDateId}>
-                                                    {t('asset_purchase_date')}
-                                                    <span className="text-destructive ml-0.5">*</span>
-                                                </Label>
+                                    ) : (
+                                        // Deployed / pending asset: it's out of the pool, so warehouse doesn't apply here.
+                                        <Field label={t('asset_warehouse')}>
+                                            <div className="border-input bg-muted/40 text-muted-foreground flex h-10 items-center rounded-md border px-3 text-sm">
+                                                {t('asset_warehouse_na')}
                                             </div>
-                                            <DateInput
-                                                id={purchaseDateId}
-                                                value={form.purchase_date}
-                                                onChange={(v) => upd('purchase_date', v)}
-                                                aria-invalid={!!err.purchase_date}
-                                                aria-describedby={err.purchase_date ? `${purchaseDateId}-err` : undefined}
-                                            />
-                                            {err.purchase_date && (
-                                                <p id={`${purchaseDateId}-err`} className="text-destructive text-xs">
-                                                    {err.purchase_date}
-                                                </p>
-                                            )}
-                                        </div>
-                                        <div className="space-y-1.5" data-field="warranty_end">
-                                            <div className="flex h-5 items-center justify-between">
-                                                <Label htmlFor={warrantyEndId}>
-                                                    {t('asset_warranty_end')}
-                                                    {!form.warranty_lifetime && <span className="text-destructive ml-0.5">*</span>}
-                                                </Label>
-                                                {/* Label + switch are siblings (not a button-in-button, which is invalid HTML). */}
-                                                <div className="flex items-center gap-2">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => upd('warranty_lifetime', !form.warranty_lifetime)}
-                                                        className={cn(
-                                                            'text-[11px] font-semibold',
-                                                            form.warranty_lifetime ? 'text-brand' : 'text-muted-foreground',
-                                                        )}
-                                                    >
-                                                        {t('asset_lifetime')}
-                                                    </button>
-                                                    <Switch
-                                                        checked={form.warranty_lifetime}
-                                                        onChange={(v) => upd('warranty_lifetime', v)}
-                                                        aria-label={t('asset_warranty_lifetime')}
-                                                    />
-                                                </div>
-                                            </div>
-                                            {form.warranty_lifetime ? (
-                                                <div className="flex h-10 items-center gap-2 rounded-md border border-dashed border-amber-500/40 bg-amber-500/10 px-3 text-sm font-medium text-amber-700 dark:text-amber-400">
-                                                    <InfinityIcon className="h-4 w-4" />
-                                                    {t('asset_warranty_lifetime')}
-                                                </div>
-                                            ) : (
-                                                <DateInput
-                                                    id={warrantyEndId}
-                                                    value={form.warranty_end}
-                                                    onChange={(v) => upd('warranty_end', v)}
-                                                    aria-invalid={!!err.warranty_end}
-                                                    aria-describedby={err.warranty_end ? `${warrantyEndId}-err` : undefined}
-                                                />
-                                            )}
-                                            {err.warranty_end && (
-                                                <p id={`${warrantyEndId}-err`} className="text-destructive text-xs">
-                                                    {err.warranty_end}
-                                                </p>
-                                            )}
-                                        </div>
-                                    </div>
-                                </>
-                            )}
-                        </div>
-                    </div>
+                                        </Field>
+                                    )}
+                                    <Field label={t('asset_nickname')} icon={Tag} help={t('asset_nickname_help')} error={err.tag} name="tag">
+                                        <Input
+                                            value={form.tag}
+                                            maxLength={10}
+                                            onChange={(e) => upd('tag', e.target.value)}
+                                            placeholder={t('asset_nickname_ph')}
+                                            autoComplete="off"
+                                        />
+                                    </Field>
+                                </div>
 
-                    {/* Notes */}
-                    <div>
-                        <SectionLabel>{t('asset_notes')}</SectionLabel>
-                        <Textarea value={form.notes} onChange={(e) => upd('notes', e.target.value)} rows={2} aria-label={t('asset_notes')} />
-                    </div>
+                                {/* Acquisition fields (no separate heading — general asset info) */}
+                                {rented ? (
+                                    <div className="space-y-3">
+                                        <Field
+                                            label={t('asset_linked_contract')}
+                                            required={contractRequired(editing, rented)}
+                                            error={err.contract_id}
+                                            name="contract_id"
+                                        >
+                                            <SearchableSelect
+                                                value={form.contract_id}
+                                                onChange={(v) => upd('contract_id', v)}
+                                                options={contractOptions}
+                                                refresh={refreshContracts}
+                                                placeholder={t('asset_select_lease_contract')}
+                                            />
+                                        </Field>
+                                        <p className="text-muted-foreground text-xs leading-relaxed">{t('asset_rented_from_contract')}</p>
+                                    </div>
+                                ) : (
+                                    <>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <Field label={`${t('asset_purchase_price')} (${symbol})`} required error={err.value} name="value">
+                                                <MoneyInput value={form.value} onValueChange={(v) => upd('value', v)} />
+                                            </Field>
+                                            <Field label={t('asset_supplier')} required error={err.supplier} name="supplier">
+                                                <SearchableSelect
+                                                    value={form.vendor_id}
+                                                    onChange={(v) => upd('vendor_id', v)}
+                                                    options={vendorOptions}
+                                                    refresh={refreshVendors}
+                                                    flagRemoved
+                                                    placeholder={t('asset_select_supplier')}
+                                                />
+                                            </Field>
+                                        </div>
+                                        {/* Purchase date + warranty end: both label rows are h-5 so the inputs line up */}
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div className="space-y-1.5" data-field="purchase_date">
+                                                <div className="flex h-5 items-center">
+                                                    <Label htmlFor={purchaseDateId}>
+                                                        {t('asset_purchase_date')}
+                                                        <span className="text-destructive ml-0.5">*</span>
+                                                    </Label>
+                                                </div>
+                                                <DateInput
+                                                    id={purchaseDateId}
+                                                    value={form.purchase_date}
+                                                    onChange={(v) => upd('purchase_date', v)}
+                                                    aria-invalid={!!err.purchase_date}
+                                                    aria-describedby={err.purchase_date ? `${purchaseDateId}-err` : undefined}
+                                                />
+                                                {err.purchase_date && (
+                                                    <p id={`${purchaseDateId}-err`} className="text-destructive text-xs">
+                                                        {err.purchase_date}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <div className="space-y-1.5" data-field="warranty_end">
+                                                <div className="flex h-5 items-center justify-between">
+                                                    <Label htmlFor={warrantyEndId}>
+                                                        {t('asset_warranty_end')}
+                                                        {!form.warranty_lifetime && <span className="text-destructive ml-0.5">*</span>}
+                                                    </Label>
+                                                    {/* Label + switch are siblings (not a button-in-button, which is invalid HTML). */}
+                                                    <div className="flex items-center gap-2">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => upd('warranty_lifetime', !form.warranty_lifetime)}
+                                                            className={cn(
+                                                                'text-[11px] font-semibold',
+                                                                form.warranty_lifetime ? 'text-brand' : 'text-muted-foreground',
+                                                            )}
+                                                        >
+                                                            {t('asset_lifetime')}
+                                                        </button>
+                                                        <Switch
+                                                            checked={form.warranty_lifetime}
+                                                            onChange={(v) => upd('warranty_lifetime', v)}
+                                                            aria-label={t('asset_warranty_lifetime')}
+                                                        />
+                                                    </div>
+                                                </div>
+                                                {form.warranty_lifetime ? (
+                                                    <div className="flex h-10 items-center gap-2 rounded-md border border-dashed border-amber-500/40 bg-amber-500/10 px-3 text-sm font-medium text-amber-700 dark:text-amber-400">
+                                                        <InfinityIcon className="h-4 w-4" />
+                                                        {t('asset_warranty_lifetime')}
+                                                    </div>
+                                                ) : (
+                                                    <DateInput
+                                                        id={warrantyEndId}
+                                                        value={form.warranty_end}
+                                                        onChange={(v) => upd('warranty_end', v)}
+                                                        aria-invalid={!!err.warranty_end}
+                                                        aria-describedby={err.warranty_end ? `${warrantyEndId}-err` : undefined}
+                                                    />
+                                                )}
+                                                {err.warranty_end && (
+                                                    <p id={`${warrantyEndId}-err`} className="text-destructive text-xs">
+                                                        {err.warranty_end}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Notes */}
+                        <div>
+                            <SectionLabel>{t('asset_notes')}</SectionLabel>
+                            <Textarea value={form.notes} onChange={(e) => upd('notes', e.target.value)} rows={2} aria-label={t('asset_notes')} />
+                        </div>
+                    </LockedFields>
                 </div>
 
                 {/* Footer */}

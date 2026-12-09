@@ -161,7 +161,7 @@ export function CountOpenDialog({
                     srDescription={t('stock_count_new_desc')}
                     subtitle={<span className="text-muted-foreground text-sm">{t('stock_count_new_desc')}</span>}
                 />
-                <DialogBody className="space-y-4 py-5" locked={openCount.isPending}>
+                <DialogBody className="space-y-4 py-5" locked={openCount.isPending} scrollsInside>
                     {/* Step 1: warehouse */}
                     <div>
                         <StepHeading n={1} htmlFor={whFieldId}>

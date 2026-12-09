@@ -14,7 +14,7 @@ import type { Employee } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { useConfirm } from '@/shared/ui/confirm-dialog';
 import { DateInput } from '@/shared/ui/date-input';
-import { Dialog, DialogContent, DialogFooterBar } from '@/shared/ui/dialog';
+import { Dialog, DialogContent, DialogFooterBar, LockedFields } from '@/shared/ui/dialog';
 import { Textarea } from '@/shared/ui/textarea';
 import { useUiStore } from '@/stores/ui';
 import { AlertTriangle, Box, ChevronLeft, ChevronRight, Laptop, Loader2, Tag, UserMinus } from 'lucide-react';
@@ -131,100 +131,102 @@ export function ResignModal({ employee, onClose, onDone }: { employee: Employee 
                 />
 
                 {/* Body: the only scroll container */}
-                <div {...lock} className={cn('flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-t px-6 py-6', lock.className)}>
-                    <div className="flex items-center gap-2.5 rounded-lg bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-700 dark:text-amber-400">
-                        <AlertTriangle className="h-4 w-4 shrink-0" />
-                        <span>{t('resign_warn')}</span>
-                    </div>
+                <div className={cn('flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-t px-6 py-6', lock.className)}>
+                    <LockedFields lock={lock}>
+                        <div className="flex items-center gap-2.5 rounded-lg bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-700 dark:text-amber-400">
+                            <AlertTriangle className="h-4 w-4 shrink-0" />
+                            <span>{t('resign_warn')}</span>
+                        </div>
 
-                    <FormErrorBanner message={formError} shakeKey={formErrorCount} />
+                        <FormErrorBanner message={formError} shakeKey={formErrorCount} />
 
-                    {/* Left: what is recorded. Right: what leaves with them */}
-                    <div className="grid gap-7 lg:grid-cols-2">
-                        <section className="flex flex-col">
-                            <h3 className="mb-3.5 text-lg font-bold tracking-tight">{t('resign_section_details')}</h3>
+                        {/* Left: what is recorded. Right: what leaves with them */}
+                        <div className="grid gap-7 lg:grid-cols-2">
+                            <section className="flex flex-col">
+                                <h3 className="mb-3.5 text-lg font-bold tracking-tight">{t('resign_section_details')}</h3>
 
-                            <dl className="mb-4 grid grid-cols-2 gap-x-4 gap-y-3.5">
-                                <ReadOnlyField label={t('resign_f_name')} value={name} />
-                                <ReadOnlyField label={t('resign_f_code')} value={shown?.code ?? null} />
-                                <ReadOnlyField label={t('position')} value={shown?.position ?? null} />
-                                <ReadOnlyField label={t('department')} value={department} />
-                            </dl>
+                                <dl className="mb-4 grid grid-cols-2 gap-x-4 gap-y-3.5">
+                                    <ReadOnlyField label={t('resign_f_name')} value={name} />
+                                    <ReadOnlyField label={t('resign_f_code')} value={shown?.code ?? null} />
+                                    <ReadOnlyField label={t('position')} value={shown?.position ?? null} />
+                                    <ReadOnlyField label={t('department')} value={department} />
+                                </dl>
 
-                            <div className="mb-3.5">
-                                <Field label={t('resign_last_day')} name="lastDay" required error={errors.lastDay}>
-                                    <DateInput
-                                        value={lastDay}
-                                        onChange={(v) => {
-                                            setLastDay(v);
-                                            setErrors((p) => ({ ...p, lastDay: undefined }));
+                                <div className="mb-3.5">
+                                    <Field label={t('resign_last_day')} name="lastDay" required error={errors.lastDay}>
+                                        <DateInput
+                                            value={lastDay}
+                                            onChange={(v) => {
+                                                setLastDay(v);
+                                                setErrors((p) => ({ ...p, lastDay: undefined }));
+                                            }}
+                                        />
+                                    </Field>
+                                </div>
+
+                                <Field label={t('resign_reason')} name="reason" required error={errors.reason} grow>
+                                    <Textarea
+                                        value={reason}
+                                        onChange={(e) => {
+                                            setReason(e.target.value);
+                                            setErrors((p) => ({ ...p, reason: undefined }));
                                         }}
+                                        className="min-h-24 resize-none"
+                                        maxLength={500}
+                                        placeholder={t('resign_reason_ph')}
                                     />
                                 </Field>
-                            </div>
+                            </section>
 
-                            <Field label={t('resign_reason')} name="reason" required error={errors.reason} grow>
-                                <Textarea
-                                    value={reason}
-                                    onChange={(e) => {
-                                        setReason(e.target.value);
-                                        setErrors((p) => ({ ...p, reason: undefined }));
-                                    }}
-                                    className="min-h-24 resize-none"
-                                    maxLength={500}
-                                    placeholder={t('resign_reason_ph')}
-                                />
-                            </Field>
-                        </section>
+                            <section className="flex min-w-0 flex-col">
+                                <h3 className="mb-3.5 text-lg font-bold tracking-tight">{t('resign_assets_to_return')}</h3>
 
-                        <section className="flex min-w-0 flex-col">
-                            <h3 className="mb-3.5 text-lg font-bold tracking-tight">{t('resign_assets_to_return')}</h3>
+                                <div className="mb-2.5 flex items-center justify-between gap-3">
+                                    <span className="text-muted-foreground text-sm">{t('resign_assets_caption')}</span>
+                                    <HeldAssetsCount count={heldAssets.length} loading={assetsLoading} failed={assetsFailed} />
+                                </div>
 
-                            <div className="mb-2.5 flex items-center justify-between gap-3">
-                                <span className="text-muted-foreground text-sm">{t('resign_assets_caption')}</span>
-                                <HeldAssetsCount count={heldAssets.length} loading={assetsLoading} failed={assetsFailed} />
-                            </div>
+                                {/* One border owns the whole zone */}
+                                <div className="border-border flex flex-1 flex-col overflow-hidden rounded-xl border">
+                                    <HeldAssetsList assets={pageRows} loading={assetsLoading} failed={assetsFailed} lang={lang} />
+                                    {/* Spacer takes the slack so the last row keeps its height */}
+                                    <div className="flex-1" />
 
-                            {/* One border owns the whole zone */}
-                            <div className="border-border flex flex-1 flex-col overflow-hidden rounded-xl border">
-                                <HeldAssetsList assets={pageRows} loading={assetsLoading} failed={assetsFailed} lang={lang} />
-                                {/* Spacer takes the slack so the last row keeps its height */}
-                                <div className="flex-1" />
-
-                                {pageCount > 1 && (
-                                    <div className="border-border text-muted-foreground flex items-center justify-between gap-3 border-t px-3 py-2 text-sm">
-                                        <span>
-                                            {fmtN(start + 1)}&ndash;{fmtN(Math.min(start + ASSETS_PER_PAGE, heldAssets.length))} {t('emp_of')}{' '}
-                                            {fmtN(heldAssets.length)}
-                                        </span>
-                                        <div className="flex items-center gap-1.5">
-                                            <button
-                                                type="button"
-                                                onClick={() => setPage(Math.max(1, safePage - 1))}
-                                                disabled={safePage <= 1}
-                                                aria-label={t('page_prev')}
-                                                className="border-border hover:bg-accent flex h-7 w-7 items-center justify-center rounded-md border disabled:opacity-40"
-                                            >
-                                                <ChevronLeft className="h-4 w-4" />
-                                            </button>
-                                            <span className="text-foreground px-1 font-medium">
-                                                {fmtN(safePage)} / {fmtN(pageCount)}
+                                    {pageCount > 1 && (
+                                        <div className="border-border text-muted-foreground flex items-center justify-between gap-3 border-t px-3 py-2 text-sm">
+                                            <span>
+                                                {fmtN(start + 1)}&ndash;{fmtN(Math.min(start + ASSETS_PER_PAGE, heldAssets.length))} {t('emp_of')}{' '}
+                                                {fmtN(heldAssets.length)}
                                             </span>
-                                            <button
-                                                type="button"
-                                                onClick={() => setPage(Math.min(pageCount, safePage + 1))}
-                                                disabled={safePage >= pageCount}
-                                                aria-label={t('page_next')}
-                                                className="border-border hover:bg-accent flex h-7 w-7 items-center justify-center rounded-md border disabled:opacity-40"
-                                            >
-                                                <ChevronRight className="h-4 w-4" />
-                                            </button>
+                                            <div className="flex items-center gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPage(Math.max(1, safePage - 1))}
+                                                    disabled={safePage <= 1}
+                                                    aria-label={t('page_prev')}
+                                                    className="border-border hover:bg-accent flex h-7 w-7 items-center justify-center rounded-md border disabled:opacity-40"
+                                                >
+                                                    <ChevronLeft className="h-4 w-4" />
+                                                </button>
+                                                <span className="text-foreground px-1 font-medium">
+                                                    {fmtN(safePage)} / {fmtN(pageCount)}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPage(Math.min(pageCount, safePage + 1))}
+                                                    disabled={safePage >= pageCount}
+                                                    aria-label={t('page_next')}
+                                                    className="border-border hover:bg-accent flex h-7 w-7 items-center justify-center rounded-md border disabled:opacity-40"
+                                                >
+                                                    <ChevronRight className="h-4 w-4" />
+                                                </button>
+                                            </div>
                                         </div>
-                                    </div>
-                                )}
-                            </div>
-                        </section>
-                    </div>
+                                    )}
+                                </div>
+                            </section>
+                        </div>
+                    </LockedFields>
                 </div>
 
                 <DialogFooterBar>

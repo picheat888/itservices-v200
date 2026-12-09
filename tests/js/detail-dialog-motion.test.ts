@@ -47,7 +47,7 @@ test('content that lands after its skeleton fades in', () => {
     assert.match(requestDetail, /<div className="motion-content-in flex min-h-0 flex-col gap-4">\s*<IssueTrail/);
     assert.match(requestDetail, /return <div className="motion-content-in flex min-h-0 flex-col">\{children\}<\/div>;/);
     assert.match(movements, /cn\(\s*'motion-content-in flex flex-col',\s*moveLotsQuery\.data\.lots\.length > 3 \? 'min-h-56' : 'shrink-0',?\s*\)/);
-    assert.match(countSheet, /<DialogBody className="motion-content-in /);
+    assert.match(countSheet, /<DialogBody\s+className="motion-content-in /);
     assert.match(countDone, /<DialogBody className="motion-content-in /);
 });
 

@@ -12,7 +12,7 @@ import { cn, focusFirstError, isEmail } from '@/shared/lib/utils';
 import type { EmployeeOption } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { DateInput } from '@/shared/ui/date-input';
-import { Dialog, DialogContent, DialogFooterBar, focusDialogContentClass } from '@/shared/ui/dialog';
+import { Dialog, DialogContent, DialogFooterBar, focusDialogContentClass, LockedFields } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { Textarea } from '@/shared/ui/textarea';
 import { useToastStore } from '@/stores/toast';
@@ -529,339 +529,344 @@ export function AddEmployeeDrawer({ open, onClose }: { open: boolean; onClose: (
                 </div>
 
                 {/* Body — only this scrolls */}
-                <div {...lock} className={cn('flex-1 overflow-y-auto px-6 py-7', lock.className)}>
-                    <div key={step} className="animate-in fade-in-0 slide-in-from-bottom-2 mx-auto w-full max-w-[860px] space-y-6 duration-300">
-                        <FormErrorBanner message={formError} shakeKey={formErrorCount} />
+                <div className={cn('flex-1 overflow-y-auto px-6 py-7', lock.className)}>
+                    <LockedFields lock={lock}>
+                        <div key={step} className="animate-in fade-in-0 slide-in-from-bottom-2 mx-auto w-full max-w-[860px] space-y-6 duration-300">
+                            <FormErrorBanner message={formError} shakeKey={formErrorCount} />
 
-                        <StepHead
-                            ref={stepHeadingRef}
-                            eyebrow={t('emp_step_n').replace('{n}', fmtN(step))}
-                            title={t(STEPS[step - 1].titleKey)}
-                            sub={t(STEPS[step - 1].subKey)}
-                        />
+                            <StepHead
+                                ref={stepHeadingRef}
+                                eyebrow={t('emp_step_n').replace('{n}', fmtN(step))}
+                                title={t(STEPS[step - 1].titleKey)}
+                                sub={t(STEPS[step - 1].subKey)}
+                            />
 
-                        {/* ── Step 1 · Personal info ─────────────────── */}
-                        {step === 1 && (
-                            <>
-                                <div className="border-border/60 flex items-center gap-4 rounded-xl border p-4">
-                                    <UserAvatar
-                                        name={typedName}
-                                        photoUrl={photoUrl}
-                                        className="h-16 w-16"
-                                        textClassName="text-lg"
-                                        fallbackIcon={<User className="h-6 w-6" />}
-                                    />
-                                    <div>
-                                        <label className="border-input bg-background hover:bg-accent focus-within:ring-brand/40 focus-within:border-brand inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium focus-within:ring-[3px]">
-                                            <Upload className="h-4 w-4" aria-hidden />
-                                            {photo ? t('emp_photo_change') : t('emp_photo')}
-                                            <input
-                                                name="photo"
-                                                type="file"
-                                                accept="image/png,image/jpeg"
-                                                className="sr-only"
-                                                onChange={(e) => {
-                                                    onPhoto(e.target.files?.[0]);
-                                                    e.target.value = '';
-                                                }}
-                                            />
-                                        </label>
-                                        {photo && (
-                                            <button
-                                                type="button"
-                                                onClick={() => setPhoto(null)}
-                                                className="text-destructive ml-2 text-sm hover:underline"
-                                            >
-                                                {t('emp_photo_remove')}
-                                            </button>
-                                        )}
-                                        {photoError ? (
-                                            <p role="alert" className="text-destructive mt-2 text-xs">
-                                                {photoError}
-                                            </p>
-                                        ) : (
-                                            <p className="text-muted-foreground mt-2 text-xs">{t('emp_photo_help')}</p>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {/* English names, Thai names, contact; autofill off (this records another person) */}
-                                <div className="grid grid-cols-1 gap-x-10 gap-y-4 sm:grid-cols-2">
-                                    <Field label={t('emp_first_name')} required name="firstName" error={errors.firstName}>
-                                        <Input
-                                            value={form.firstName}
-                                            onChange={(e) => set('firstName', e.target.value)}
-                                            placeholder={t('emp_first_name_ph')}
-                                            autoComplete="off"
+                            {/* ── Step 1 · Personal info ─────────────────── */}
+                            {step === 1 && (
+                                <>
+                                    <div className="border-border/60 flex items-center gap-4 rounded-xl border p-4">
+                                        <UserAvatar
+                                            name={typedName}
+                                            photoUrl={photoUrl}
+                                            className="h-16 w-16"
+                                            textClassName="text-lg"
+                                            fallbackIcon={<User className="h-6 w-6" />}
                                         />
-                                    </Field>
-                                    <Field label={t('emp_last_name')} required name="lastName" error={errors.lastName}>
-                                        <Input
-                                            value={form.lastName}
-                                            onChange={(e) => set('lastName', e.target.value)}
-                                            placeholder={t('emp_last_name_ph')}
-                                            autoComplete="off"
-                                        />
-                                    </Field>
-                                    <Field label={t('emp_first_name_th')} name="firstNameTh" error={errors.firstNameTh}>
-                                        <Input
-                                            value={form.firstNameTh}
-                                            onChange={(e) => set('firstNameTh', e.target.value)}
-                                            placeholder={t('emp_first_name_th_ph')}
-                                            autoComplete="off"
-                                        />
-                                    </Field>
-                                    <Field label={t('emp_last_name_th')} name="lastNameTh" error={errors.lastNameTh}>
-                                        <Input
-                                            value={form.lastNameTh}
-                                            onChange={(e) => set('lastNameTh', e.target.value)}
-                                            placeholder={t('emp_last_name_th_ph')}
-                                            autoComplete="off"
-                                        />
-                                    </Field>
-                                    {/* No email: a new hire has no mailbox yet (Step 3 requests one) */}
-                                    <Field label={t('emp_phone')} name="phone" error={errors.phone}>
-                                        <Input
-                                            type="tel"
-                                            inputMode="tel"
-                                            value={form.phone}
-                                            onChange={(e) => set('phone', e.target.value)}
-                                            placeholder={t('emp_phone_ph')}
-                                            autoComplete="off"
-                                        />
-                                    </Field>
-                                </div>
-                            </>
-                        )}
-
-                        {/* ── Step 2 · Work info ─────────────────────── */}
-                        {step === 2 && (
-                            <div className="grid grid-cols-1 gap-x-10 gap-y-4 sm:grid-cols-2">
-                                {/* LEFT: the unit they belong to. */}
-                                <div className="flex flex-col gap-4">
-                                    <Field label={t('department')} required={!posIsSpecial} name="departmentId" error={errors.departmentId}>
-                                        <SearchableSelect
-                                            value={form.departmentId}
-                                            onChange={setDepartment}
-                                            refresh={refreshDepartments}
-                                            flagRemoved
-                                            placeholder={t('department_ph')}
-                                            options={departments.map((d) => ({
-                                                value: String(d.id),
-                                                label: localName(d, lang),
-                                                search: `${d.name} ${d.name_th ?? ''}`,
-                                            }))}
-                                        />
-                                    </Field>
-                                    <Field label={t('emp_section')} required={!posIsSpecial} name="sectionId" error={errors.sectionId}>
-                                        <SearchableSelect
-                                            value={form.sectionId}
-                                            onChange={(v) => set('sectionId', v)}
-                                            refresh={refreshSections}
-                                            placeholder={t('emp_section_ph')}
-                                            options={
-                                                form.departmentId
-                                                    ? sections.map((s) => ({
-                                                          value: String(s.id),
-                                                          label: localName(s, lang),
-                                                          search: `${s.name} ${s.name_th ?? ''}`,
-                                                      }))
-                                                    : []
-                                            }
-                                            clearable
-                                        />
-                                    </Field>
-                                    <Field label={t('position')} required name="positionId" error={errors.positionId}>
-                                        <SearchableSelect
-                                            value={form.positionId}
-                                            onChange={(v) => set('positionId', v)}
-                                            refresh={refreshPositions}
-                                            flagRemoved
-                                            placeholder={t('position_ph')}
-                                            options={positions.map((p) => ({
-                                                value: String(p.id),
-                                                label: p.title,
-                                                search: `${p.title} ${p.code}`,
-                                            }))}
-                                        />
-                                    </Field>
-                                </div>
-
-                                {/* RIGHT: reporting line and the dates/ids that identify them. */}
-                                <div className="flex flex-col gap-4">
-                                    <Field
-                                        label={t('emp_manager')}
-                                        help={t('emp_manager_help')}
-                                        required={!posIsSpecial}
-                                        name="managerId"
-                                        error={errors.managerId}
-                                    >
-                                        <SearchableSelect
-                                            value={form.managerId}
-                                            onChange={(v) => set('managerId', v)}
-                                            placeholder={t('emp_manager_ph')}
-                                            options={managerOptions}
-                                            {...managerPickerProps}
-                                            selectedOption={chosenManager}
-                                            clearable
-                                            maxRows={4}
-                                        />
-                                    </Field>
-                                    <Field label={t('emp_start_date')} required name="joinedAt" error={errors.joinedAt}>
-                                        <DateInput value={form.joinedAt} onChange={(v) => set('joinedAt', v)} />
-                                    </Field>
-                                    <Field label={t('emp_employee_id')} help={t('emp_id_help')} name="code" error={errors.code}>
-                                        <Input
-                                            value={form.code}
-                                            onChange={(e) => set('code', e.target.value)}
-                                            placeholder={t('emp_id_auto')}
-                                            autoComplete="off"
-                                        />
-                                    </Field>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* ── Step 3 · Access ────────────────────────── */}
-                        {step === 3 && (
-                            <>
-                                {/* First on the step: it holds Save shut until the line is repaired */}
-                                {servicesBlocked && (
-                                    <div role="alert" className="border-destructive/30 bg-destructive/5 flex items-start gap-3 rounded-lg border p-4">
-                                        <AlertTriangle className="text-destructive mt-0.5 !h-5 !w-5 shrink-0" />
                                         <div>
-                                            <div className="text-foreground text-base font-semibold">
-                                                {precheckFailed ? t('emp_onboarding_check_failed_title') : t('emp_onboarding_blocked_title')}
-                                            </div>
-                                            {/* Who resigned is named inside the sentence */}
-                                            <div className="text-muted-foreground mt-1 text-sm">
-                                                {blockedNames
-                                                    ? t('emp_onboarding_blocked_resigned_named').replace('{names}', blockedNames)
-                                                    : blockedReasonText}
-                                            </div>
-                                            {/* A failed check is retried here */}
-                                            {precheckFailed && (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="mt-2.5"
-                                                    onClick={() => void precheck.refetch()}
-                                                    disabled={precheck.isFetching}
+                                            <label className="border-input bg-background hover:bg-accent focus-within:ring-brand/40 focus-within:border-brand inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium focus-within:ring-[3px]">
+                                                <Upload className="h-4 w-4" aria-hidden />
+                                                {photo ? t('emp_photo_change') : t('emp_photo')}
+                                                <input
+                                                    name="photo"
+                                                    type="file"
+                                                    accept="image/png,image/jpeg"
+                                                    className="sr-only"
+                                                    onChange={(e) => {
+                                                        onPhoto(e.target.files?.[0]);
+                                                        e.target.value = '';
+                                                    }}
+                                                />
+                                            </label>
+                                            {photo && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPhoto(null)}
+                                                    className="text-destructive ml-2 text-sm hover:underline"
                                                 >
-                                                    {precheck.isFetching && <Loader2 className="h-4 w-4 animate-spin" />}
-                                                    {t('emp_onboarding_check_retry')}
-                                                </Button>
+                                                    {t('emp_photo_remove')}
+                                                </button>
+                                            )}
+                                            {photoError ? (
+                                                <p role="alert" className="text-destructive mt-2 text-xs">
+                                                    {photoError}
+                                                </p>
+                                            ) : (
+                                                <p className="text-muted-foreground mt-2 text-xs">{t('emp_photo_help')}</p>
                                             )}
                                         </div>
                                     </div>
-                                )}
 
-                                <div className="flex items-start gap-2.5 rounded-lg bg-amber-500/10 p-3">
-                                    <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                                    <div className="text-muted-foreground text-sm">
-                                        <span className="text-foreground font-bold">{t('emp_account_pending_title')}</span> :{' '}
-                                        {t('emp_account_pending_desc')}
+                                    {/* English names, Thai names, contact; autofill off (this records another person) */}
+                                    <div className="grid grid-cols-1 gap-x-10 gap-y-4 sm:grid-cols-2">
+                                        <Field label={t('emp_first_name')} required name="firstName" error={errors.firstName}>
+                                            <Input
+                                                value={form.firstName}
+                                                onChange={(e) => set('firstName', e.target.value)}
+                                                placeholder={t('emp_first_name_ph')}
+                                                autoComplete="off"
+                                            />
+                                        </Field>
+                                        <Field label={t('emp_last_name')} required name="lastName" error={errors.lastName}>
+                                            <Input
+                                                value={form.lastName}
+                                                onChange={(e) => set('lastName', e.target.value)}
+                                                placeholder={t('emp_last_name_ph')}
+                                                autoComplete="off"
+                                            />
+                                        </Field>
+                                        <Field label={t('emp_first_name_th')} name="firstNameTh" error={errors.firstNameTh}>
+                                            <Input
+                                                value={form.firstNameTh}
+                                                onChange={(e) => set('firstNameTh', e.target.value)}
+                                                placeholder={t('emp_first_name_th_ph')}
+                                                autoComplete="off"
+                                            />
+                                        </Field>
+                                        <Field label={t('emp_last_name_th')} name="lastNameTh" error={errors.lastNameTh}>
+                                            <Input
+                                                value={form.lastNameTh}
+                                                onChange={(e) => set('lastNameTh', e.target.value)}
+                                                placeholder={t('emp_last_name_th_ph')}
+                                                autoComplete="off"
+                                            />
+                                        </Field>
+                                        {/* No email: a new hire has no mailbox yet (Step 3 requests one) */}
+                                        <Field label={t('emp_phone')} name="phone" error={errors.phone}>
+                                            <Input
+                                                type="tel"
+                                                inputMode="tel"
+                                                value={form.phone}
+                                                onChange={(e) => set('phone', e.target.value)}
+                                                placeholder={t('emp_phone_ph')}
+                                                autoComplete="off"
+                                            />
+                                        </Field>
+                                    </div>
+                                </>
+                            )}
+
+                            {/* ── Step 2 · Work info ─────────────────────── */}
+                            {step === 2 && (
+                                <div className="grid grid-cols-1 gap-x-10 gap-y-4 sm:grid-cols-2">
+                                    {/* LEFT: the unit they belong to. */}
+                                    <div className="flex flex-col gap-4">
+                                        <Field label={t('department')} required={!posIsSpecial} name="departmentId" error={errors.departmentId}>
+                                            <SearchableSelect
+                                                value={form.departmentId}
+                                                onChange={setDepartment}
+                                                refresh={refreshDepartments}
+                                                flagRemoved
+                                                placeholder={t('department_ph')}
+                                                options={departments.map((d) => ({
+                                                    value: String(d.id),
+                                                    label: localName(d, lang),
+                                                    search: `${d.name} ${d.name_th ?? ''}`,
+                                                }))}
+                                            />
+                                        </Field>
+                                        <Field label={t('emp_section')} required={!posIsSpecial} name="sectionId" error={errors.sectionId}>
+                                            <SearchableSelect
+                                                value={form.sectionId}
+                                                onChange={(v) => set('sectionId', v)}
+                                                refresh={refreshSections}
+                                                placeholder={t('emp_section_ph')}
+                                                options={
+                                                    form.departmentId
+                                                        ? sections.map((s) => ({
+                                                              value: String(s.id),
+                                                              label: localName(s, lang),
+                                                              search: `${s.name} ${s.name_th ?? ''}`,
+                                                          }))
+                                                        : []
+                                                }
+                                                clearable
+                                            />
+                                        </Field>
+                                        <Field label={t('position')} required name="positionId" error={errors.positionId}>
+                                            <SearchableSelect
+                                                value={form.positionId}
+                                                onChange={(v) => set('positionId', v)}
+                                                refresh={refreshPositions}
+                                                flagRemoved
+                                                placeholder={t('position_ph')}
+                                                options={positions.map((p) => ({
+                                                    value: String(p.id),
+                                                    label: p.title,
+                                                    search: `${p.title} ${p.code}`,
+                                                }))}
+                                            />
+                                        </Field>
+                                    </div>
+
+                                    {/* RIGHT: reporting line and the dates/ids that identify them. */}
+                                    <div className="flex flex-col gap-4">
+                                        <Field
+                                            label={t('emp_manager')}
+                                            help={t('emp_manager_help')}
+                                            required={!posIsSpecial}
+                                            name="managerId"
+                                            error={errors.managerId}
+                                        >
+                                            <SearchableSelect
+                                                value={form.managerId}
+                                                onChange={(v) => set('managerId', v)}
+                                                placeholder={t('emp_manager_ph')}
+                                                options={managerOptions}
+                                                {...managerPickerProps}
+                                                selectedOption={chosenManager}
+                                                clearable
+                                                maxRows={4}
+                                            />
+                                        </Field>
+                                        <Field label={t('emp_start_date')} required name="joinedAt" error={errors.joinedAt}>
+                                            <DateInput value={form.joinedAt} onChange={(v) => set('joinedAt', v)} />
+                                        </Field>
+                                        <Field label={t('emp_employee_id')} help={t('emp_id_help')} name="code" error={errors.code}>
+                                            <Input
+                                                value={form.code}
+                                                onChange={(e) => set('code', e.target.value)}
+                                                placeholder={t('emp_id_auto')}
+                                                autoComplete="off"
+                                            />
+                                        </Field>
                                     </div>
                                 </div>
+                            )}
 
-                                <div>
-                                    <div className="text-sm font-semibold">{t('emp_onboarding_title')}</div>
-                                    <div className="text-muted-foreground mb-3 text-xs">
-                                        {precheck.isPending ? t('emp_onboarding_checking') : t('emp_onboarding_sub')}
-                                    </div>
-
-                                    {!servicesBlocked && offNames && (
-                                        <div className="mb-3 flex items-start gap-2.5 rounded-lg bg-amber-500/10 p-3 text-sm">
-                                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                                            <div className="text-muted-foreground">
-                                                <span className="text-foreground font-semibold">{offNames}</span> : {offReasonText}
+                            {/* ── Step 3 · Access ────────────────────────── */}
+                            {step === 3 && (
+                                <>
+                                    {/* First on the step: it holds Save shut until the line is repaired */}
+                                    {servicesBlocked && (
+                                        <div
+                                            role="alert"
+                                            className="border-destructive/30 bg-destructive/5 flex items-start gap-3 rounded-lg border p-4"
+                                        >
+                                            <AlertTriangle className="text-destructive mt-0.5 !h-5 !w-5 shrink-0" />
+                                            <div>
+                                                <div className="text-foreground text-base font-semibold">
+                                                    {precheckFailed ? t('emp_onboarding_check_failed_title') : t('emp_onboarding_blocked_title')}
+                                                </div>
+                                                {/* Who resigned is named inside the sentence */}
+                                                <div className="text-muted-foreground mt-1 text-sm">
+                                                    {blockedNames
+                                                        ? t('emp_onboarding_blocked_resigned_named').replace('{names}', blockedNames)
+                                                        : blockedReasonText}
+                                                </div>
+                                                {/* A failed check is retried here */}
+                                                {precheckFailed && (
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        className="mt-2.5"
+                                                        onClick={() => void precheck.refetch()}
+                                                        disabled={precheck.isFetching}
+                                                    >
+                                                        {precheck.isFetching && <Loader2 className="h-4 w-4 animate-spin" />}
+                                                        {t('emp_onboarding_check_retry')}
+                                                    </Button>
+                                                )}
                                             </div>
                                         </div>
                                     )}
 
-                                    {/* Stacked list: a ticked service grows to show its own fields */}
-                                    <div className="border-border divide-border divide-y overflow-hidden rounded-lg border">
-                                        {SERVICES.map(({ v, icon: Icon, labelKey }) => {
-                                            const on = form.services.includes(v);
-                                            const fields = fieldsOf(v);
-                                            const locked = servicesLocked || serviceOff(v);
-                                            return (
-                                                <div key={v} className={cn('transition-colors', on && 'bg-brand/5')}>
-                                                    <button
-                                                        type="button"
-                                                        disabled={locked}
-                                                        title={blockedReasonText ?? (serviceOff(v) ? offReasonText : undefined)}
-                                                        aria-pressed={on}
-                                                        onClick={() =>
-                                                            set('services', on ? form.services.filter((x) => x !== v) : [...form.services, v])
-                                                        }
-                                                        className={cn(
-                                                            'flex w-full items-center gap-3 p-3 text-left transition-colors',
-                                                            !on && !locked && 'hover:bg-accent/50',
-                                                            locked && 'cursor-not-allowed opacity-50',
-                                                        )}
-                                                    >
-                                                        <span
-                                                            className={cn(
-                                                                'flex h-8 w-8 shrink-0 items-center justify-center rounded-md',
-                                                                on ? 'bg-brand text-brand-foreground' : 'bg-muted text-muted-foreground',
-                                                            )}
-                                                        >
-                                                            <Icon className="h-4 w-4" />
-                                                        </span>
-                                                        <span className="flex-1 text-sm font-medium">{t(labelKey)}</span>
-                                                        <span
-                                                            className={cn(
-                                                                'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
-                                                                on ? 'border-brand bg-brand text-brand-foreground' : 'border-input',
-                                                            )}
-                                                        >
-                                                            {on && <Check className="h-3 w-3" />}
-                                                        </span>
-                                                    </button>
-
-                                                    {/* Fields indented under the service they belong to */}
-                                                    {on && fields.length > 0 && (
-                                                        <div className="px-3 pb-3 pl-14">
-                                                            <div className="border-brand/30 space-y-3 border-l pl-4">
-                                                                {fields.map((field) => (
-                                                                    <ServiceField
-                                                                        key={field.key}
-                                                                        servicesRefresh={refreshServices}
-                                                                        service={v}
-                                                                        field={field}
-                                                                        lang={lang}
-                                                                        value={form.serviceFields[v]?.[field.key] ?? ''}
-                                                                        error={errors[serviceFieldName(v, field.key)]}
-                                                                        onChange={(value) => setServiceField(v, field.key, value)}
-                                                                    />
-                                                                ))}
-                                                            </div>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
+                                    <div className="flex items-start gap-2.5 rounded-lg bg-amber-500/10 p-3">
+                                        <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                                        <div className="text-muted-foreground text-sm">
+                                            <span className="text-foreground font-bold">{t('emp_account_pending_title')}</span> :{' '}
+                                            {t('emp_account_pending_desc')}
+                                        </div>
                                     </div>
-                                </div>
 
-                                {/* Appended to each filed request's reason (EmployeeOnboardingService::reason()) */}
-                                {form.services.length > 0 && (
-                                    <Field label={t('emp_onboarding_note')} name="onboardingNote" error={errors.onboardingNote}>
-                                        <Textarea
-                                            value={form.onboardingNote}
-                                            onChange={(e) => set('onboardingNote', e.target.value)}
-                                            placeholder={t('emp_onboarding_note_ph')}
-                                            className="min-h-[96px]"
-                                        />
-                                    </Field>
-                                )}
+                                    <div>
+                                        <div className="text-sm font-semibold">{t('emp_onboarding_title')}</div>
+                                        <div className="text-muted-foreground mb-3 text-xs">
+                                            {precheck.isPending ? t('emp_onboarding_checking') : t('emp_onboarding_sub')}
+                                        </div>
 
-                                {/* What Save will do; hidden when the banner says it won't */}
-                                {!servicesBlocked && <p className="text-muted-foreground text-xs">{t('emp_onboarding_deferred')}</p>}
-                            </>
-                        )}
-                    </div>
+                                        {!servicesBlocked && offNames && (
+                                            <div className="mb-3 flex items-start gap-2.5 rounded-lg bg-amber-500/10 p-3 text-sm">
+                                                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                                                <div className="text-muted-foreground">
+                                                    <span className="text-foreground font-semibold">{offNames}</span> : {offReasonText}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Stacked list: a ticked service grows to show its own fields */}
+                                        <div className="border-border divide-border divide-y overflow-hidden rounded-lg border">
+                                            {SERVICES.map(({ v, icon: Icon, labelKey }) => {
+                                                const on = form.services.includes(v);
+                                                const fields = fieldsOf(v);
+                                                const locked = servicesLocked || serviceOff(v);
+                                                return (
+                                                    <div key={v} className={cn('transition-colors', on && 'bg-brand/5')}>
+                                                        <button
+                                                            type="button"
+                                                            disabled={locked}
+                                                            title={blockedReasonText ?? (serviceOff(v) ? offReasonText : undefined)}
+                                                            aria-pressed={on}
+                                                            onClick={() =>
+                                                                set('services', on ? form.services.filter((x) => x !== v) : [...form.services, v])
+                                                            }
+                                                            className={cn(
+                                                                'flex w-full items-center gap-3 p-3 text-left transition-colors',
+                                                                !on && !locked && 'hover:bg-accent/50',
+                                                                locked && 'cursor-not-allowed opacity-50',
+                                                            )}
+                                                        >
+                                                            <span
+                                                                className={cn(
+                                                                    'flex h-8 w-8 shrink-0 items-center justify-center rounded-md',
+                                                                    on ? 'bg-brand text-brand-foreground' : 'bg-muted text-muted-foreground',
+                                                                )}
+                                                            >
+                                                                <Icon className="h-4 w-4" />
+                                                            </span>
+                                                            <span className="flex-1 text-sm font-medium">{t(labelKey)}</span>
+                                                            <span
+                                                                className={cn(
+                                                                    'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
+                                                                    on ? 'border-brand bg-brand text-brand-foreground' : 'border-input',
+                                                                )}
+                                                            >
+                                                                {on && <Check className="h-3 w-3" />}
+                                                            </span>
+                                                        </button>
+
+                                                        {/* Fields indented under the service they belong to */}
+                                                        {on && fields.length > 0 && (
+                                                            <div className="px-3 pb-3 pl-14">
+                                                                <div className="border-brand/30 space-y-3 border-l pl-4">
+                                                                    {fields.map((field) => (
+                                                                        <ServiceField
+                                                                            key={field.key}
+                                                                            servicesRefresh={refreshServices}
+                                                                            service={v}
+                                                                            field={field}
+                                                                            lang={lang}
+                                                                            value={form.serviceFields[v]?.[field.key] ?? ''}
+                                                                            error={errors[serviceFieldName(v, field.key)]}
+                                                                            onChange={(value) => setServiceField(v, field.key, value)}
+                                                                        />
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+
+                                    {/* Appended to each filed request's reason (EmployeeOnboardingService::reason()) */}
+                                    {form.services.length > 0 && (
+                                        <Field label={t('emp_onboarding_note')} name="onboardingNote" error={errors.onboardingNote}>
+                                            <Textarea
+                                                value={form.onboardingNote}
+                                                onChange={(e) => set('onboardingNote', e.target.value)}
+                                                placeholder={t('emp_onboarding_note_ph')}
+                                                className="min-h-[96px]"
+                                            />
+                                        </Field>
+                                    )}
+
+                                    {/* What Save will do; hidden when the banner says it won't */}
+                                    {!servicesBlocked && <p className="text-muted-foreground text-xs">{t('emp_onboarding_deferred')}</p>}
+                                </>
+                            )}
+                        </div>
+                    </LockedFields>
                 </div>
 
                 {/* Footer — Cancel/Back · step dots · Next/Save */}

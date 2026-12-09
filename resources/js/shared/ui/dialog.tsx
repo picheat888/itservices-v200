@@ -5,7 +5,7 @@ import * as React from 'react';
 
 import { useMenuReturnFocus } from '@/shared/hooks/use-menu-return-focus';
 import { useSavingLock } from '@/shared/hooks/use-saving-lock';
-import { cn } from '@/shared/lib/utils';
+import { cn, splitSpacing } from '@/shared/lib/utils';
 
 const Dialog = DialogPrimitive.Root;
 
@@ -83,17 +83,39 @@ const FormDialogContent = React.forwardRef<React.ElementRef<typeof DialogContent
 FormDialogContent.displayName = 'FormDialogContent';
 
 /**
+ * A form's fields under its saving lock, inside the element that scrolls them. `inert` on the scroller
+ * itself would stop it scrolling, so the lock sits on this `contents` wrapper; the scroller takes the
+ * fade (`lock.className`), which a wrapper with no box of its own cannot show.
+ */
+const LockedFields = ({ lock, className, children }: { lock: ReturnType<typeof useSavingLock>; className?: string; children?: React.ReactNode }) => (
+    <div {...lock} className={cn('contents', className)}>
+        {children}
+    </div>
+);
+
+/**
  * The scrolling body of a form dialog. `locked` (the form is saving) takes away input until the save
- * ends; `held` (it shows Saved before closing itself) keeps it away until the dialog closes.
+ * ends; `held` (it shows Saved before closing itself) keeps it away until the dialog closes. The body
+ * still scrolls meanwhile, and `scrollsInside` keeps a list inside it scrolling too (see useSavingLock).
+ * `space-y-*` and other classes aimed at the fields space them; every other class is the body's.
  */
 const DialogBody = ({
     className,
     locked = false,
     held = false,
+    scrollsInside = false,
+    children,
     ...props
-}: React.HTMLAttributes<HTMLDivElement> & { locked?: boolean; held?: boolean }) => {
-    const lock = useSavingLock(locked, held);
-    return <div {...lock} className={cn('min-h-0 flex-1 space-y-6 overflow-y-auto border-t px-6 py-6', lock.className, className)} {...props} />;
+}: React.HTMLAttributes<HTMLDivElement> & { locked?: boolean; held?: boolean; scrollsInside?: boolean }) => {
+    const lock = useSavingLock(locked, held, { scrollsInside });
+    const { spacing, layout } = splitSpacing(className);
+    return (
+        <div className={cn('min-h-0 flex-1 overflow-y-auto border-t px-6 py-6', lock.className, layout)} {...props}>
+            <LockedFields lock={lock} className={cn('space-y-6', spacing)}>
+                {children}
+            </LockedFields>
+        </div>
+    );
 };
 DialogBody.displayName = 'DialogBody';
 
@@ -150,5 +172,6 @@ export {
     FormDialogContent,
     formDialogContentClass,
     largeDialogContentClass,
+    LockedFields,
     mediumDialogContentClass,
 };

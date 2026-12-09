@@ -33,7 +33,7 @@ import { cn, focusFirstError } from '@/shared/lib/utils';
 import type { User } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { useConfirmEdit } from '@/shared/ui/confirm-dialog';
-import { Dialog, DialogContent, DialogDescription, DialogFooterBar, DialogTitle, focusDialogContentClass } from '@/shared/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooterBar, DialogTitle, focusDialogContentClass, LockedFields } from '@/shared/ui/dialog';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { useUiStore } from '@/stores/ui';
 import {
@@ -454,7 +454,6 @@ export function ProfileDrawer({ open, onClose, onChangePassword }: { open: boole
                             role="tabpanel"
                             id={panelId}
                             aria-labelledby={dialogTabId(panelId, tab)}
-                            {...lock}
                             // The org pane sits flush and scrolls itself; ticket and request tables size their rows to the pane (fillHeight), like the Employee viewer
                             className={cn(
                                 'min-h-0 flex-1',
@@ -466,56 +465,60 @@ export function ProfileDrawer({ open, onClose, onChangePassword }: { open: boole
                                 lock.className,
                             )}
                         >
-                            {tab === 'profile' && (
-                                <ProfileDetailsTab
-                                    fields={fields}
-                                    errors={errors}
-                                    canEdit={canEdit}
-                                    linked={linked}
-                                    emp={emp}
-                                    empLoading={empLoading}
-                                    formError={formError}
-                                    formErrorCount={formErrorCount}
-                                    onEdit={edit}
-                                />
-                            )}
+                            <LockedFields lock={lock}>
+                                {tab === 'profile' && (
+                                    <ProfileDetailsTab
+                                        fields={fields}
+                                        errors={errors}
+                                        canEdit={canEdit}
+                                        linked={linked}
+                                        emp={emp}
+                                        empLoading={empLoading}
+                                        formError={formError}
+                                        formErrorCount={formErrorCount}
+                                        onEdit={edit}
+                                    />
+                                )}
 
-                            {tab === 'org' && user.employee_id != null && (
-                                <MyOrgTab
-                                    chart={orgQuery.data}
-                                    loading={orgQuery.isLoading}
-                                    isError={orgQuery.isError}
-                                    onRetry={() => void orgQuery.refetch()}
-                                    rootFocus={{ id: user.employee_id, name: user.name, nameTh: user.name_th, title: emp?.position }}
-                                />
-                            )}
-                            {tab === 'assets' && <MyAssetsTab assets={myAssets} loading={assetsLoading} canReturn={can('profile.return_assets')} />}
-                            {tab === 'tickets' && (
-                                <TicketsPane
-                                    tickets={myTickets?.data ?? []}
-                                    loading={ticketsLoading}
-                                    empty={{
-                                        title: t('profile_empty_tickets'),
-                                        hint: can('tickets.create') ? t('profile_empty_tickets_hint').replace('{button}', t('new_ticket')) : null,
-                                    }}
-                                />
-                            )}
-                            {tab === 'requests' && (
-                                <RequestsPane
-                                    requests={myRequests?.data ?? []}
-                                    loading={requestsLoading}
-                                    empty={{ title: t('profile_empty_requests'), hint: t('profile_empty_requests_hint') }}
-                                />
-                            )}
-                            {tab === 'access' && (
-                                <AccessPane
-                                    access={myAccess}
-                                    loading={accessLoading}
-                                    empty={{ title: t('profile_empty_access'), hint: t('profile_empty_access_hint') }}
-                                />
-                            )}
-                            {tab === 'devices' && <MyDevicesTab />}
-                            {tab === 'notifications' && <DeviceNotificationSettings userId={user.id} />}
+                                {tab === 'org' && user.employee_id != null && (
+                                    <MyOrgTab
+                                        chart={orgQuery.data}
+                                        loading={orgQuery.isLoading}
+                                        isError={orgQuery.isError}
+                                        onRetry={() => void orgQuery.refetch()}
+                                        rootFocus={{ id: user.employee_id, name: user.name, nameTh: user.name_th, title: emp?.position }}
+                                    />
+                                )}
+                                {tab === 'assets' && (
+                                    <MyAssetsTab assets={myAssets} loading={assetsLoading} canReturn={can('profile.return_assets')} />
+                                )}
+                                {tab === 'tickets' && (
+                                    <TicketsPane
+                                        tickets={myTickets?.data ?? []}
+                                        loading={ticketsLoading}
+                                        empty={{
+                                            title: t('profile_empty_tickets'),
+                                            hint: can('tickets.create') ? t('profile_empty_tickets_hint').replace('{button}', t('new_ticket')) : null,
+                                        }}
+                                    />
+                                )}
+                                {tab === 'requests' && (
+                                    <RequestsPane
+                                        requests={myRequests?.data ?? []}
+                                        loading={requestsLoading}
+                                        empty={{ title: t('profile_empty_requests'), hint: t('profile_empty_requests_hint') }}
+                                    />
+                                )}
+                                {tab === 'access' && (
+                                    <AccessPane
+                                        access={myAccess}
+                                        loading={accessLoading}
+                                        empty={{ title: t('profile_empty_access'), hint: t('profile_empty_access_hint') }}
+                                    />
+                                )}
+                                {tab === 'devices' && <MyDevicesTab />}
+                                {tab === 'notifications' && <DeviceNotificationSettings userId={user.id} />}
+                            </LockedFields>
                         </div>
                     </div>
                 </div>

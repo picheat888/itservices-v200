@@ -582,7 +582,7 @@ export function MovementDrawer({
                         code={done.docNo ?? undefined}
                         srDescription={t('stock_received_ok')}
                     />
-                    <DialogBody className="flex flex-col space-y-0" locked={record.isPending} held={saved}>
+                    <DialogBody className="flex flex-col space-y-0" locked={record.isPending} held={saved} scrollsInside>
                         {/* Centred in the fixed frame; scrolls from the top when taller */}
                         <div className="my-auto space-y-4">
                             <div className="flex flex-col items-center gap-1 py-2 text-center">
@@ -678,6 +678,7 @@ export function MovementDrawer({
                 <DialogBody
                     locked={record.isPending}
                     held={saved}
+                    scrollsInside
                     className={cn('overscroll-contain', isReceive ? 'flex flex-col gap-3 space-y-0' : 'space-y-3')}
                 >
                     {missingCount > 0 && (

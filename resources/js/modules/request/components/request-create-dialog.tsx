@@ -22,7 +22,7 @@ import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { ChoiceCard } from '@/shared/ui/choice-card';
 import { DateInput } from '@/shared/ui/date-input';
-import { Dialog, DialogContent, DialogFooterBar, focusDialogContentClass } from '@/shared/ui/dialog';
+import { Dialog, DialogContent, DialogFooterBar, focusDialogContentClass, LockedFields } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Textarea } from '@/shared/ui/textarea';
@@ -382,244 +382,248 @@ export function RequestCreateDialog({
                 </div>
 
                 {/* Body */}
-                <div {...lock} className={cn('flex-1 overflow-y-auto px-6 py-6', lock.className)}>
-                    <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} className="mx-auto mb-5 max-w-[960px]" />
-                    <div key={step} className="animate-in fade-in-0 slide-in-from-bottom-2 duration-300">
-                        {/* ① Pick the service — one click moves on */}
-                        {step === 0 && (
-                            <div className="mx-auto flex min-h-full w-full max-w-[960px] flex-col justify-center gap-4">
-                                <div>
-                                    <h2 className="text-lg font-bold tracking-tight">{t('req_pick_title')}</h2>
-                                    <p className="text-muted-foreground mt-0.5 text-sm">{t('req_pick_sub')}</p>
-                                    {err.type && (
-                                        <p
-                                            key={err.type}
-                                            role="alert"
-                                            className="text-destructive animate-shake mt-1.5 flex items-center gap-1.5 text-xs"
-                                        >
-                                            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                                            {err.type}
-                                        </p>
-                                    )}
-                                </div>
-
-                                {noEmployee && (
-                                    <div className="border-destructive/40 bg-destructive/5 dark:text-destructive flex items-start gap-2.5 rounded-lg border px-3.5 py-3 text-xs text-red-700">
-                                        <AlertTriangle className="mt-px h-4 w-4 shrink-0" />
-                                        {t('req_no_employee_hint')}
-                                    </div>
-                                )}
-
-                                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-                                    {(options?.types ?? []).map((option) => {
-                                        const meta = REQUEST_TYPE_META[option.type];
-                                        const Icon = meta.icon;
-                                        const closed = !option.workflow?.active;
-                                        const inactive = closed || noEmployee;
-                                        return (
-                                            <ChoiceCard
-                                                key={option.type}
-                                                selected={type === option.type}
-                                                invalid={!!err.type && !inactive}
-                                                disabled={inactive}
-                                                onClick={() => {
-                                                    pickType(option);
-                                                    setStep(1);
-                                                }}
-                                                className={cn(
-                                                    'flex min-h-[116px] flex-col items-center justify-center gap-2.5 rounded-lg px-3 py-4 text-center',
-                                                    inactive && 'opacity-55',
-                                                )}
+                <div className={cn('flex-1 overflow-y-auto px-6 py-6', lock.className)}>
+                    <LockedFields lock={lock}>
+                        <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} className="mx-auto mb-5 max-w-[960px]" />
+                        <div key={step} className="animate-in fade-in-0 slide-in-from-bottom-2 duration-300">
+                            {/* ① Pick the service — one click moves on */}
+                            {step === 0 && (
+                                <div className="mx-auto flex min-h-full w-full max-w-[960px] flex-col justify-center gap-4">
+                                    <div>
+                                        <h2 className="text-lg font-bold tracking-tight">{t('req_pick_title')}</h2>
+                                        <p className="text-muted-foreground mt-0.5 text-sm">{t('req_pick_sub')}</p>
+                                        {err.type && (
+                                            <p
+                                                key={err.type}
+                                                role="alert"
+                                                className="text-destructive animate-shake mt-1.5 flex items-center gap-1.5 text-xs"
                                             >
-                                                <span
-                                                    className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--ink)] dark:text-[var(--ink-dark)]"
-                                                    style={iconTile(meta.color)}
-                                                >
-                                                    <Icon className="h-5 w-5" />
-                                                </span>
-                                                <span className="text-sm leading-snug font-semibold">{t(meta.labelKey)}</span>
-                                                {closed && (
-                                                    <span className="text-muted-foreground text-[11px] leading-tight">{t('req_inactive')}</span>
-                                                )}
-                                            </ChoiceCard>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        )}
-
-                        {/* ── ② Fill details ─────────────────────────── */}
-                        {step === 1 && type && (
-                            <div className={cn('mx-auto w-full', twoColumnDetails ? 'max-w-[1000px]' : 'max-w-[620px]')}>
-                                <div className="mb-5">
-                                    <h2 className="text-lg font-bold tracking-tight">{t('req_details_title')}</h2>
-                                    <p className="text-muted-foreground mt-0.5 text-sm">{t('req_details_sub')}</p>
-                                </div>
-
-                                <div className={cn('grid gap-x-10 gap-y-6', twoColumnDetails && 'md:grid-cols-2')}>
-                                    <div className="space-y-4">
-                                        {hasServiceFields && <SectionLabel>{t('req_section_general')}</SectionLabel>}
-                                        <Field label={t('req_field_reason')} required error={err.reason} name="reason">
-                                            <Textarea
-                                                autoFocus
-                                                value={reason}
-                                                onChange={(e) => {
-                                                    setReason(e.target.value);
-                                                    clearErr('reason');
-                                                }}
-                                                placeholder={t('req_field_reason_ph')}
-                                                className="min-h-[160px]"
-                                            />
-                                        </Field>
-                                    </div>
-
-                                    {/* Service-specific fields */}
-                                    {hasServiceFields && (
-                                        <div className={cn('space-y-4', !twoColumnDetails && 'border-border/70 border-t pt-6')}>
-                                            <SectionLabel>{t('req_service_section')}</SectionLabel>
-                                            {visibleSchema.map((f) => (
-                                                <SchemaField
-                                                    key={f.key}
-                                                    schema={f}
-                                                    label={fieldLabel(f)}
-                                                    lang={lang}
-                                                    value={fields[f.key] ?? ''}
-                                                    otherValue={f.allow_other ? (fields[f.allow_other] ?? '') : undefined}
-                                                    otherLabel={f.allow_other ? fieldLabel(schema.find((s) => s.key === f.allow_other)!) : undefined}
-                                                    error={err[`field_${f.key}`]}
-                                                    sources={options?.sources}
-                                                    requestType={type ?? ''}
-                                                    catalogUpdatedAt={optionsUpdatedAt}
-                                                    onChange={(v) => {
-                                                        setFields((prev) => ({ ...prev, [f.key]: v }));
-                                                        clearErr(`field_${f.key}`);
-                                                    }}
-                                                    onOtherChange={(v) => {
-                                                        if (!f.allow_other) return;
-                                                        setFields((prev) => ({ ...prev, [f.allow_other as string]: v, [f.key]: '' }));
-                                                        clearErr(`field_${f.key}`);
-                                                    }}
-                                                />
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Attachments, full width */}
-                                <div data-field="files" className="border-border/70 mt-6 border-t pt-6">
-                                    <SectionLabel>
-                                        {t('req_attach_section')}
-                                        {attachRequired && <span className="text-destructive ml-0.5">*</span>}
-                                    </SectionLabel>
-                                    <p className="text-muted-foreground mb-3.5 text-xs">
-                                        {attachRequired ? t('req_attach_required') : t('req_attach_optional')}
-                                    </p>
-
-                                    <FileDropZone
-                                        accept={acceptExtensions}
-                                        hint={t('req_attach_types')
-                                            .replace('{size}', fmtN(Math.round(attachLimits.max_size_kb / 1024)))
-                                            .replace('{max}', fmtN(attachLimits.max_files))}
-                                        compact={files.length > 0}
-                                        onPick={addFiles}
-                                    />
-
-                                    {files.length > 0 && (
-                                        <AttachmentList count={files.length} max={attachLimits.max_files}>
-                                            {files.map((f, i) => (
-                                                <AttachmentRow
-                                                    key={i}
-                                                    name={f.name}
-                                                    size={f.size}
-                                                    mime={f.type}
-                                                    onRemove={() => {
-                                                        setFiles((prev) => prev.filter((_, j) => j !== i));
-                                                        clearErr('files');
-                                                    }}
-                                                />
-                                            ))}
-                                        </AttachmentList>
-                                    )}
-
-                                    {err.files && (
-                                        <div className="mt-2 space-y-1">
-                                            {err.files.split('\n').map((line, i) => (
-                                                <p key={`${i}-${line}`} className="text-destructive flex items-center gap-1.5 text-xs">
-                                                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                                                    {line}
-                                                </p>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        )}
-
-                        {/* ── ③ Review ───────────────────────────────── */}
-                        {step === 2 && type && (
-                            <div className="mx-auto w-full max-w-[800px]">
-                                <div className="mb-5">
-                                    <h2 className="text-lg font-bold tracking-tight">{t('req_review_title')}</h2>
-                                    <p className="text-muted-foreground mt-0.5 text-sm">{t('req_review_sub')}</p>
-                                </div>
-
-                                <div className="border-border divide-border/70 divide-y overflow-hidden rounded-lg border">
-                                    <ReviewRow k={t('req_filter_type')} v={t(REQUEST_TYPE_META[type].labelKey)} />
-                                    <ReviewRow k={t('req_requester_label')} v={(user && localName(user, lang)) ?? ''} />
-                                    {schema
-                                        .filter((f) => (fields[f.key] ?? '') !== '')
-                                        .map((f) => (
-                                            <ReviewRow
-                                                key={f.key}
-                                                k={fieldLabel(f)}
-                                                v={displayValue(
-                                                    f,
-                                                    fields[f.key],
-                                                    lang,
-                                                    options?.sources,
-                                                    queryClient.getQueryData(requestFieldOptionsKey(type ?? '', f.key)),
-                                                )}
-                                            />
-                                        ))}
-                                    {files.length > 0 && (
-                                        <ReviewRow k={t('req_attach_section')} v={t('req_attach_review').replace('{n}', fmtN(files.length))} />
-                                    )}
-                                    {/* Reason, full width */}
-                                    <div className="odd:bg-muted/30 px-4 py-2.5">
-                                        <div className="text-muted-foreground mb-1 text-xs">{t('req_field_reason')}</div>
-                                        <p className="text-sm whitespace-pre-wrap">{reason}</p>
-                                    </div>
-                                </div>
-
-                                {/* Files about to be sent */}
-                                {files.length > 0 && (
-                                    <div className="mt-4">
-                                        <AttachmentList count={files.length} max={attachLimits.max_files}>
-                                            {files.map((f, i) => (
-                                                <AttachmentRow key={i} name={f.name} size={f.size} mime={f.type} />
-                                            ))}
-                                        </AttachmentList>
-                                    </div>
-                                )}
-
-                                {/* Approval route */}
-                                {selected?.workflow && (
-                                    <div className="mt-6">
-                                        <SectionLabel>{t('req_route_title')}</SectionLabel>
-                                        <div className="bg-muted/30 rounded-lg px-4 py-4">
-                                            <WorkflowStrip steps={selected.workflow.steps} />
-                                        </div>
-                                        {selected.workflow.auto_ticket && (
-                                            <p className="text-muted-foreground mt-2.5 flex items-center gap-2 text-xs">
-                                                <Zap className="text-brand h-3.5 w-3.5 shrink-0" />
-                                                {t('req_auto_ticket_note')}
+                                                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                                                {err.type}
                                             </p>
                                         )}
                                     </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
+
+                                    {noEmployee && (
+                                        <div className="border-destructive/40 bg-destructive/5 dark:text-destructive flex items-start gap-2.5 rounded-lg border px-3.5 py-3 text-xs text-red-700">
+                                            <AlertTriangle className="mt-px h-4 w-4 shrink-0" />
+                                            {t('req_no_employee_hint')}
+                                        </div>
+                                    )}
+
+                                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+                                        {(options?.types ?? []).map((option) => {
+                                            const meta = REQUEST_TYPE_META[option.type];
+                                            const Icon = meta.icon;
+                                            const closed = !option.workflow?.active;
+                                            const inactive = closed || noEmployee;
+                                            return (
+                                                <ChoiceCard
+                                                    key={option.type}
+                                                    selected={type === option.type}
+                                                    invalid={!!err.type && !inactive}
+                                                    disabled={inactive}
+                                                    onClick={() => {
+                                                        pickType(option);
+                                                        setStep(1);
+                                                    }}
+                                                    className={cn(
+                                                        'flex min-h-[116px] flex-col items-center justify-center gap-2.5 rounded-lg px-3 py-4 text-center',
+                                                        inactive && 'opacity-55',
+                                                    )}
+                                                >
+                                                    <span
+                                                        className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--ink)] dark:text-[var(--ink-dark)]"
+                                                        style={iconTile(meta.color)}
+                                                    >
+                                                        <Icon className="h-5 w-5" />
+                                                    </span>
+                                                    <span className="text-sm leading-snug font-semibold">{t(meta.labelKey)}</span>
+                                                    {closed && (
+                                                        <span className="text-muted-foreground text-[11px] leading-tight">{t('req_inactive')}</span>
+                                                    )}
+                                                </ChoiceCard>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* ── ② Fill details ─────────────────────────── */}
+                            {step === 1 && type && (
+                                <div className={cn('mx-auto w-full', twoColumnDetails ? 'max-w-[1000px]' : 'max-w-[620px]')}>
+                                    <div className="mb-5">
+                                        <h2 className="text-lg font-bold tracking-tight">{t('req_details_title')}</h2>
+                                        <p className="text-muted-foreground mt-0.5 text-sm">{t('req_details_sub')}</p>
+                                    </div>
+
+                                    <div className={cn('grid gap-x-10 gap-y-6', twoColumnDetails && 'md:grid-cols-2')}>
+                                        <div className="space-y-4">
+                                            {hasServiceFields && <SectionLabel>{t('req_section_general')}</SectionLabel>}
+                                            <Field label={t('req_field_reason')} required error={err.reason} name="reason">
+                                                <Textarea
+                                                    autoFocus
+                                                    value={reason}
+                                                    onChange={(e) => {
+                                                        setReason(e.target.value);
+                                                        clearErr('reason');
+                                                    }}
+                                                    placeholder={t('req_field_reason_ph')}
+                                                    className="min-h-[160px]"
+                                                />
+                                            </Field>
+                                        </div>
+
+                                        {/* Service-specific fields */}
+                                        {hasServiceFields && (
+                                            <div className={cn('space-y-4', !twoColumnDetails && 'border-border/70 border-t pt-6')}>
+                                                <SectionLabel>{t('req_service_section')}</SectionLabel>
+                                                {visibleSchema.map((f) => (
+                                                    <SchemaField
+                                                        key={f.key}
+                                                        schema={f}
+                                                        label={fieldLabel(f)}
+                                                        lang={lang}
+                                                        value={fields[f.key] ?? ''}
+                                                        otherValue={f.allow_other ? (fields[f.allow_other] ?? '') : undefined}
+                                                        otherLabel={
+                                                            f.allow_other ? fieldLabel(schema.find((s) => s.key === f.allow_other)!) : undefined
+                                                        }
+                                                        error={err[`field_${f.key}`]}
+                                                        sources={options?.sources}
+                                                        requestType={type ?? ''}
+                                                        catalogUpdatedAt={optionsUpdatedAt}
+                                                        onChange={(v) => {
+                                                            setFields((prev) => ({ ...prev, [f.key]: v }));
+                                                            clearErr(`field_${f.key}`);
+                                                        }}
+                                                        onOtherChange={(v) => {
+                                                            if (!f.allow_other) return;
+                                                            setFields((prev) => ({ ...prev, [f.allow_other as string]: v, [f.key]: '' }));
+                                                            clearErr(`field_${f.key}`);
+                                                        }}
+                                                    />
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Attachments, full width */}
+                                    <div data-field="files" className="border-border/70 mt-6 border-t pt-6">
+                                        <SectionLabel>
+                                            {t('req_attach_section')}
+                                            {attachRequired && <span className="text-destructive ml-0.5">*</span>}
+                                        </SectionLabel>
+                                        <p className="text-muted-foreground mb-3.5 text-xs">
+                                            {attachRequired ? t('req_attach_required') : t('req_attach_optional')}
+                                        </p>
+
+                                        <FileDropZone
+                                            accept={acceptExtensions}
+                                            hint={t('req_attach_types')
+                                                .replace('{size}', fmtN(Math.round(attachLimits.max_size_kb / 1024)))
+                                                .replace('{max}', fmtN(attachLimits.max_files))}
+                                            compact={files.length > 0}
+                                            onPick={addFiles}
+                                        />
+
+                                        {files.length > 0 && (
+                                            <AttachmentList count={files.length} max={attachLimits.max_files}>
+                                                {files.map((f, i) => (
+                                                    <AttachmentRow
+                                                        key={i}
+                                                        name={f.name}
+                                                        size={f.size}
+                                                        mime={f.type}
+                                                        onRemove={() => {
+                                                            setFiles((prev) => prev.filter((_, j) => j !== i));
+                                                            clearErr('files');
+                                                        }}
+                                                    />
+                                                ))}
+                                            </AttachmentList>
+                                        )}
+
+                                        {err.files && (
+                                            <div className="mt-2 space-y-1">
+                                                {err.files.split('\n').map((line, i) => (
+                                                    <p key={`${i}-${line}`} className="text-destructive flex items-center gap-1.5 text-xs">
+                                                        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                                                        {line}
+                                                    </p>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* ── ③ Review ───────────────────────────────── */}
+                            {step === 2 && type && (
+                                <div className="mx-auto w-full max-w-[800px]">
+                                    <div className="mb-5">
+                                        <h2 className="text-lg font-bold tracking-tight">{t('req_review_title')}</h2>
+                                        <p className="text-muted-foreground mt-0.5 text-sm">{t('req_review_sub')}</p>
+                                    </div>
+
+                                    <div className="border-border divide-border/70 divide-y overflow-hidden rounded-lg border">
+                                        <ReviewRow k={t('req_filter_type')} v={t(REQUEST_TYPE_META[type].labelKey)} />
+                                        <ReviewRow k={t('req_requester_label')} v={(user && localName(user, lang)) ?? ''} />
+                                        {schema
+                                            .filter((f) => (fields[f.key] ?? '') !== '')
+                                            .map((f) => (
+                                                <ReviewRow
+                                                    key={f.key}
+                                                    k={fieldLabel(f)}
+                                                    v={displayValue(
+                                                        f,
+                                                        fields[f.key],
+                                                        lang,
+                                                        options?.sources,
+                                                        queryClient.getQueryData(requestFieldOptionsKey(type ?? '', f.key)),
+                                                    )}
+                                                />
+                                            ))}
+                                        {files.length > 0 && (
+                                            <ReviewRow k={t('req_attach_section')} v={t('req_attach_review').replace('{n}', fmtN(files.length))} />
+                                        )}
+                                        {/* Reason, full width */}
+                                        <div className="odd:bg-muted/30 px-4 py-2.5">
+                                            <div className="text-muted-foreground mb-1 text-xs">{t('req_field_reason')}</div>
+                                            <p className="text-sm whitespace-pre-wrap">{reason}</p>
+                                        </div>
+                                    </div>
+
+                                    {/* Files about to be sent */}
+                                    {files.length > 0 && (
+                                        <div className="mt-4">
+                                            <AttachmentList count={files.length} max={attachLimits.max_files}>
+                                                {files.map((f, i) => (
+                                                    <AttachmentRow key={i} name={f.name} size={f.size} mime={f.type} />
+                                                ))}
+                                            </AttachmentList>
+                                        </div>
+                                    )}
+
+                                    {/* Approval route */}
+                                    {selected?.workflow && (
+                                        <div className="mt-6">
+                                            <SectionLabel>{t('req_route_title')}</SectionLabel>
+                                            <div className="bg-muted/30 rounded-lg px-4 py-4">
+                                                <WorkflowStrip steps={selected.workflow.steps} />
+                                            </div>
+                                            {selected.workflow.auto_ticket && (
+                                                <p className="text-muted-foreground mt-2.5 flex items-center gap-2 text-xs">
+                                                    <Zap className="text-brand h-3.5 w-3.5 shrink-0" />
+                                                    {t('req_auto_ticket_note')}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </LockedFields>
                 </div>
 
                 {/* Footer */}

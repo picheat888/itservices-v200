@@ -12,7 +12,7 @@ import { cn } from '@/shared/lib/utils';
 import type { TicketCategory } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { ChoiceCard } from '@/shared/ui/choice-card';
-import { Dialog, DialogContent, DialogFooterBar, largeDialogContentClass } from '@/shared/ui/dialog';
+import { Dialog, DialogContent, DialogFooterBar, largeDialogContentClass, LockedFields } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { Textarea } from '@/shared/ui/textarea';
 import { AlertCircle, MessageSquarePlus, Send } from 'lucide-react';
@@ -144,14 +144,9 @@ export function CreateTicketDrawer({ open, onClose }: { open: boolean; onClose: 
                 />
 
                 {/* Two equal columns: left = describe the issue, right = reach-back + evidence. */}
-                <div
-                    className={cn(
-                        'grid flex-1 grid-cols-1 content-start gap-x-10 gap-y-6 overflow-y-auto border-t px-6 py-6 sm:grid-cols-2',
-                        lock.className,
-                    )}
-                >
-                    {/* The lock sits inside the scroller, so a long upload can still be scrolled to its progress bar */}
-                    <div {...lock} className="contents">
+                <div className="grid flex-1 grid-cols-1 content-start gap-x-10 gap-y-6 overflow-y-auto border-t px-6 py-6 sm:grid-cols-2">
+                    {/* The fade is on the fields only, so the upload bar stays bright while it runs */}
+                    <LockedFields lock={lock}>
                         <FormErrorBanner
                             message={created && formError.message ? `${t('ticket_open_files_pending')} ${formError.message}` : formError.message}
                             shakeKey={formError.shakeKey}
@@ -159,7 +154,7 @@ export function CreateTicketDrawer({ open, onClose }: { open: boolean; onClose: 
                         />
 
                         {/* LEFT: what's wrong */}
-                        <div className="space-y-6">
+                        <div className={cn('space-y-6', lock.className)}>
                             <section>
                                 <SectionLabel>
                                     {t('ticket_sec_type')} <span className="text-destructive">*</span>
@@ -235,7 +230,7 @@ export function CreateTicketDrawer({ open, onClose }: { open: boolean; onClose: 
 
                         {/* RIGHT: how to reach you + evidence */}
                         <div className="space-y-6">
-                            <section>
+                            <section className={lock.className}>
                                 <SectionLabel>
                                     {t('ticket_sec_contact')} <span className="text-destructive">*</span>
                                 </SectionLabel>
@@ -258,10 +253,12 @@ export function CreateTicketDrawer({ open, onClose }: { open: boolean; onClose: 
                             </section>
 
                             <section>
-                                <SectionLabel>{t('ticket_attach')}</SectionLabel>
-                                <p className="text-muted-foreground mb-3.5 text-xs">{t('ticket_attach_optional')}</p>
+                                <div className={lock.className}>
+                                    <SectionLabel>{t('ticket_attach')}</SectionLabel>
+                                    <p className="text-muted-foreground mb-3.5 text-xs">{t('ticket_attach_optional')}</p>
 
-                                <FileDropZone accept={ACCEPT_EXT} hint={t('ticket_attach_types')} compact={hasFiles} onPick={addFiles} />
+                                    <FileDropZone accept={ACCEPT_EXT} hint={t('ticket_attach_types')} compact={hasFiles} onPick={addFiles} />
+                                </div>
 
                                 {hasFiles && (
                                     <AttachmentList count={files.length} max={MAX_FILES} progressPct={uploading ? overallPct : undefined}>
@@ -271,9 +268,9 @@ export function CreateTicketDrawer({ open, onClose }: { open: boolean; onClose: 
                                                 name={f.name}
                                                 size={f.size}
                                                 mime={f.type}
-                                                // Remove only before the upload starts, never for a file already on the ticket
+                                                // Remove only before the save starts, never for a file already on the ticket
                                                 onRemove={
-                                                    uploading || i < savedFiles ? undefined : () => setFiles((prev) => prev.filter((_, j) => j !== i))
+                                                    pending || i < savedFiles ? undefined : () => setFiles((prev) => prev.filter((_, j) => j !== i))
                                                 }
                                             />
                                         ))}
@@ -281,7 +278,7 @@ export function CreateTicketDrawer({ open, onClose }: { open: boolean; onClose: 
                                 )}
                             </section>
                         </div>
-                    </div>
+                    </LockedFields>
                 </div>
 
                 {/* Footer: actions */}

@@ -17,7 +17,7 @@ import type { Employee, EmployeeOption } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { useConfirmEdit } from '@/shared/ui/confirm-dialog';
 import { DateInput } from '@/shared/ui/date-input';
-import { Dialog, DialogContent, DialogFooterBar, largeDialogContentClass } from '@/shared/ui/dialog';
+import { Dialog, DialogContent, DialogFooterBar, largeDialogContentClass, LockedFields } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { useUiStore } from '@/stores/ui';
 import { AlertTriangle, ArrowRight, Briefcase, Check, SquarePen, Upload, User, X } from 'lucide-react';
@@ -688,59 +688,60 @@ export function EditEmployeeDialog({
                         <>
                             {/* Two columns: left = who the person is, right = where they sit in the org. */}
                             <div
-                                {...lock}
                                 className={cn(
                                     'grid flex-1 grid-cols-1 content-start gap-x-10 gap-y-6 overflow-y-auto border-t px-6 py-6 sm:grid-cols-2',
                                     lock.className,
                                 )}
                             >
-                                <FormErrorBanner message={formError} shakeKey={formErrorCount} className="sm:col-span-2" />
+                                <LockedFields lock={lock}>
+                                    <FormErrorBanner message={formError} shakeKey={formErrorCount} className="sm:col-span-2" />
 
-                                {/* Manager-loop alert (inline, not a stacked dialog) */}
-                                {managerLoop && (
-                                    <div
-                                        role="alert"
-                                        className="flex items-start gap-2.5 rounded-md border border-amber-300 bg-amber-50 px-3.5 py-3 text-amber-800 sm:col-span-2 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300"
-                                    >
-                                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                                        <div className="flex-1">
-                                            <div className="text-sm font-semibold">{t('emp_manager_loop_title')}</div>
-                                            <div className="mt-0.5 text-xs leading-relaxed">{t('emp_manager_loop_body')}</div>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => setManagerLoop(false)}
-                                            aria-label={t('emp_understood')}
-                                            className="-mr-1 grid h-6 w-6 shrink-0 place-items-center rounded hover:bg-amber-100 dark:hover:bg-amber-900/40"
+                                    {/* Manager-loop alert (inline, not a stacked dialog) */}
+                                    {managerLoop && (
+                                        <div
+                                            role="alert"
+                                            className="flex items-start gap-2.5 rounded-md border border-amber-300 bg-amber-50 px-3.5 py-3 text-amber-800 sm:col-span-2 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300"
                                         >
-                                            <X className="h-3.5 w-3.5" />
-                                        </button>
-                                    </div>
-                                )}
+                                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                                            <div className="flex-1">
+                                                <div className="text-sm font-semibold">{t('emp_manager_loop_title')}</div>
+                                                <div className="mt-0.5 text-xs leading-relaxed">{t('emp_manager_loop_body')}</div>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => setManagerLoop(false)}
+                                                aria-label={t('emp_understood')}
+                                                className="-mr-1 grid h-6 w-6 shrink-0 place-items-center rounded hover:bg-amber-100 dark:hover:bg-amber-900/40"
+                                            >
+                                                <X className="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
+                                    )}
 
-                                {/* LEFT: personal info */}
-                                <section>
-                                    <SectionLabel>{t('emp_personal_info')}</SectionLabel>
-                                    <div className="flex flex-col gap-3.5">
-                                        {photoBlock}
-                                        {/* The code is the person's identifier, so it opens the block. */}
-                                        {codeField}
-                                        {nameFields}
-                                        {contactFields}
-                                    </div>
-                                </section>
+                                    {/* LEFT: personal info */}
+                                    <section>
+                                        <SectionLabel>{t('emp_personal_info')}</SectionLabel>
+                                        <div className="flex flex-col gap-3.5">
+                                            {photoBlock}
+                                            {/* The code is the person's identifier, so it opens the block. */}
+                                            {codeField}
+                                            {nameFields}
+                                            {contactFields}
+                                        </div>
+                                    </section>
 
-                                {/* RIGHT: employment */}
-                                <section>
-                                    <SectionLabel>{t('emp_v_employment')}</SectionLabel>
-                                    <div className="flex flex-col gap-3.5">
-                                        {departmentField}
-                                        {sectionField}
-                                        {positionField}
-                                        {managerField}
-                                        {joinedField}
-                                    </div>
-                                </section>
+                                    {/* RIGHT: employment */}
+                                    <section>
+                                        <SectionLabel>{t('emp_v_employment')}</SectionLabel>
+                                        <div className="flex flex-col gap-3.5">
+                                            {departmentField}
+                                            {sectionField}
+                                            {positionField}
+                                            {managerField}
+                                            {joinedField}
+                                        </div>
+                                    </section>
+                                </LockedFields>
                             </div>
 
                             {/* ── Footer ── */}

@@ -100,12 +100,9 @@ export function blockInputInside(id: string, before: Map<Element, string> = new 
     };
 }
 
-/** The element a lock with this id marks, or null when none is on the page. */
-function lockElement(id: string): Element | null {
-    for (const lock of document.querySelectorAll('[data-saving-lock]')) {
-        if (lock.getAttribute('data-saving-lock') === id) return lock;
-    }
-    return null;
+/** The elements a lock with this id marks: one, or one per part of a form that spreads the same lock twice. */
+function lockElements(id: string): Element[] {
+    return [...document.querySelectorAll('[data-saving-lock]')].filter((lock) => lock.getAttribute('data-saving-lock') === id);
 }
 
 /**
@@ -115,10 +112,11 @@ function lockElement(id: string): Element | null {
  * The form is looked up once, so a drag over the page does not search it on every event.
  */
 export function refuseDropOn(id: string): (event: Event) => void {
-    let lock: Element | null = null;
+    let locks: Element[] = [];
     return (event) => {
-        if (!lock?.isConnected) lock = lockElement(id);
-        const around = lock !== null && (event.target as Partial<Node> | null)?.contains?.(lock) === true;
+        if (locks.length === 0 || !locks.every((lock) => lock.isConnected)) locks = lockElements(id);
+        const target = event.target as Partial<Node> | null;
+        const around = locks.some((lock) => target?.contains?.(lock) === true);
         if (insideLock(event.target, id) || around) event.preventDefault();
     };
 }
@@ -138,8 +136,14 @@ export function rememberValuesInside(id: string, values: Map<Element, string>): 
  * save this lock saw: a Saved flag left over from the last time the form was open locks nothing.
  * A save started from a text field locks without taking its focus (keepsFieldFocus). Otherwise locking
  * takes focus from the focused field, so when the lock lifts and nothing else has taken focus, it gets it back.
+ * `scrollsInside` (the fields hold a list that scrolls) always locks without `inert`, which would stop that
+ * list scrolling; blockInputInside keeps the fields still instead.
  */
-export function useSavingLock(saving: boolean, held = false): SavingLockProps & { 'data-saving-lock': string } {
+export function useSavingLock(
+    saving: boolean,
+    held = false,
+    { scrollsInside = false }: { scrollsInside?: boolean } = {},
+): SavingLockProps & { 'data-saving-lock': string } {
     const id = useId();
     const [afterSave, setAfterSave] = useState(saving);
     const nextAfterSave = followsSave(afterSave, saving, held);
@@ -152,7 +156,7 @@ export function useSavingLock(saving: boolean, held = false): SavingLockProps & 
         wasLocked,
         locked,
         keptFocus,
-        () => isTextEntry(document.activeElement) && insideLock(document.activeElement, id),
+        () => scrollsInside || (isTextEntry(document.activeElement) && insideLock(document.activeElement, id)),
     );
     if (wasLocked !== locked) setWasLocked(locked);
     if (keptFocus !== keepsFocus) setKeptFocus(keepsFocus);

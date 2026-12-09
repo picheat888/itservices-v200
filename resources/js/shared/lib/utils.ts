@@ -43,6 +43,21 @@ export function focusFirstError(errors: Record<string, string>) {
     }, 0);
 }
 
+/** Whether a class styles an element's own children (spacing, dividers, child variants), which sit one level down under LockedFields. */
+function stylesChildren(c: string): boolean {
+    const utility = c.slice(c.lastIndexOf(':') + 1).replace(/^!/, '');
+    return utility.startsWith('space-y-') || utility.startsWith('divide-') || c.startsWith('*:') || c.startsWith('[&>');
+}
+
+/** Splits a class list into the classes aimed at the fields and the rest, for a scroller whose fields sit one level down (see LockedFields). */
+export function splitSpacing(className: string | undefined): { spacing: string; layout: string } {
+    const classes = (className ?? '').split(/\s+/).filter(Boolean);
+    return {
+        spacing: classes.filter(stylesChildren).join(' '),
+        layout: classes.filter((c) => !stylesChildren(c)).join(' '),
+    };
+}
+
 /** How long a focus asked for on a locked field waits for the lock to lift before it is dropped. */
 export const UNLOCK_WAIT_MS = 10_000;
 
