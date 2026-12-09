@@ -197,3 +197,15 @@ test('the SLA rules card spells its targets out, as they sit in sentences; table
         assert.doesNotMatch(src, /'rep_rs_(hours|minutes)_(business|calendar)'/, `${card} rules card uses the short words`);
     }
 });
+
+test("the SLA reports' total rows and rules card read short and alike", () => {
+    assert.equal(en.rep_rs_total_row, 'Total {n} types');
+    assert.equal(en.rep_rs_total_row_one, 'Total {n} type');
+    assert.equal(en.rep_ms_total_row, 'Total {n} groups');
+    assert.equal(en.rep_ms_total_row_one, 'Total {n} group');
+    assert.equal(en.rep_rs_rule_take_desc, 'Within {t} after opening, for every case');
+    assert.equal(en.rep_ms_rule_take_desc, 'Within {t} after opening, for every case, as priority is set on taking');
+    // A minute target reads as one word in Thai, as วันทำการ does; only the abbreviation ชม. takes a space
+    assert.equal(th.rep_rs_minutes_business, '{n} นาทีทำการ');
+    assert.equal(th.rep_rs_rule_minutes_business, '{n} นาทีทำการ');
+});

@@ -131,7 +131,7 @@ class TicketSlaTargetReportTest extends TestCase
         $this->assertStringContainsString('<div class="note">เป้า 2 ชม. ทำการ</div>', $html);
         $this->assertStringContainsString('เป้าใต้ผล ทัน/ไม่ทัน', $html);
         // New rules move the targets of cases still open, but a take that already happened keeps its target
-        $this->assertStringContainsString('ถ้าแก้เกณฑ์ SLA ภายหลัง เคสที่ปิดแล้วยังแสดงเป้าเดิม ส่วนเคสที่ยังไม่ปิดจะเปลี่ยนเป็นเป้าใหม่ ยกเว้นเป้ารับเคสของเคสที่มีคนรับแล้ว', $html);
+        $this->assertStringContainsString('เป้าใต้ผล ทัน/ไม่ทัน คือเป้าที่ใช้วัดเคสนั้น ถ้าแก้เกณฑ์ภายหลัง เคสที่ยังไม่ปิดจะใช้เป้าใหม่ ยกเว้นเป้ารับเคสที่รับไปแล้ว', $html);
         $this->assertStringNotContainsString('เคสเก่ายังวัดด้วยเป้าเดิม', $html);
     }
 
@@ -142,7 +142,7 @@ class TicketSlaTargetReportTest extends TestCase
         TicketSla::flush();
         $case = $this->closedHighCase();
 
-        $this->assertSame('เป้า 90 นาที ทำการ', $this->column('tickets.manual_sla', 'take_sla')->noteExport($case));
+        $this->assertSame('เป้า 90 นาทีทำการ', $this->column('tickets.manual_sla', 'take_sla')->noteExport($case));
         $this->assertSame('เป้า 240 ชม.', $this->column('tickets.manual_sla', 'close_sla')->noteExport($case));
     }
 
@@ -196,8 +196,7 @@ class TicketSlaTargetReportTest extends TestCase
         ])->render();
 
         $this->assertMatchesRegularExpression('/ทัน SLA<div class="note">เป้า 8 ชม\. ทำการ<\/div>/u', $html);
-        $this->assertStringContainsString('เป้าใต้ผล SLA คือเป้าที่ใช้วัดเคสนั้น', $html);
-        $this->assertStringContainsString('ถ้าแก้เกณฑ์ SLA ภายหลัง เคสที่ปิดแล้วยังแสดงเป้าเดิม ส่วนเคสที่ยังไม่ปิดจะเปลี่ยนเป็นเป้าใหม่', $html);
+        $this->assertStringContainsString('เป้าใต้ผล SLA คือเป้ารับเคสระหว่างรอคนรับ หรือเป้าปิดเคสหลังมีคนรับ ถ้าแก้เกณฑ์ภายหลัง เคสที่ยังไม่ปิดจะใช้เป้าใหม่', $html);
         $this->assertStringNotContainsString('เคสเก่ายังวัดด้วยเป้าเดิม', $html);
     }
 

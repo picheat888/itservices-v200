@@ -53,7 +53,7 @@ final class TicketSlaTargetText
         return TicketMetrics::waitingToBeTaken($ticket) ? self::take($ticket) : self::close($ticket);
     }
 
-    /** "เป้า 2 ชม. ทำการ", or "เป้า 90 นาที ทำการ" when it is not whole hours; null when the case stores none. */
+    /** "เป้า 2 ชม. ทำการ", or "เป้า 90 นาทีทำการ" when it is not whole hours; null when the case stores none. */
     public static function take(Ticket $ticket): ?string
     {
         $minutes = $ticket->sla_response_minutes;
@@ -61,7 +61,7 @@ final class TicketSlaTargetText
             return null;
         }
 
-        return $minutes % 60 === 0 ? 'เป้า '.intdiv($minutes, 60).' ชม. ทำการ' : "เป้า {$minutes} นาที ทำการ";
+        return $minutes % 60 === 0 ? 'เป้า '.intdiv($minutes, 60).' ชม. ทำการ' : "เป้า {$minutes} นาทีทำการ";
     }
 
     /** "เป้า 8 ชม. ทำการ" on working hours, "เป้า 240 ชม." non-stop; null when the case stores none. */

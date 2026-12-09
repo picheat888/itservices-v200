@@ -13,7 +13,7 @@ const read = (rel: string) => readFileSync(join(import.meta.dirname, '../../reso
 
 test('a take target reads in hours when whole, in minutes otherwise', () => {
     assert.equal(slaTargetLine({ minutes: 120 }, tTh, String), 'เป้า 2 ชม. ทำการ');
-    assert.equal(slaTargetLine({ minutes: 90 }, tTh, String), 'เป้า 90 นาที ทำการ');
+    assert.equal(slaTargetLine({ minutes: 90 }, tTh, String), 'เป้า 90 นาทีทำการ');
     assert.equal(slaTargetLine({ minutes: 120 }, tEn, String), 'Target 2 working hrs');
     assert.equal(slaTargetLine({ minutes: 60 }, tEn, String), 'Target 1 working hr');
     assert.equal(

@@ -161,7 +161,7 @@ class TicketRequestSlaReport extends TabularReport
     public function countingNotes(array $filters): array
     {
         return [...parent::countingNotes($filters), 'เป้าปิดทัน SLA '.TicketSla::goalPercent().'% ตามที่ตั้งในหน้าตั้งค่า SLA กำหนดรับเคสและปิดเคสนับตามเวลาทำการที่ตั้งไว้ในหน้าเดียวกัน',
-            'เป้าใต้ผล ทัน/ไม่ทัน คือเป้าที่ใช้วัดเคสนั้นตอนเคสยังเปิดอยู่ ถ้าแก้เกณฑ์ SLA ภายหลัง เคสที่ปิดแล้วยังแสดงเป้าเดิม ส่วนเคสที่ยังไม่ปิดจะเปลี่ยนเป็นเป้าใหม่ ยกเว้นเป้ารับเคสของเคสที่มีคนรับแล้ว'];
+            'เป้าใต้ผล ทัน/ไม่ทัน คือเป้าที่ใช้วัดเคสนั้น ถ้าแก้เกณฑ์ภายหลัง เคสที่ยังไม่ปิดจะใช้เป้าใหม่ ยกเว้นเป้ารับเคสที่รับไปแล้ว'];
     }
 
     public function summary(Builder $query, array $filters): array
