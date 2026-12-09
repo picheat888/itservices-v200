@@ -347,8 +347,7 @@ export type ChartTone =
     // The Ticket & SLA overview (app.css --chart-soft-blue / --chart-pair-*): its blue, and the department
     // card's complementary pairs — blue ↔ orange, green ↔ rose — plus violet.
     | 'soft-blue'
-    // The same meanings as the base tones, one step lighter (Tailwind 400) — the reports moved to the
-    // overview's soft look (assets by status and department, backlog, SLA of tickets from requests).
+    // The base tones one step lighter (Tailwind 400), for the soft-look reports (assets by status and department, backlog, SLA of tickets from requests)
     | 'soft-green'
     | 'soft-red'
     | 'soft-amber'
