@@ -42,6 +42,9 @@ const PAGE_KEYS = [
     'rep_rs_hours_business',
     'rep_rs_hours_calendar',
     'rep_rs_minutes_business',
+    'rep_rs_rule_hours_business',
+    'rep_rs_rule_hours_calendar',
+    'rep_rs_rule_minutes_business',
     'rep_rs_total_row',
     'rep_ms_total_row',
     'rep_wty_next',
@@ -170,4 +173,27 @@ test('an SLA target in hours reads "hrs" in English wherever it shows: reports, 
         set_sla_approx_hours_one: '≈ {n} working hr',
     };
     for (const [key, words] of Object.entries(short)) assert.equal(en[key], words, key);
+});
+
+test('the SLA rules card spells its targets out, as they sit in sentences; tables and the Ticket drawer keep the short words', () => {
+    const full = {
+        rep_rs_rule_hours_business: '{n} working hours',
+        rep_rs_rule_hours_business_one: '{n} working hour',
+        rep_rs_rule_hours_calendar: '{n} hours',
+        rep_rs_rule_hours_calendar_one: '{n} hour',
+        rep_rs_rule_minutes_business: '{n} working minutes',
+        rep_rs_rule_minutes_business_one: '{n} working minute',
+    };
+    for (const [key, words] of Object.entries(full)) assert.equal(en[key], words, key);
+    // Thai is short in both places, as "ชม." reads naturally in a sentence too
+    assert.equal(th.rep_rs_rule_hours_business, th.rep_rs_hours_business);
+    assert.equal(th.rep_rs_rule_hours_calendar, th.rep_rs_hours_calendar);
+    assert.equal(th.rep_rs_rule_minutes_business, th.rep_rs_minutes_business);
+    assert.equal(th.ticket_sla_target_hours, '{n} ชม. ทำการ');
+    assert.equal(th.ticket_sla_target_hours_calendar, '{n} ชม. (นับต่อเนื่อง)');
+
+    for (const card of ['request-sla-cards.tsx', 'manual-sla-cards.tsx']) {
+        const src = readFileSync(join(root, 'resources/js/modules/report/components', card), 'utf8');
+        assert.doesNotMatch(src, /'rep_rs_(hours|minutes)_(business|calendar)'/, `${card} rules card uses the short words`);
+    }
 });

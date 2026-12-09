@@ -328,7 +328,9 @@ function RulesCard({ rules }: { rules: ManualSlaBreakdown['rules'] }) {
     const canOpen = useCanOpen();
     const minutes = rules.response_minutes;
     const response =
-        minutes % 60 === 0 ? countText(t, 'rep_rs_hours_business', fmtN(minutes / 60)) : countText(t, 'rep_rs_minutes_business', fmtN(minutes));
+        minutes % 60 === 0
+            ? countText(t, 'rep_rs_rule_hours_business', fmtN(minutes / 60))
+            : countText(t, 'rep_rs_rule_minutes_business', fmtN(minutes));
     const hours = rules.hours;
     const window = t(hours.break_start && hours.break_end ? 'rep_ms_rule_hours_break' : 'rep_ms_rule_hours_plain')
         .replace('{days}', daysText(hours.days, t))

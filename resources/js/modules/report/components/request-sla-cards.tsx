@@ -319,9 +319,9 @@ function OpenCard({ data }: { data: RequestSlaBreakdown }) {
     );
 }
 
-/** "24 ชม. ทำการ" / "24 ชม." — a target in its own clock. */
+/** "24 ชม. ทำการ" / "24 ชม." — a target in its own clock, in the rules card's words (full in English, as they sit in sentences). */
 export function targetText(t: T, hours: number, clock: 'business' | 'calendar' | null): string {
-    return countText(t, clock === 'calendar' ? 'rep_rs_hours_calendar' : 'rep_rs_hours_business', formatLiveNumber(hours));
+    return countText(t, clock === 'calendar' ? 'rep_rs_rule_hours_calendar' : 'rep_rs_rule_hours_business', formatLiveNumber(hours));
 }
 
 function RulesCard({ rules }: { rules: RequestSlaBreakdown['rules'] }) {
@@ -330,7 +330,9 @@ function RulesCard({ rules }: { rules: RequestSlaBreakdown['rules'] }) {
     const canOpen = useCanOpen();
     const minutes = rules.response_minutes;
     const response =
-        minutes % 60 === 0 ? countText(t, 'rep_rs_hours_business', fmtN(minutes / 60)) : countText(t, 'rep_rs_minutes_business', fmtN(minutes));
+        minutes % 60 === 0
+            ? countText(t, 'rep_rs_rule_hours_business', fmtN(minutes / 60))
+            : countText(t, 'rep_rs_rule_minutes_business', fmtN(minutes));
     // One sentence when every type shares a target; otherwise types grouped by target, most shared first
     const targets = rules.resolve.map((r) => (r.hours === null ? t('rep_rs_by_priority') : targetText(t, r.hours, r.clock)));
     const same = new Set(targets).size === 1 && rules.resolve[0]?.hours !== null;
