@@ -100,35 +100,36 @@ export function blockInputInside(id: string, before: Map<Element, string> = new 
     };
 }
 
-/** Whether `target` holds the element a lock with this id marks. */
-function holdsLock(target: EventTarget | null, id: string): boolean {
-    const el = target as Partial<Element> | null;
-    if (!el?.querySelectorAll) return false;
-    for (const lock of el.querySelectorAll('[data-saving-lock]')) {
-        if (lock.getAttribute('data-saving-lock') === id) return true;
+/** The element a lock with this id marks, or null when none is on the page. */
+function lockElement(id: string): Element | null {
+    for (const lock of document.querySelectorAll('[data-saving-lock]')) {
+        if (lock.getAttribute('data-saving-lock') === id) return lock;
     }
-    return false;
+    return null;
 }
 
 /**
  * A window capture listener for dragover and drop while a lock is on. An inert form is skipped as a
  * drop target, so a file dropped on its drop zone lands on an element around it, which has no handler,
  * and the browser would open the file. Refused here, on the form or around it, the drop does nothing.
+ * The form is looked up once, so a drag over the page does not search it on every event.
  */
 export function refuseDropOn(id: string): (event: Event) => void {
+    let lock: Element | null = null;
     return (event) => {
-        if (insideLock(event.target, id) || holdsLock(event.target, id)) event.preventDefault();
+        if (!lock?.isConnected) lock = lockElement(id);
+        const around = lock !== null && (event.target as Partial<Node> | null)?.contains?.(lock) === true;
+        if (insideLock(event.target, id) || around) event.preventDefault();
     };
 }
 
-/** What every field inside the lock with this id holds now, for blockInputInside to put back. */
-function valuesInside(id: string): Map<Element, string> {
-    const values = new Map<Element, string>();
+/** Fills `values` with what every field inside the lock with this id holds now, for blockInputInside to put back. */
+export function rememberValuesInside(id: string, values: Map<Element, string>): void {
+    values.clear();
     for (const lock of document.querySelectorAll('[data-saving-lock]')) {
         if (lock.getAttribute('data-saving-lock') !== id) continue;
         for (const field of lock.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')) values.set(field, field.value);
     }
-    return values;
 }
 
 /**
@@ -158,6 +159,7 @@ export function useSavingLock(saving: boolean, held = false): SavingLockProps & 
 
     const [faded, setFaded] = useState(false);
     const focusedAtLock = useRef<Element | null>(null);
+    const valuesNow = useRef(new Map<Element, string>());
 
     useEffect(() => {
         if (!saving) return;
@@ -168,9 +170,14 @@ export function useSavingLock(saving: boolean, held = false): SavingLockProps & 
         };
     }, [saving]);
 
+    // Read after every commit while a field keeps focus, so a stray input goes back to what the form shows now
+    useLayoutEffect(() => {
+        if (keepsFocus) rememberValuesInside(id, valuesNow.current);
+    });
+
     useLayoutEffect(() => {
         if (!keepsFocus) return;
-        const block = blockInputInside(id, valuesInside(id));
+        const block = blockInputInside(id, valuesNow.current);
         for (const type of BLOCKED_EVENTS) window.addEventListener(type, block, true);
         return () => {
             for (const type of BLOCKED_EVENTS) window.removeEventListener(type, block, true);

@@ -10,6 +10,7 @@ import {
     isTextEntry,
     keepsFieldFocus,
     refuseDropOn,
+    rememberValuesInside,
     SAVING_FADE_DELAY_MS,
     savingLockProps,
 } from '../../resources/js/shared/hooks/use-saving-lock.ts';
@@ -175,16 +176,51 @@ test('while a field keeps focus, nothing in its form can be typed, pasted, dropp
     }
 });
 
-test('a file dropped on a locked form is refused, not opened by the browser', () => {
-    const lockEl = { getAttribute: (name: string) => (name === 'data-saving-lock' ? 'f1' : null), parentElement: null };
-    const inside = { getAttribute: () => null, parentElement: lockEl };
+test('a stray input during the Saved hold goes back to what the form shows now, not to the text that was sent', (t) => {
+    const lock = { getAttribute: (name: string) => (name === 'data-saving-lock' ? 'f1' : null), parentElement: null, querySelectorAll: () => fields };
+    const field = { value: 'Dell  ', getAttribute: () => null, parentElement: lock };
+    let fields: unknown[] = [field];
+    const realDocument = globalThis.document;
+    t.after(() => {
+        globalThis.document = realDocument;
+    });
+    globalThis.document = { querySelectorAll: () => [lock] } as unknown as Document;
+
+    const values = new Map<Element, string>();
+    rememberValuesInside('f1', values); // as the lock starts
+    field.value = 'Dell'; // the form takes the server's cleaned text while Saved shows
+    rememberValuesInside('f1', values); // the commit after it
+    field.value = 'Dellx'; // an IME or autofill slips in
+    blockInputInside('f1', values)({ type: 'input', target: field, preventDefault: () => {}, stopPropagation: () => {} } as unknown as Event);
+    assert.equal(field.value, 'Dell');
+
+    fields = [];
+    rememberValuesInside('f1', values);
+    assert.equal(values.size, 0, 'a field no longer in the form is forgotten');
+});
+
+test('a file dropped on a locked form is refused, not opened by the browser', (t) => {
+    const lockEl = { getAttribute: (name: string) => (name === 'data-saving-lock' ? 'f1' : null), parentElement: null, isConnected: true };
+    const inside = { getAttribute: () => null, parentElement: lockEl, contains: () => false };
     // An inert form is skipped as a drop target, so the event lands on an element around it
-    const around = { getAttribute: () => null, parentElement: null, querySelectorAll: () => [lockEl] };
-    const elsewhere = { getAttribute: () => null, parentElement: null, querySelectorAll: () => [] };
+    const around = { getAttribute: () => null, parentElement: null, contains: (el: unknown) => el === lockEl };
+    const elsewhere = { getAttribute: () => null, parentElement: null, contains: () => false };
+    let lookups = 0;
+    const realDocument = globalThis.document;
+    t.after(() => {
+        globalThis.document = realDocument;
+    });
+    globalThis.document = {
+        querySelectorAll: () => {
+            lookups++;
+            return [lockEl];
+        },
+    } as unknown as Document;
+    const refuse = refuseDropOn('f1');
     const fire = (type: string, target: unknown) => {
         const seen = { prevented: false, stopped: false };
         const event = { type, target, preventDefault: () => (seen.prevented = true), stopPropagation: () => (seen.stopped = true) };
-        refuseDropOn('f1')(event as unknown as Event);
+        refuse(event as unknown as Event);
         return seen;
     };
     for (const type of ['dragover', 'drop']) {
@@ -192,6 +228,8 @@ test('a file dropped on a locked form is refused, not opened by the browser', ()
         assert.deepEqual(fire(type, around), { prevented: true, stopped: false }, `${type} around`);
         assert.deepEqual(fire(type, elsewhere), { prevented: false, stopped: false }, `${type} elsewhere`);
     }
+    // The form is looked up once for the lock, not searched for on every drag event over the page
+    assert.equal(lookups, 1);
 
     const hook = read('shared/hooks/use-saving-lock.ts');
     assert.match(hook, /if \(!locked\) return;\s*const refuse = refuseDropOn\(id\);/);
@@ -202,7 +240,9 @@ test('a file dropped on a locked form is refused, not opened by the browser', ()
 test('the hook marks its fields and listens for that input only while a field keeps focus', () => {
     const hook = read('shared/hooks/use-saving-lock.ts');
     assert.match(hook, /'data-saving-lock': id/);
-    assert.match(hook, /if \(!keepsFocus\) return;\s*const block = blockInputInside\(id, valuesInside\(id\)\);/);
+    assert.match(hook, /if \(!keepsFocus\) return;\s*const block = blockInputInside\(id, valuesNow\.current\);/);
+    // Read again after every commit while a field keeps focus, so a value the form sets meanwhile is the one put back
+    assert.match(hook, /useLayoutEffect\(\(\) => \{\s*if \(keepsFocus\) rememberValuesInside\(id, valuesNow\.current\);\s*\}\);/);
     assert.match(hook, /window\.addEventListener\(type, block, true\)/);
     assert.match(hook, /window\.removeEventListener\(type, block, true\)/);
 });
