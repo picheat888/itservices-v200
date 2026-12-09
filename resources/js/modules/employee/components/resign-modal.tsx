@@ -6,6 +6,7 @@ import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { hasFieldError, refusalText } from '@/shared/lib/api-errors';
 import { localName, localPair } from '@/shared/lib/local-name';
 import { cn, focusFirstError } from '@/shared/lib/utils';
@@ -113,6 +114,7 @@ export function ResignModal({ employee, onClose, onDone }: { employee: Employee 
     const safePage = Math.min(page, pageCount);
     const start = (safePage - 1) * ASSETS_PER_PAGE;
     const pageRows = heldAssets.slice(start, start + ASSETS_PER_PAGE);
+    const lock = useSavingLock(resign.isPending);
 
     return (
         <Dialog open={!!employee} onOpenChange={(o) => !o && guardClose(onClose)}>
@@ -129,7 +131,7 @@ export function ResignModal({ employee, onClose, onDone }: { employee: Employee 
                 />
 
                 {/* Body: the only scroll container */}
-                <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-t px-6 py-6">
+                <div {...lock} className={cn('flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-t px-6 py-6', lock.className)}>
                     <div className="flex items-center gap-2.5 rounded-lg bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-700 dark:text-amber-400">
                         <AlertTriangle className="h-4 w-4 shrink-0" />
                         <span>{t('resign_warn')}</span>

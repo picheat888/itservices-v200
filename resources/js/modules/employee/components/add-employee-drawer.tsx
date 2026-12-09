@@ -5,6 +5,7 @@ import { SearchableSelect, type SearchOption } from '@/shared/components/searcha
 import { UserAvatar } from '@/shared/components/user-avatar';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSelectRefresh, type SelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { localLabel, localName } from '@/shared/lib/local-name';
 import { cn, focusFirstError, isEmail } from '@/shared/lib/utils';
@@ -445,6 +446,7 @@ export function AddEmployeeDrawer({ open, onClose }: { open: boolean; onClose: (
     };
 
     const typedName = `${form.firstName} ${form.lastName}`.trim();
+    const lock = useSavingLock(create.isPending);
 
     return (
         <Dialog open={open} onOpenChange={(o) => !o && guardClose(onClose)}>
@@ -527,7 +529,7 @@ export function AddEmployeeDrawer({ open, onClose }: { open: boolean; onClose: (
                 </div>
 
                 {/* Body — only this scrolls */}
-                <div className="flex-1 overflow-y-auto px-6 py-7">
+                <div {...lock} className={cn('flex-1 overflow-y-auto px-6 py-7', lock.className)}>
                     <div key={step} className="animate-in fade-in-0 slide-in-from-bottom-2 mx-auto w-full max-w-[860px] space-y-6 duration-300">
                         <FormErrorBanner message={formError} shakeKey={formErrorCount} />
 

@@ -14,6 +14,7 @@ import { FocusDialogHeader } from '@/shared/components/dialog-header';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { refusalText } from '@/shared/lib/api-errors';
 import { cn } from '@/shared/lib/utils';
@@ -205,6 +206,7 @@ export function ScheduleReportDialog({
     const formatLabelId = `${ids}-format`;
     const recipientsInputId = `${ids}-recipients`;
     const recipientsNoteId = `${ids}-recipients-note`;
+    const lock = useSavingLock(isPending);
 
     const formatChoices: Record<ExportFormat, { title: string; tone: string }> = {
         xlsx: { title: t('rep_export_xlsx'), tone: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' },
@@ -221,7 +223,7 @@ export function ScheduleReportDialog({
                     subtitle={subtitle}
                     srDescription={t('rep_schedule_eyebrow')}
                 />
-                <div className="min-h-0 flex-1 overflow-y-auto py-4">
+                <div {...lock} className={cn('min-h-0 flex-1 overflow-y-auto py-4', lock.className)}>
                     <div className="space-y-5 px-6 pb-2">
                         <div className="space-y-2">
                             <div id={frequencyLabelId} className="text-muted-foreground text-xs font-semibold">

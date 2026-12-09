@@ -72,7 +72,7 @@ export function ContractCancelDialog({ contract, onClose, onDone }: { contract: 
                     srDescription={named ? `${named.name} ${named.code}` : undefined}
                 />
 
-                <DialogBody>
+                <DialogBody locked={cancel.isPending}>
                     <FormErrorBanner message={serverError} shakeKey={serverErrorCount} />
 
                     <Field label={t('contract_cancel_reason')} required error={error}>

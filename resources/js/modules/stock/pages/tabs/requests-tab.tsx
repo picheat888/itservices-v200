@@ -579,7 +579,7 @@ export function RequestsTab({
                                 code={fulfillReq ? requestNo(fulfillReq) : undefined}
                                 srDescription={t('stock_fulfill_desc')}
                             />
-                            <DialogBody>
+                            <DialogBody locked={fulfill.isPending}>
                                 {fulfillReq && (
                                     <div className="space-y-4">
                                         <div className="border-border rounded-lg border p-3">

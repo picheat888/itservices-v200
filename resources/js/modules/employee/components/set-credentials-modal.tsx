@@ -192,7 +192,7 @@ export function SetCredentialsModal({ employee, onClose }: { employee: Employee 
                             void handleSubmit();
                         }}
                     >
-                        <DialogBody>
+                        <DialogBody locked={setCredentials.isPending} held={saved}>
                             <FormErrorBanner message={formError} shakeKey={formErrorCount} />
 
                             {/* Install has no default role: no account can be created */}

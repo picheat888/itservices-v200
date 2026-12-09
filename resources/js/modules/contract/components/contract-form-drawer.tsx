@@ -14,6 +14,7 @@ import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { FRESH_LIST } from '@/shared/lib/freshness';
@@ -185,8 +186,7 @@ export function ContractFormDrawer({
     // Reference total the admin can check against or click to fill; the saved total is what they type
     const totalValueEstimate = contractTotalEstimate(Number(form.value), form.start_date, form.end_date, form.billing_cycle);
 
-    // Attachments: already-saved files (with pending removals) + newly picked files
-    // not yet uploaded. Both are applied when the form is saved.
+    // Attachments: saved files (with pending removals) and picked files not yet uploaded; Save applies both
     const [existing, setExisting] = useState<ContractAttachment[]>([]);
     const [removedIds, setRemovedIds] = useState<number[]>([]);
     const [pending, setPending] = useState<File[]>([]);
@@ -200,8 +200,7 @@ export function ContractFormDrawer({
     const removedDone = useRef(new Set<number>());
 
     const vendorOptions = useMemo(() => {
-        // Value is the vendor id (FK); only the label follows the active language so
-        // the Thai name surfaces.
+        // Value is the vendor id; only the label follows the language
         return (vendors as Vendor[]).map((v) => ({
             value: String(v.id),
             label: localName(v, lang),
@@ -249,8 +248,7 @@ export function ContractFormDrawer({
     // Only hardware contracts can hold assets — the whole "link assets" step keys off this.
     const isHardware = form.type === 'hardware';
 
-    // Linked-assets picker: loaded only for hardware contracts (the only type that can link assets).
-    // Searched and paged on the server; ticks live in form.asset_ids, so they survive paging
+    // Linked-assets picker (hardware only), searched and paged on the server; ticks live in form.asset_ids
     const [assetSearch, setAssetSearch] = useState('');
     const assetQueryText = useDebouncedSearch(assetSearch);
     // The page belongs to the search it was turned on, so a new search starts on page 1 in the same request
@@ -321,8 +319,7 @@ export function ContractFormDrawer({
         return e;
     };
 
-    // Navigate to a target step. Going back is always allowed; going forward (incl. via the
-    // stepper icons) must pass the required-field validation of every step in between.
+    // Back is always allowed; forward (also from the stepper) must pass every step in between
     const goToStep = (target: number) => {
         const clamped = Math.max(0, Math.min(target, LAST_STEP));
         if (clamped <= step) {
@@ -441,6 +438,7 @@ export function ContractFormDrawer({
     };
 
     const saving = create.isPending || update.isPending || uploadAttachments.isPending || deleteAttachment.isPending;
+    const lock = useSavingLock(saving, saveState === 'done');
     // Asset links compare as a set — unticking then re-ticking only reorders them.
     const comparable = (f: FormState) => JSON.stringify({ ...f, asset_ids: [...f.asset_ids].sort((a, b) => a - b) });
     const isDirty = comparable(form) !== comparable(base) || removedIds.length > 0 || pending.length > 0;
@@ -521,7 +519,7 @@ export function ContractFormDrawer({
                 </div>
 
                 {/* Body — only this scrolls */}
-                <div className="flex-1 overflow-y-auto px-6 py-7">
+                <div {...lock} className={cn('flex-1 overflow-y-auto px-6 py-7', lock.className)}>
                     <FormErrorBanner message={formError} shakeKey={formErrorCount} className="mx-auto mb-4 w-full max-w-[820px]" />
                     <div key={step} className="animate-in fade-in-0 slide-in-from-bottom-2 duration-300">
                         {/* ── Step 1 · Type ───────────────────────────── */}
@@ -532,8 +530,7 @@ export function ContractFormDrawer({
                                 </p>
                                 <h2 className="text-xl font-extrabold tracking-tight">{t('contract_type')}</h2>
                                 <p className="text-muted-foreground mt-1 mb-6 text-sm">{t('contract_step_type_sub')}</p>
-                                {/* A hardware contract holding assets that already came back (returned or written
-                                    off) stays hardware: they cannot be unlinked, which another type would need. */}
+                                {/* A hardware contract with assets already back (returned or written off) stays hardware */}
                                 {typeLocked && (
                                     <p className="text-muted-foreground -mt-3 mb-4 flex items-center gap-1.5 text-xs">
                                         <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -840,8 +837,7 @@ export function ContractFormDrawer({
                                                 ) : (
                                                     filteredAssets.map((a) => {
                                                         const checked = form.asset_ids.includes(a.id);
-                                                        // A written-off asset already on this contract stays on it (the server
-                                                        // refuses to unlink it): it is the contract's record of what came back.
+                                                        // A written-off asset on this contract stays linked: the server refuses to unlink it
                                                         const locked = checked && a.status === 'writeoff';
                                                         return (
                                                             <div

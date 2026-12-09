@@ -27,6 +27,22 @@ function tsxFiles(dir: string): string[] {
     });
 }
 
+/** Forms that guard their edits and send a save, but whose fields are locked outside their own file. */
+const LOCKED_ELSEWHERE: Record<string, string> = {
+    'modules/asset/components/import/asset-import-dialog.tsx': 'the import runs from ImportSummaryStep, which locks',
+    'modules/auth/components/change-password-dialog.tsx': 'PasswordForm holds the fields and locks them',
+    'modules/employee/components/manage-credentials-modal.tsx': "each save runs as the confirm alert's action, which covers the form until it ends",
+};
+
+/** Every form that saves: one with a Save button, or one with a plain button that guards its edits and sends a request. */
+function savingForms(): string[] {
+    return tsxFiles('modules').filter((file) => {
+        const src = read(file);
+        if (src.includes('<SaveButton')) return true;
+        return src.includes('useDiscardGuard(') && /isPending|mutateAsync\(|\.mutate\(/.test(src) && !(file in LOCKED_ELSEWHERE);
+    });
+}
+
 test('a locked form takes no input at once, and fades only once the save runs long', () => {
     assert.deepEqual(savingLockProps(false, false), { inert: undefined, 'aria-busy': undefined, className: undefined });
 
@@ -275,8 +291,7 @@ test('a focus asked for while the form is still locked waits until the lock lift
 test('focusFirstError waits for the lock, and no form focuses a field straight from a failed save', () => {
     assert.match(read('shared/lib/utils.ts'), /if \(!field\) return;\s*whenUnlocked\(field, \(\) => \{/);
 
-    const forms = tsxFiles('modules').filter((file) => read(file).includes('<SaveButton'));
-    const direct = forms.flatMap((file) => {
+    const direct = savingForms().flatMap((file) => {
         const lines = read(file).split('\n');
         return lines.flatMap((line, i) => {
             const open = line.match(/^(\s*)\} catch \(/);
@@ -289,12 +304,28 @@ test('focusFirstError waits for the lock, and no form focuses a field straight f
     assert.deepEqual(direct, []);
 });
 
-test('every form with a Save button locks its fields while saving', () => {
-    const forms = tsxFiles('modules').filter((file) => read(file).includes('<SaveButton'));
+test('every form that saves locks its fields while saving, with a Save button or a plain one', () => {
+    const forms = savingForms();
     assert.ok(forms.length >= 50, `found ${forms.length} forms`);
+    // Plain-button forms are in the list too, not just the SaveButton ones
+    assert.ok(forms.includes('modules/employee/components/add-employee-drawer.tsx'));
     const unlocked = forms.filter((file) => {
         const src = read(file);
         return !/<DialogBody[^>]*\slocked=\{/.test(src) && !src.includes('useSavingLock(');
     });
     assert.deepEqual(unlocked, []);
+});
+
+test('a form left out because it locks elsewhere really is locked there', () => {
+    const locks = /useSavingLock\(|<DialogBody[^>]*\slocked=\{/;
+    assert.match(read('modules/asset/components/import/import-summary-step.tsx'), locks);
+    assert.match(read('modules/auth/components/password-form.tsx'), locks);
+    assert.match(read('modules/asset/components/import/asset-import-dialog.tsx'), /<ImportSummaryStep/);
+    assert.match(read('modules/auth/components/change-password-dialog.tsx'), /<PasswordForm/);
+
+    // Both credential saves run as the confirm alert's action, which cannot be closed until they end
+    const creds = read('modules/employee/components/manage-credentials-modal.tsx');
+    assert.equal(creds.match(/\.mutateAsync\(/g)?.length, 2);
+    assert.equal(creds.match(/action: async \(\) => \{\s*setBusy\(/g)?.length, 2);
+    assert.match(read('shared/ui/confirm-dialog.tsx'), /onOpenChange=\{\(o\) => !o && !busy && onClose\(\)\}/);
 });
