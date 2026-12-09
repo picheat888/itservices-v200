@@ -52,8 +52,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { NotificationTemplate } from '../api/notificationApi';
-import { NOTIFICATION_GROUPS, notificationGroupLabel } from '../lib/groups';
 import { useNotificationTemplateMutations, useNotificationTemplates } from '../hooks/use-notifications';
+import { NOTIFICATION_GROUPS, notificationGroupLabel } from '../lib/groups';
 
 // Icon per module, matching the sidebar
 const MODULE_ICON: Record<string, LucideIcon> = {
@@ -234,7 +234,7 @@ function NotificationEditDialog({ open, bell, onClose }: { open: boolean; bell: 
                         }
                     />
 
-                    <DialogBody className="space-y-5">
+                    <DialogBody className="space-y-5" locked={update.isPending} held={saved}>
                         <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
 
                         {/* On / off */}

@@ -296,7 +296,7 @@ export function CountSheetDialog({
                                 ) : undefined
                             }
                         />
-                        <DialogBody className="motion-content-in flex flex-col gap-3 space-y-0 overflow-hidden py-4">
+                        <DialogBody className="motion-content-in flex flex-col gap-3 space-y-0 overflow-hidden py-4" locked={busy !== null}>
                             <CountFacts
                                 items={[
                                     { label: t('stock_warehouse'), value: warehouse },

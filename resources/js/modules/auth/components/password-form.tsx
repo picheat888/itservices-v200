@@ -6,11 +6,12 @@ import { PasswordChecklist } from '@/shared/components/password-checklist';
 import { PasswordInput } from '@/shared/components/password-input';
 import { SaveButton } from '@/shared/components/save-button';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { formFailureText } from '@/shared/lib/http-errors';
 import { announcePasswordSaved } from '@/shared/lib/login-redirect';
 import { isValidPassword } from '@/shared/lib/password-policy';
 import { ME_KEY } from '@/shared/lib/query-client';
-import { focusFirstError } from '@/shared/lib/utils';
+import { cn, focusFirstError } from '@/shared/lib/utils';
 import type { User } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { AlertIconCircle } from '@/shared/ui/confirm-dialog';
@@ -81,6 +82,7 @@ export function PasswordForm({
             pushToast(t('pwd_saved_toast'), 'success');
         },
     });
+    const lock = useSavingLock(change.isPending);
 
     const edit = (key: FieldKey) => (value: string) => {
         setValues((v) => ({ ...v, [key]: value }));
@@ -161,7 +163,7 @@ export function PasswordForm({
         >
             {/* Lets password managers save the new password against this account */}
             <input type="text" name="username" autoComplete="username" value={user?.username || user?.email || ''} readOnly hidden />
-            <div className="space-y-3">
+            <div {...lock} className={cn('space-y-3', lock.className)}>
                 <FormErrorBanner message={formError} shakeKey={formErrorCount} />
                 {needsCurrent && input('current', t('pwd_current'))}
                 <div>

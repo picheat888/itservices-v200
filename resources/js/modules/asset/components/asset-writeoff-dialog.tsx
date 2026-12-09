@@ -88,7 +88,7 @@ export function AssetWriteoffDialog({ ids, open, onClose, onDone }: { ids: numbe
                     srDescription={selectedCount}
                 />
 
-                <DialogBody>
+                <DialogBody locked={bulk.isPending}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
                     <Field label={t('asset_writeoff_reason')} required error={reasonErr}>
                         <SearchableSelect

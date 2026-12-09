@@ -120,7 +120,7 @@ export function AssetLocationDialog({
                     srDescription={description || undefined}
                 />
 
-                <DialogBody>
+                <DialogBody locked={updateLocation.isPending}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
 
                     {/* Where it sits today, so the new choice is a change from something. */}

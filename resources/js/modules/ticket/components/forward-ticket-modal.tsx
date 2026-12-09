@@ -77,7 +77,7 @@ export function ForwardTicketModal({ ticket, onClose }: { ticket: Ticket | null;
                     srDescription={t('ticket_forward')}
                 />
 
-                <DialogBody>
+                <DialogBody locked={pending}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
 
                     <Field label={t('ticket_select_staff')} required>

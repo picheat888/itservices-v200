@@ -10,6 +10,7 @@ import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { hasFieldError, serverMessage } from '@/shared/lib/api-errors';
 import { localName } from '@/shared/lib/local-name';
+import { focusField } from '@/shared/lib/utils';
 import type { Category } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { useConfirmEdit } from '@/shared/ui/confirm-dialog';
@@ -103,7 +104,7 @@ export function CategoryModal({ open, category, onClose }: { open: boolean; cate
         } catch (err) {
             if (hasFieldError(err, 'name')) {
                 setNameError(t('md_name_taken'));
-                nameRef.current?.focus();
+                focusField(nameRef.current);
             } else {
                 formError.show(serverMessage(err) ?? t('cd_error'));
             }
@@ -126,7 +127,7 @@ export function CategoryModal({ open, category, onClose }: { open: boolean; cate
                     code={view ? localName(view, lang) : undefined}
                     srDescription={t('md_modal_desc')}
                 />
-                <DialogBody>
+                <DialogBody locked={saving} held={saved}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
                     <div className="grid grid-cols-2 gap-3">
                         <Field label={t('md_category_name_en')} required error={nameError}>

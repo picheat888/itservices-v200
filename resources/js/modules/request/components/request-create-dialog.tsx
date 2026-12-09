@@ -10,6 +10,7 @@ import { SectionLabel } from '@/shared/components/section-label';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useFormError } from '@/shared/hooks/use-form-error';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { serverMessage } from '@/shared/lib/api-errors';
 import { DARK_GROUND, LIGHT_GROUND, readableInk } from '@/shared/lib/contrast';
@@ -88,6 +89,7 @@ export function RequestCreateDialog({
     const [files, setFiles] = useState<File[]>([]);
     const [err, setErr] = useState<Record<string, string>>({});
     const [saveState, setSaveState] = useState<'idle' | 'done'>('idle');
+    const lock = useSavingLock(submit.isPending, saveState === 'done');
     const formError = useFormError();
     /** Upload percentage of the submit itself — one request, so one bar. */
     const [uploadPct, setUploadPct] = useState<number | null>(null);
@@ -380,7 +382,7 @@ export function RequestCreateDialog({
                 </div>
 
                 {/* Body */}
-                <div className="flex-1 overflow-y-auto px-6 py-6">
+                <div {...lock} className={cn('flex-1 overflow-y-auto px-6 py-6', lock.className)}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} className="mx-auto mb-5 max-w-[960px]" />
                     <div key={step} className="animate-in fade-in-0 slide-in-from-bottom-2 duration-300">
                         {/* ① Pick the service — one click moves on */}

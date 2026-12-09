@@ -403,7 +403,7 @@ function OptionModal({
                     srDescription={listLine ?? t('md_modal_desc')}
                 />
 
-                <DialogBody>
+                <DialogBody locked={saving} held={saved}>
                     <Field label={t('rd_label_en')} required error={err} name="label_en">
                         <Input
                             autoFocus

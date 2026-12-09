@@ -7,6 +7,7 @@ import { useCloseAfterSave } from '@/shared/hooks/use-close-after-save';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useFormError } from '@/shared/hooks/use-form-error';
 import { fieldError, hasFieldError, serverMessage } from '@/shared/lib/api-errors';
+import { focusField } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogBody, DialogFooterBar, FormDialogContent } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
@@ -71,7 +72,7 @@ export function NetworkNameModal({ open, network, onClose }: { open: boolean; ne
             if (hasFieldError(err, 'cidr') || hasFieldError(err, 'name')) {
                 setCidrError(fieldError(err, 'cidr'));
                 setNameError(fieldError(err, 'name'));
-                (hasFieldError(err, 'name') ? nameRef : cidrRef).current?.focus();
+                focusField((hasFieldError(err, 'name') ? nameRef : cidrRef).current);
             } else {
                 formError.show(serverMessage(err) ?? t('cd_error'));
             }
@@ -94,7 +95,7 @@ export function NetworkNameModal({ open, network, onClose }: { open: boolean; ne
                     code={network?.name}
                     srDescription={t('md_modal_desc')}
                 />
-                <DialogBody>
+                <DialogBody locked={saving} held={saved}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
                     <Field label={t('net_col_name')} required error={nameError}>
                         <Input

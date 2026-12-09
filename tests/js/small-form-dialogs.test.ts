@@ -119,7 +119,7 @@ test('the network dialog asks for the name first, then the IP or range', () => {
     assert.doesNotMatch(src.slice(src.indexOf('ref={cidrRef}')), /autoFocus/);
     // A missing or refused field puts the cursor on the first one in that order
     assert.match(src, /\(missingName \? nameRef : cidrRef\)\.current\?\.focus\(\);/);
-    assert.match(src, /\(hasFieldError\(err, 'name'\) \? nameRef : cidrRef\)\.current\?\.focus\(\);/);
+    assert.match(src, /focusField\(\(hasFieldError\(err, 'name'\) \? nameRef : cidrRef\)\.current\);/);
 });
 
 test('ticket small forms use the shared shell', () => TICKET_4B.forEach(assertSmallForm));

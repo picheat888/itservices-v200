@@ -79,7 +79,7 @@ export function RequestDrawer({ open, onClose }: { open: boolean; onClose: () =>
         <Dialog open={open} onOpenChange={(o) => !o && guardClose(onClose)}>
             <FormDialogContent>
                 <FocusDialogHeader icon={Warehouse} eyebrow={t('stock')} title={t('stock_new_request')} />
-                <DialogBody>
+                <DialogBody locked={submit.isPending} held={saved}>
                     <Field label={t('stock_item')} required>
                         <SearchableSelect
                             value={sku}

@@ -9,6 +9,7 @@ import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { hasFieldError, serverMessage } from '@/shared/lib/api-errors';
 import { localName } from '@/shared/lib/local-name';
+import { focusField } from '@/shared/lib/utils';
 import type { Vendor } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { useConfirmEdit } from '@/shared/ui/confirm-dialog';
@@ -81,9 +82,9 @@ export function VendorModal({ open, vendor, onClose }: { open: boolean; vendor?:
 
     // Focus the first field (in form order) that has an error.
     const focusFirstError = (found: VendorErrors) => {
-        if (found.name) nameRef.current?.focus();
-        else if (found.name_th) nameThRef.current?.focus();
-        else if (found.email) emailRef.current?.focus();
+        if (found.name) focusField(nameRef.current);
+        else if (found.name_th) focusField(nameThRef.current);
+        else if (found.email) focusField(emailRef.current);
     };
 
     const submit = async () => {
@@ -149,7 +150,7 @@ export function VendorModal({ open, vendor, onClose }: { open: boolean; vendor?:
                     code={view ? localName(view, lang) : undefined}
                     srDescription={t('md_modal_desc')}
                 />
-                <DialogBody>
+                <DialogBody locked={saving} held={saved}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
                     <div className="grid grid-cols-2 gap-3">
                         <Field label={t('md_vendor_name_en')} required error={errors.name}>

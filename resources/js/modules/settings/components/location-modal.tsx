@@ -9,6 +9,7 @@ import { useFormError } from '@/shared/hooks/use-form-error';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { hasFieldError, serverMessage } from '@/shared/lib/api-errors';
+import { focusField } from '@/shared/lib/utils';
 import type { LocationItem } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { useConfirmEdit } from '@/shared/ui/confirm-dialog';
@@ -79,7 +80,7 @@ export function LocationModal({ open, location, onClose }: { open: boolean; loca
         } catch (err) {
             if (hasFieldError(err, 'name')) {
                 setNameError(t('md_name_taken'));
-                nameRef.current?.focus();
+                focusField(nameRef.current);
             } else {
                 formError.show(serverMessage(err) ?? t('cd_error'));
             }
@@ -96,7 +97,7 @@ export function LocationModal({ open, location, onClose }: { open: boolean; loca
                     code={view?.name}
                     srDescription={t('md_modal_desc')}
                 />
-                <DialogBody>
+                <DialogBody locked={saving} held={saved}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
                     <Field label={t('loc_name')} required error={nameError}>
                         <Input

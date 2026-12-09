@@ -5,9 +5,10 @@ import { SaveButton } from '@/shared/components/save-button';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { markShownInline } from '@/shared/lib/http-errors';
 import { loginNoticeReason, readSignedOutBy, serverFileTarget, type SignedOutBy, type SignedOutReason } from '@/shared/lib/login-redirect';
-import { focusFirstError } from '@/shared/lib/utils';
+import { cn, focusField, focusFirstError } from '@/shared/lib/utils';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -57,6 +58,7 @@ export default function LoginPage() {
     const fmt = useDateFormat();
     const { isAuthenticated, isLoading } = useAuth();
     const login = useLogin();
+    const lock = useSavingLock(login.isPending);
     const [loginId, setLoginId] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -131,7 +133,7 @@ export default function LoginPage() {
         setErrorCount((n) => n + 1);
         // Rejected credentials are retyped from the password field; a lockout or an outage is not
         if ((error as { response?: { status?: number } })?.response?.status === 422) {
-            (document.getElementById(PASSWORD_ID) as HTMLInputElement | null)?.select();
+            focusField(document.getElementById(PASSWORD_ID), { select: true });
         }
     };
 
@@ -235,83 +237,85 @@ export default function LoginPage() {
                             noValidate
                             className="mt-7 grid gap-[18px] [@media(max-height:50rem)]:mt-[22px] [@media(max-height:50rem)]:gap-3.5"
                         >
-                            <Field label={t('login_field')} name="login" controlId={LOGIN_ID} error={fieldErrors.login && t(fieldErrors.login)}>
-                                {(control) => (
-                                    <div className="relative">
-                                        <User className={FIELD_ICON} aria-hidden />
-                                        <Input
-                                            {...control}
-                                            value={loginId}
-                                            onChange={(e) => {
-                                                setLoginId(e.target.value);
-                                                if (fieldErrors.login) setFieldErrors((p) => ({ ...p, login: undefined }));
-                                            }}
-                                            autoFocus
-                                            autoComplete="username"
-                                            autoCapitalize="none"
-                                            autoCorrect="off"
-                                            spellCheck={false}
-                                            placeholder={t('login_field_placeholder')}
-                                            className={INPUT}
-                                        />
-                                    </div>
-                                )}
-                            </Field>
-
-                            <Field
-                                label={t('login_password')}
-                                name="password"
-                                controlId={PASSWORD_ID}
-                                error={fieldErrors.password && t(fieldErrors.password)}
-                            >
-                                {(control) => (
-                                    <div onKeyDown={readCaps} onKeyUp={readCaps} onBlur={() => setCapsOn(false)}>
+                            <div {...lock} className={cn('grid gap-[18px] [@media(max-height:50rem)]:gap-3.5', lock.className)}>
+                                <Field label={t('login_field')} name="login" controlId={LOGIN_ID} error={fieldErrors.login && t(fieldErrors.login)}>
+                                    {(control) => (
                                         <div className="relative">
-                                            <Lock className={FIELD_ICON} aria-hidden />
-                                            <PasswordInput
+                                            <User className={FIELD_ICON} aria-hidden />
+                                            <Input
                                                 {...control}
-                                                aria-describedby={
-                                                    [control['aria-describedby'], capsOn ? capsId : null].filter(Boolean).join(' ') || undefined
-                                                }
-                                                large
-                                                inputClassName={INPUT}
-                                                value={password}
-                                                visible={showPassword}
-                                                onToggle={() => setShowPassword((v) => !v)}
-                                                onChange={(value) => {
-                                                    setPassword(value);
-                                                    if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: undefined }));
+                                                value={loginId}
+                                                onChange={(e) => {
+                                                    setLoginId(e.target.value);
+                                                    if (fieldErrors.login) setFieldErrors((p) => ({ ...p, login: undefined }));
                                                 }}
-                                                autoComplete="current-password"
-                                                placeholder={t('login_password')}
+                                                autoFocus
+                                                autoComplete="username"
+                                                autoCapitalize="none"
+                                                autoCorrect="off"
+                                                spellCheck={false}
+                                                placeholder={t('login_field_placeholder')}
+                                                className={INPUT}
                                             />
                                         </div>
-                                        {capsOn && (
-                                            <p id={capsId} className="text-muted-foreground mt-1.5 flex items-center gap-1.5 text-xs">
-                                                <ArrowBigUpDash className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                                                {t('login_caps_on')}
-                                            </p>
-                                        )}
-                                    </div>
-                                )}
-                            </Field>
+                                    )}
+                                </Field>
 
-                            <div className="flex flex-wrap items-center justify-between gap-x-4">
-                                <div className="flex min-h-11 items-center gap-2.5">
-                                    <Checkbox id="remember" checked={remember} onCheckedChange={(v) => setRemember(v === true)} />
-                                    <Label htmlFor="remember" className="touch:text-[0.9375rem] cursor-pointer font-normal">
-                                        {t('login_remember')}
-                                    </Label>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => setForgotOpen((open) => !open)}
-                                    aria-expanded={forgotOpen}
-                                    aria-controls="login-forgot-help"
-                                    className="text-brand-ink focus-visible:ring-ring touch:text-[0.9375rem] min-h-11 cursor-pointer rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-hidden"
+                                <Field
+                                    label={t('login_password')}
+                                    name="password"
+                                    controlId={PASSWORD_ID}
+                                    error={fieldErrors.password && t(fieldErrors.password)}
                                 >
-                                    {t('login_forgot')}
-                                </button>
+                                    {(control) => (
+                                        <div onKeyDown={readCaps} onKeyUp={readCaps} onBlur={() => setCapsOn(false)}>
+                                            <div className="relative">
+                                                <Lock className={FIELD_ICON} aria-hidden />
+                                                <PasswordInput
+                                                    {...control}
+                                                    aria-describedby={
+                                                        [control['aria-describedby'], capsOn ? capsId : null].filter(Boolean).join(' ') || undefined
+                                                    }
+                                                    large
+                                                    inputClassName={INPUT}
+                                                    value={password}
+                                                    visible={showPassword}
+                                                    onToggle={() => setShowPassword((v) => !v)}
+                                                    onChange={(value) => {
+                                                        setPassword(value);
+                                                        if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: undefined }));
+                                                    }}
+                                                    autoComplete="current-password"
+                                                    placeholder={t('login_password')}
+                                                />
+                                            </div>
+                                            {capsOn && (
+                                                <p id={capsId} className="text-muted-foreground mt-1.5 flex items-center gap-1.5 text-xs">
+                                                    <ArrowBigUpDash className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                                                    {t('login_caps_on')}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
+                                </Field>
+
+                                <div className="flex flex-wrap items-center justify-between gap-x-4">
+                                    <div className="flex min-h-11 items-center gap-2.5">
+                                        <Checkbox id="remember" checked={remember} onCheckedChange={(v) => setRemember(v === true)} />
+                                        <Label htmlFor="remember" className="touch:text-[0.9375rem] cursor-pointer font-normal">
+                                            {t('login_remember')}
+                                        </Label>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setForgotOpen((open) => !open)}
+                                        aria-expanded={forgotOpen}
+                                        aria-controls="login-forgot-help"
+                                        className="text-brand-ink focus-visible:ring-ring touch:text-[0.9375rem] min-h-11 cursor-pointer rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-hidden"
+                                    >
+                                        {t('login_forgot')}
+                                    </button>
+                                </div>
                             </div>
 
                             <SaveButton

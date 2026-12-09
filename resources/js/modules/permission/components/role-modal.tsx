@@ -112,7 +112,7 @@ export function RoleModal({
                     subtitle={copiedFrom ? <span className="text-muted-foreground text-sm">{copiedFrom}</span> : undefined}
                     srDescription={copiedFrom ?? t('form_modal_desc')}
                 />
-                <DialogBody>
+                <DialogBody locked={saving} held={saved}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
                     <Field label={t('perm_role_name')}>
                         <Input

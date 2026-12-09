@@ -35,10 +35,46 @@ export function focusFirstError(errors: Record<string, string>) {
     setTimeout(() => {
         const field = document.querySelector<HTMLElement>(`[data-field="${firstKey}"]`);
         if (!field) return;
-        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        field.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
-        field.querySelector<HTMLElement>('input, textarea, button, [tabindex]')?.focus({ preventScroll: true });
+        whenUnlocked(field, () => {
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            field.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+            field.querySelector<HTMLElement>('input, textarea, button, [tabindex]')?.focus({ preventScroll: true });
+        });
     }, 0);
+}
+
+/** How long a focus asked for on a locked field waits for the lock to lift before it is dropped. */
+export const UNLOCK_WAIT_MS = 10_000;
+
+/**
+ * Runs `run` once `el` takes input again: at once when it is not inside an inert area, or as
+ * soon as that area's saving lock lifts (see useSavingLock). A failed save reports back a tick
+ * before its form unlocks, and focus on a field that is still inert is silently ignored.
+ */
+export function whenUnlocked(el: Element | null | undefined, run: () => void): void {
+    if (!el) return;
+    const lock = el.closest('[inert]');
+    if (!lock) {
+        run();
+        return;
+    }
+    const observer = new MutationObserver(() => {
+        if (lock.hasAttribute('inert')) return;
+        observer.disconnect();
+        clearTimeout(giveUp);
+        if (el.isConnected) whenUnlocked(el, run);
+    });
+    const giveUp = setTimeout(() => observer.disconnect(), UNLOCK_WAIT_MS);
+    observer.observe(lock, { attributes: true, attributeFilter: ['inert'] });
+}
+
+/** Focuses a form control once it takes input again (see whenUnlocked); `select` also selects its text. */
+export function focusField(el: HTMLElement | null | undefined, { select = false }: { select?: boolean } = {}): void {
+    if (!el) return;
+    whenUnlocked(el, () => {
+        el.focus();
+        if (select && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) el.select();
+    });
 }
 
 /**

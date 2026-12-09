@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import * as React from 'react';
 
 import { useMenuReturnFocus } from '@/shared/hooks/use-menu-return-focus';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { cn } from '@/shared/lib/utils';
 
 const Dialog = DialogPrimitive.Root;
@@ -81,9 +82,19 @@ const FormDialogContent = React.forwardRef<React.ElementRef<typeof DialogContent
 );
 FormDialogContent.displayName = 'FormDialogContent';
 
-const DialogBody = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-    <div className={cn('min-h-0 flex-1 space-y-6 overflow-y-auto border-t px-6 py-6', className)} {...props} />
-);
+/**
+ * The scrolling body of a form dialog. `locked` (the form is saving) takes away input until the save
+ * ends; `held` (it shows Saved before closing itself) keeps it away until the dialog closes.
+ */
+const DialogBody = ({
+    className,
+    locked = false,
+    held = false,
+    ...props
+}: React.HTMLAttributes<HTMLDivElement> & { locked?: boolean; held?: boolean }) => {
+    const lock = useSavingLock(locked, held);
+    return <div {...lock} className={cn('min-h-0 flex-1 space-y-6 overflow-y-auto border-t px-6 py-6', lock.className, className)} {...props} />;
+};
 DialogBody.displayName = 'DialogBody';
 
 const DialogFooterBar = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (

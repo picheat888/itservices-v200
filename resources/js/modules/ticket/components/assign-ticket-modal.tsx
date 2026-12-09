@@ -84,7 +84,7 @@ export function AssignTicketModal({ ticket, onClose }: { ticket: Ticket | null; 
                     srDescription={t('ticket_assign')}
                 />
 
-                <DialogBody>
+                <DialogBody locked={pending}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
 
                     <Field label={t('ticket_select_staff')} required>

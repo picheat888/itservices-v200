@@ -13,6 +13,7 @@ import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useLocalName } from '@/shared/hooks/use-local-name';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { refusalReason, refusalText } from '@/shared/lib/api-errors';
 import { cn } from '@/shared/lib/utils';
@@ -159,6 +160,8 @@ export function MembersDrawer({
     const savedOwnerId = ownerBase.ownerId;
     const isDirty = empId !== '' || (editingOwner && ownerId !== savedOwnerId);
     const guardClose = useDiscardGuard(!!target && isDirty);
+    const ownerLock = useSavingLock(setOwnerMut.isPending);
+    const addLock = useSavingLock(addMember.isPending);
 
     // Commit the owner change explicitly (Save), then drop back to display mode.
     const saveOwner = async () => {
@@ -176,9 +179,7 @@ export function MembersDrawer({
             action: async () => {
                 if (!tgt) return;
                 await revokeMember.mutateAsync({ id: tgt.id, membershipId: m.id });
-                // Delete reads clearer in the destructive palette — red card + trash icon.
-                // It borrows the error tone for the colour only: this succeeded, so it
-                // expires like any other confirmation instead of waiting to be dismissed.
+                // Red with a trash icon reads as a delete; it still expires like any confirmation
                 useToastStore.getState().push(t('access_member_removed'), 'error', undefined, 'trash', { duration: 4000, polite: true });
             },
         });
@@ -200,8 +201,7 @@ export function MembersDrawer({
 
     const deptTag = useMemo(() => new Map(departments.map((d) => [d.id, d.tag])), [departments]);
 
-    // Employees already on this resource — existing members plus the owner (email groups /
-    // file shares). Excluded from the add-member picker so the same person can't be added twice.
+    // Members and the owner, left out of the add-member picker so nobody is added twice
     const takenIds = useMemo(() => {
         const ids = new Set(members.map((m) => m.employee_id));
         if (tgt?.ownerEmployeeId) ids.add(tgt.ownerEmployeeId);
@@ -382,7 +382,7 @@ export function MembersDrawer({
                                 {mayEdit ? (
                                     editingOwner ? (
                                         <div className="flex items-center gap-2">
-                                            <div className="flex-1">
+                                            <div {...ownerLock} className={cn('flex-1', ownerLock.className)}>
                                                 <SearchableSelect
                                                     value={ownerId}
                                                     onChange={setOwnerId}
@@ -469,35 +469,37 @@ export function MembersDrawer({
                                                 <label htmlFor="add-member-employee" className="text-muted-foreground shrink-0 text-sm font-medium">
                                                     {t('access_add_member')}
                                                 </label>
-                                                <div className="min-w-0 flex-1">
-                                                    <SearchableSelect
-                                                        id="add-member-employee"
-                                                        value={empId}
-                                                        onChange={setEmpId}
-                                                        options={addOpts}
-                                                        {...addPickerProps}
-                                                        selectedOption={addChosen && empOption(addChosen)}
-                                                        placeholder={t('access_pick_employee')}
-                                                        clearable
-                                                    />
+                                                <div {...addLock} className={cn('flex min-w-0 flex-1 items-center gap-2', addLock.className)}>
+                                                    <div className="min-w-0 flex-1">
+                                                        <SearchableSelect
+                                                            id="add-member-employee"
+                                                            value={empId}
+                                                            onChange={setEmpId}
+                                                            options={addOpts}
+                                                            {...addPickerProps}
+                                                            selectedOption={addChosen && empOption(addChosen)}
+                                                            placeholder={t('access_pick_employee')}
+                                                            clearable
+                                                        />
+                                                    </div>
+                                                    {levels.length > 0 && (
+                                                        <Select value={level || levels[levels.length - 1]} onValueChange={setLevel}>
+                                                            <SelectTrigger className="h-9 w-32 shrink-0" aria-label={t('access_access_level')}>
+                                                                <SelectValue />
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                {levels.map((l) => (
+                                                                    <SelectItem key={l} value={l}>
+                                                                        <span className="flex items-center gap-1.5">
+                                                                            <span className={cn('h-1.5 w-1.5 rounded-full', LEVEL_DOT[l])} />
+                                                                            {LEVEL_LABEL[l] ? t(LEVEL_LABEL[l]) : l}
+                                                                        </span>
+                                                                    </SelectItem>
+                                                                ))}
+                                                            </SelectContent>
+                                                        </Select>
+                                                    )}
                                                 </div>
-                                                {levels.length > 0 && (
-                                                    <Select value={level || levels[levels.length - 1]} onValueChange={setLevel}>
-                                                        <SelectTrigger className="h-9 w-32 shrink-0" aria-label={t('access_access_level')}>
-                                                            <SelectValue />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            {levels.map((l) => (
-                                                                <SelectItem key={l} value={l}>
-                                                                    <span className="flex items-center gap-1.5">
-                                                                        <span className={cn('h-1.5 w-1.5 rounded-full', LEVEL_DOT[l])} />
-                                                                        {LEVEL_LABEL[l] ? t(LEVEL_LABEL[l]) : l}
-                                                                    </span>
-                                                                </SelectItem>
-                                                            ))}
-                                                        </SelectContent>
-                                                    </Select>
-                                                )}
                                                 <SaveButton
                                                     size="sm"
                                                     className="h-9 shrink-0"
@@ -514,8 +516,7 @@ export function MembersDrawer({
                             </div>
                         </div>
 
-                        {/* Footer — delete the whole resource (subtle, left; delete key) + edit its
-                            own details (right; edit key). Hidden entirely when neither is granted. */}
+                        {/* Footer: delete the resource (left), edit its details (right); hidden without either right */}
                         {(mayEdit || mayDelete) && (
                             <DialogFooterBar className="justify-start">
                                 {mayDelete && (

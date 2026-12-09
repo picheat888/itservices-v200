@@ -2,6 +2,7 @@
 import { useT } from '@/lang';
 import { SaveButton } from '@/shared/components/save-button';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { relativeTime } from '@/shared/lib/datetime';
 import { httpStatus, markShownInline } from '@/shared/lib/http-errors';
 import { cn } from '@/shared/lib/utils';
@@ -52,6 +53,7 @@ export function DeviceLimitDialog({
     }
 
     const busy = endingId !== null || completing;
+    const lock = useSavingLock(completing);
 
     // Signing a device out replaces its button, so focus goes on to "Sign in", which that just unlocked
     const continueRef = useRef<HTMLButtonElement>(null);
@@ -108,7 +110,7 @@ export function DeviceLimitDialog({
             onClose={onCancel}
             body={
                 // Device rows, outside the description so it stays two short lines when read aloud
-                <div className="grid gap-2 text-left">
+                <div {...lock} className={cn('grid gap-2 text-left', lock.className)}>
                     {devices.map((device) => (
                         <DeviceRow
                             key={device.id}

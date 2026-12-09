@@ -4,6 +4,7 @@ import { useT } from '@/lang';
 import { DEFAULT_SOUND, SOUND_KEYS, playNotificationSound, soundName, unlockSoundOnFirstGesture } from '@/modules/notification';
 import { SaveButton } from '@/shared/components/save-button';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
@@ -21,6 +22,7 @@ export function SoundSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean
     const titleId = useId();
     const { data, isLoading } = useSettings();
     const update = useUpdateSound();
+    const lock = useSavingLock(update.isPending);
     const [draft, setDraft] = useState<SoundChoice>({ sound: DEFAULT_SOUND, enabled: true });
     // What the section opened with, moved along by refreshes of the stored settings
     const [base, setBase] = useState<SoundChoice | null>(null);
@@ -87,7 +89,7 @@ export function SoundSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean
                 <p className="text-muted-foreground text-sm">{t('set_sound_desc')}</p>
             </div>
 
-            <fieldset className="m-0 min-w-0 border-0 p-0">
+            <fieldset {...lock} className={cn('m-0 min-w-0 border-0 p-0', lock.className)}>
                 <legend className="sr-only">{t('set_sound_title')}</legend>
                 <div className="border-border overflow-clip rounded-lg border">
                     {/* Switch row stays outside the scroll */}

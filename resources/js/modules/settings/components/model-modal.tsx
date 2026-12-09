@@ -11,6 +11,7 @@ import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { hasFieldError, serverMessage } from '@/shared/lib/api-errors';
+import { focusField } from '@/shared/lib/utils';
 import type { AssetModel, Brand } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { useConfirmEdit } from '@/shared/ui/confirm-dialog';
@@ -144,7 +145,7 @@ export function ModelModal({ open, model, onClose }: { open: boolean; model?: As
         } catch (err) {
             if (hasFieldError(err, 'name')) {
                 setNameError(t('md_name_taken'));
-                nameRef.current?.focus();
+                focusField(nameRef.current);
             } else if (hasFieldError(err, 'photo')) {
                 setPhotoError(t('md_photo_err_upload'));
             } else {
@@ -163,7 +164,7 @@ export function ModelModal({ open, model, onClose }: { open: boolean; model?: As
                     code={view?.name}
                     srDescription={t('md_modal_desc')}
                 />
-                <DialogBody>
+                <DialogBody locked={saving} held={saved}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
                     <div className="grid grid-cols-[128px_minmax(0,1fr)] gap-5">
                         <Field label={t('md_photo')} error={photoError}>

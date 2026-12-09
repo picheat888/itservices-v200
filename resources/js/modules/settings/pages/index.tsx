@@ -13,6 +13,7 @@ import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useKeyFreshness } from '@/shared/hooks/use-key-freshness';
 import { useListParams } from '@/shared/hooks/use-list-params';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { useTabFreshness } from '@/shared/hooks/use-tab-freshness';
 import { useTabParam } from '@/shared/hooks/use-tab-param';
@@ -997,6 +998,7 @@ function EmailTab({ onDirtyChange }: { onDirtyChange: OnDirtyChange }) {
         },
         onError: failed,
     });
+    const lock = useSavingLock(update.isPending);
 
     const test = useMutation({
         mutationFn: () => settingsApi.testMail(),
@@ -1076,113 +1078,115 @@ function EmailTab({ onDirtyChange }: { onDirtyChange: OnDirtyChange }) {
                 <FormSkeleton rows={3} />
             ) : (
                 <div ref={formRef} className={FORM_STACK}>
-                    <div className={FIELD_ROW}>
-                        <Field label={t('set_email_host')} name="host" required error={errors.host}>
-                            <Input
-                                value={form.host ?? ''}
-                                onChange={(e) => set('host', e.target.value)}
-                                placeholder="smtp.example.com"
-                                autoComplete="off"
-                                autoCapitalize="none"
-                                autoCorrect="off"
-                                spellCheck={false}
-                            />
-                        </Field>
-                        {/* Port and encryption share the right column */}
-                        <div className="grid grid-cols-2 gap-4">
-                            <Field label={t('set_email_port')} name="port" required error={errors.port}>
+                    <div {...lock} className={cn(FORM_STACK, lock.className)}>
+                        <div className={FIELD_ROW}>
+                            <Field label={t('set_email_host')} name="host" required error={errors.host}>
                                 <Input
-                                    type="number"
+                                    value={form.host ?? ''}
+                                    onChange={(e) => set('host', e.target.value)}
+                                    placeholder="smtp.example.com"
                                     autoComplete="off"
-                                    value={form.port ?? ''}
-                                    onChange={(e) => set('port', e.target.value ? Number(e.target.value) : null)}
-                                    placeholder="587"
-                                    className="tabular-nums"
+                                    autoCapitalize="none"
+                                    autoCorrect="off"
+                                    spellCheck={false}
                                 />
                             </Field>
-                            <Field label={t('set_email_encryption')}>
-                                {(control) => (
-                                    <Select
-                                        value={form.encryption ?? 'auto'}
-                                        onValueChange={(v) => set('encryption', v === 'auto' ? null : (v as 'tls' | 'ssl'))}
-                                    >
-                                        <SelectTrigger {...control}>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="auto">{t('set_email_enc_auto')}</SelectItem>
-                                            <SelectItem value="tls">TLS</SelectItem>
-                                            <SelectItem value="ssl">SSL</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                )}
+                            {/* Port and encryption share the right column */}
+                            <div className="grid grid-cols-2 gap-4">
+                                <Field label={t('set_email_port')} name="port" required error={errors.port}>
+                                    <Input
+                                        type="number"
+                                        autoComplete="off"
+                                        value={form.port ?? ''}
+                                        onChange={(e) => set('port', e.target.value ? Number(e.target.value) : null)}
+                                        placeholder="587"
+                                        className="tabular-nums"
+                                    />
+                                </Field>
+                                <Field label={t('set_email_encryption')}>
+                                    {(control) => (
+                                        <Select
+                                            value={form.encryption ?? 'auto'}
+                                            onValueChange={(v) => set('encryption', v === 'auto' ? null : (v as 'tls' | 'ssl'))}
+                                        >
+                                            <SelectTrigger {...control}>
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="auto">{t('set_email_enc_auto')}</SelectItem>
+                                                <SelectItem value="tls">TLS</SelectItem>
+                                                <SelectItem value="ssl">SSL</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    )}
+                                </Field>
+                            </div>
+                        </div>
+
+                        <div className={FIELD_ROW}>
+                            <Field label={t('set_email_username')} name="username" error={errors.username} help={t('set_email_username_help')}>
+                                <Input
+                                    value={form.username ?? ''}
+                                    onChange={(e) => set('username', e.target.value)}
+                                    name="smtp_username"
+                                    autoComplete="off"
+                                    autoCapitalize="none"
+                                    autoCorrect="off"
+                                    spellCheck={false}
+                                    data-1p-ignore
+                                    data-lpignore="true"
+                                    data-bwignore
+                                    placeholder="user@example.com"
+                                />
+                            </Field>
+                            <Field
+                                label={t('set_email_password')}
+                                name="password"
+                                required={signsIn && !hasPassword}
+                                error={errors.password}
+                                help={!signsIn ? t('set_email_password_off') : hasPassword ? t('set_email_password_hint') : undefined}
+                            >
+                                <Input
+                                    type="password"
+                                    value={signsIn ? (form.password ?? '') : ''}
+                                    onChange={(e) => set('password', e.target.value)}
+                                    disabled={!signsIn}
+                                    placeholder={!signsIn ? '' : hasPassword ? '••••••••' : t('set_email_password_ph')}
+                                    name="smtp_password"
+                                    autoComplete="new-password"
+                                    autoCapitalize="none"
+                                    autoCorrect="off"
+                                    spellCheck={false}
+                                    data-1p-ignore
+                                    data-lpignore="true"
+                                    data-bwignore
+                                />
                             </Field>
                         </div>
-                    </div>
 
-                    <div className={FIELD_ROW}>
-                        <Field label={t('set_email_username')} name="username" error={errors.username} help={t('set_email_username_help')}>
-                            <Input
-                                value={form.username ?? ''}
-                                onChange={(e) => set('username', e.target.value)}
-                                name="smtp_username"
-                                autoComplete="off"
-                                autoCapitalize="none"
-                                autoCorrect="off"
-                                spellCheck={false}
-                                data-1p-ignore
-                                data-lpignore="true"
-                                data-bwignore
-                                placeholder="user@example.com"
-                            />
-                        </Field>
-                        <Field
-                            label={t('set_email_password')}
-                            name="password"
-                            required={signsIn && !hasPassword}
-                            error={errors.password}
-                            help={!signsIn ? t('set_email_password_off') : hasPassword ? t('set_email_password_hint') : undefined}
-                        >
-                            <Input
-                                type="password"
-                                value={signsIn ? (form.password ?? '') : ''}
-                                onChange={(e) => set('password', e.target.value)}
-                                disabled={!signsIn}
-                                placeholder={!signsIn ? '' : hasPassword ? '••••••••' : t('set_email_password_ph')}
-                                name="smtp_password"
-                                autoComplete="new-password"
-                                autoCapitalize="none"
-                                autoCorrect="off"
-                                spellCheck={false}
-                                data-1p-ignore
-                                data-lpignore="true"
-                                data-bwignore
-                            />
-                        </Field>
-                    </div>
-
-                    <div className={FIELD_ROW}>
-                        <Field label={t('set_email_from_address')} name="from_address" required error={errors.from_address}>
-                            <Input
-                                type="email"
-                                name="smtp_from_address"
-                                autoComplete="off"
-                                value={form.from_address ?? ''}
-                                onChange={(e) => set('from_address', e.target.value)}
-                                placeholder="noreply@example.com"
-                                autoCapitalize="none"
-                                autoCorrect="off"
-                                spellCheck={false}
-                            />
-                        </Field>
-                        <Field label={t('set_email_from_name')} name="from_name" required error={errors.from_name}>
-                            <Input
-                                value={form.from_name ?? ''}
-                                onChange={(e) => set('from_name', e.target.value)}
-                                autoComplete="off"
-                                placeholder={t('set_brand_name_ph')}
-                            />
-                        </Field>
+                        <div className={FIELD_ROW}>
+                            <Field label={t('set_email_from_address')} name="from_address" required error={errors.from_address}>
+                                <Input
+                                    type="email"
+                                    name="smtp_from_address"
+                                    autoComplete="off"
+                                    value={form.from_address ?? ''}
+                                    onChange={(e) => set('from_address', e.target.value)}
+                                    placeholder="noreply@example.com"
+                                    autoCapitalize="none"
+                                    autoCorrect="off"
+                                    spellCheck={false}
+                                />
+                            </Field>
+                            <Field label={t('set_email_from_name')} name="from_name" required error={errors.from_name}>
+                                <Input
+                                    value={form.from_name ?? ''}
+                                    onChange={(e) => set('from_name', e.target.value)}
+                                    autoComplete="off"
+                                    placeholder={t('set_brand_name_ph')}
+                                />
+                            </Field>
+                        </div>
                     </div>
 
                     <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
@@ -1264,6 +1268,7 @@ function SecurityTab({ onDirtyChange }: { onDirtyChange: OnDirtyChange }) {
         },
         onError: failed,
     });
+    const lock = useSavingLock(update.isPending && !confirmingLimit);
 
     const setVal = (k: SecurityPolicyKey, v: number) => {
         setForm((f) => ({ ...f, [k]: Math.max(0, v) }));
@@ -1296,7 +1301,7 @@ function SecurityTab({ onDirtyChange }: { onDirtyChange: OnDirtyChange }) {
                 <p className="text-muted-foreground text-sm">{t('set_security_desc')}</p>
             </div>
 
-            <div className="border-border border-t">
+            <div {...lock} className={cn('border-border border-t', lock.className)}>
                 {isLoading ? (
                     <PolicyRowsSkeleton rows={3} />
                 ) : (
@@ -1352,7 +1357,7 @@ function SecurityTab({ onDirtyChange }: { onDirtyChange: OnDirtyChange }) {
                 <p className="text-muted-foreground text-sm">{t('set_retention_desc')}</p>
             </div>
 
-            <div className="border-border border-t">
+            <div {...lock} className={cn('border-border border-t', lock.className)}>
                 {isLoading ? (
                     <PolicyRowsSkeleton rows={5} />
                 ) : (
@@ -1568,6 +1573,7 @@ function AssetsTab({ onDirtyChange, onOpenSection }: { onDirtyChange: OnDirtyCha
     const update = useUpdateAssetColors();
     const [draft, setDraft] = useState<Record<string, string>>(storeColors);
     const [saved, setSaved] = useState(false);
+    const lock = useSavingLock(update.isPending);
 
     useEffect(() => {
         setDraft(storeColors);
@@ -1622,7 +1628,7 @@ function AssetsTab({ onDirtyChange, onOpenSection }: { onDirtyChange: OnDirtyCha
             {/* Badge colours */}
             <h3 className="text-sm font-semibold">{t('set_assets_colors_title')}</h3>
             <p className="text-muted-foreground mt-0.5 mb-2.5 text-xs">{t('set_assets_colors_note')}</p>
-            <div className="space-y-3">
+            <div {...lock} className={cn('space-y-3', lock.className)}>
                 {ASSET_STATUS_ROWS.map((r) => {
                     const cur = draft[r.key];
                     const label = t(r.labelKey);
@@ -1731,6 +1737,7 @@ function CompanyTab({
 }) {
     const t = useT();
     const formRef = useRef<HTMLDivElement>(null);
+    const lock = useSavingLock(saving);
 
     // UX only (Laravel re-validates): the 5 core fields are required, Tax ID is 13 digits
     type CompanyErrorKey = 'company_name' | 'legal_name' | 'tax_id' | 'industry' | 'address';
@@ -1770,85 +1777,87 @@ function CompanyTab({
                 <FormSkeleton rows={4} />
             ) : (
                 <div ref={formRef} className={FORM_STACK}>
-                    <div className={FIELD_ROW}>
-                        <Field label={t('set_company_name')} name="company_name" required error={errors.company_name}>
+                    <div {...lock} className={cn(FORM_STACK, lock.className)}>
+                        <div className={FIELD_ROW}>
+                            <Field label={t('set_company_name')} name="company_name" required error={errors.company_name}>
+                                <Input
+                                    autoComplete="off"
+                                    value={form.company_name}
+                                    onChange={(e) => {
+                                        set('company_name', e.target.value);
+                                        clearErr('company_name');
+                                    }}
+                                    placeholder={t('set_company_name_ph')}
+                                />
+                            </Field>
+                            <Field label={t('set_legal_name')} name="legal_name" required error={errors.legal_name}>
+                                <Input
+                                    autoComplete="off"
+                                    value={form.legal_name}
+                                    onChange={(e) => {
+                                        set('legal_name', e.target.value);
+                                        clearErr('legal_name');
+                                    }}
+                                    placeholder={t('set_legal_name_ph')}
+                                />
+                            </Field>
+                        </div>
+                        <div className={FIELD_ROW}>
+                            <Field label={t('set_tax_id')} name="tax_id" required error={errors.tax_id}>
+                                <Input
+                                    className="tabular-nums"
+                                    value={form.tax_id}
+                                    autoComplete="off"
+                                    inputMode="numeric"
+                                    maxLength={13}
+                                    onChange={(e) => {
+                                        set('tax_id', e.target.value);
+                                        clearErr('tax_id');
+                                    }}
+                                    placeholder="0000000000000"
+                                />
+                            </Field>
+                            <Field label={t('set_industry')} name="industry" required error={errors.industry}>
+                                <Input
+                                    autoComplete="off"
+                                    value={form.industry}
+                                    onChange={(e) => {
+                                        set('industry', e.target.value);
+                                        clearErr('industry');
+                                    }}
+                                    placeholder={t('set_industry_ph')}
+                                />
+                            </Field>
+                        </div>
+                        <Field label={t('set_address')} name="address" required error={errors.address}>
                             <Input
                                 autoComplete="off"
-                                value={form.company_name}
+                                value={form.address}
                                 onChange={(e) => {
-                                    set('company_name', e.target.value);
-                                    clearErr('company_name');
+                                    set('address', e.target.value);
+                                    clearErr('address');
                                 }}
-                                placeholder={t('set_company_name_ph')}
+                                placeholder={t('set_address_ph')}
                             />
                         </Field>
-                        <Field label={t('set_legal_name')} name="legal_name" required error={errors.legal_name}>
-                            <Input
-                                autoComplete="off"
-                                value={form.legal_name}
-                                onChange={(e) => {
-                                    set('legal_name', e.target.value);
-                                    clearErr('legal_name');
-                                }}
-                                placeholder={t('set_legal_name_ph')}
-                            />
-                        </Field>
-                    </div>
-                    <div className={FIELD_ROW}>
-                        <Field label={t('set_tax_id')} name="tax_id" required error={errors.tax_id}>
-                            <Input
-                                className="tabular-nums"
-                                value={form.tax_id}
-                                autoComplete="off"
-                                inputMode="numeric"
-                                maxLength={13}
-                                onChange={(e) => {
-                                    set('tax_id', e.target.value);
-                                    clearErr('tax_id');
-                                }}
-                                placeholder="0000000000000"
-                            />
-                        </Field>
-                        <Field label={t('set_industry')} name="industry" required error={errors.industry}>
-                            <Input
-                                autoComplete="off"
-                                value={form.industry}
-                                onChange={(e) => {
-                                    set('industry', e.target.value);
-                                    clearErr('industry');
-                                }}
-                                placeholder={t('set_industry_ph')}
-                            />
-                        </Field>
-                    </div>
-                    <Field label={t('set_address')} name="address" required error={errors.address}>
-                        <Input
-                            autoComplete="off"
-                            value={form.address}
-                            onChange={(e) => {
-                                set('address', e.target.value);
-                                clearErr('address');
-                            }}
-                            placeholder={t('set_address_ph')}
-                        />
-                    </Field>
-                    <div className={FIELD_ROW}>
-                        <Field label={t('set_country')}>
-                            <SearchableSelect
-                                value={form.country}
-                                onChange={(v) => set('country', v)}
-                                options={COUNTRY_CHOICES}
-                                placeholder={t('set_country_ph')}
-                            />
-                        </Field>
-                        <Field label={t('set_currency')}>
-                            <SearchableSelect
-                                value={form.currency}
-                                onChange={(v) => set('currency', v)}
-                                options={CURRENCY_CHOICES}
-                                placeholder={t('set_currency_ph')}
-                            />
-                        </Field>
+                        <div className={FIELD_ROW}>
+                            <Field label={t('set_country')}>
+                                <SearchableSelect
+                                    value={form.country}
+                                    onChange={(v) => set('country', v)}
+                                    options={COUNTRY_CHOICES}
+                                    placeholder={t('set_country_ph')}
+                                />
+                            </Field>
+                            <Field label={t('set_currency')}>
+                                <SearchableSelect
+                                    value={form.currency}
+                                    onChange={(v) => set('currency', v)}
+                                    options={CURRENCY_CHOICES}
+                                    placeholder={t('set_currency_ph')}
+                                />
+                            </Field>
+                        </div>
                     </div>
                     <SaveRow onSave={handleSave} saving={saving} saved={saved} disabled={!dirty} />
                 </div>
@@ -1889,6 +1898,7 @@ function SystemTab({
     const dateSaver = useRef<SectionSaver>(null);
     const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
+    const lock = useSavingLock(saving);
     const dirty = brandStatus.dirty || dateStatus.dirty;
 
     useEffect(() => {
@@ -1918,12 +1928,14 @@ function SystemTab({
             {loading ? (
                 <FormSkeleton rows={2} />
             ) : (
-                <BrandingSection form={form} set={set} logoUrl={logoUrl} onStatusChange={setBrandStatus} saverRef={brandSaver} />
+                <BrandingSection form={form} set={set} logoUrl={logoUrl} locked={saving} onStatusChange={setBrandStatus} saverRef={brandSaver} />
             )}
 
             <div className="border-border mt-8 border-t pt-8">
                 <SystemSectionHead title={t('set_datetime')} desc={t('set_datetime_desc')} />
-                <DateTimeSection onStatusChange={setDateStatus} saverRef={dateSaver} />
+                <div {...lock} className={lock.className}>
+                    <DateTimeSection onStatusChange={setDateStatus} saverRef={dateSaver} />
+                </div>
             </div>
 
             <div className="mt-5">
@@ -1942,12 +1954,14 @@ function BrandingSection({
     form,
     set,
     logoUrl,
+    locked,
     onStatusChange,
     saverRef,
 }: {
     form: SettingsForm;
     set: SetFn;
     logoUrl: string | null;
+    locked: boolean;
 } & SavedSectionProps) {
     const t = useT();
     const { data } = useSettings();
@@ -1958,6 +1972,7 @@ function BrandingSection({
     const storeAccent = useUiStore((s) => s.accent);
     const dark = useUiStore((s) => s.dark);
     const inputRef = useRef<HTMLInputElement>(null);
+    const lock = useSavingLock(locked);
     const [file, setFile] = useState<File | null>(null);
     const [pendingReset, setPendingReset] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -2050,7 +2065,7 @@ function BrandingSection({
     const showReset = (logoUrl || file) && !pendingReset;
 
     return (
-        <div className={FORM_STACK}>
+        <div {...lock} className={cn(FORM_STACK, lock.className)}>
             <div className={FIELD_ROW}>
                 <Field label={t('set_brand_name')} required error={blocked ? t('set_err_brand_name') : undefined}>
                     <Input

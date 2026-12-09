@@ -9,9 +9,10 @@ import { UserAvatar } from '@/shared/components/user-avatar';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { localName } from '@/shared/lib/local-name';
-import { focusFirstError } from '@/shared/lib/utils';
+import { cn, focusFirstError } from '@/shared/lib/utils';
 import type { Employee, EmployeeOption } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { useConfirmEdit } from '@/shared/ui/confirm-dialog';
@@ -129,6 +130,7 @@ export function EditEmployeeDialog({
     const [orgConfirm, setOrgConfirm] = useState(false);
     // Brief success state after a save — shows "✓ Saved" before the dialog closes.
     const [saved, setSaved] = useState(false);
+    const lock = useSavingLock(update.isPending, saved && open);
     const orgHeadingRef = useRef<HTMLDivElement>(null);
     const saveButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -685,7 +687,13 @@ export function EditEmployeeDialog({
                     {!orgConfirm && (
                         <>
                             {/* Two columns: left = who the person is, right = where they sit in the org. */}
-                            <div className="grid flex-1 grid-cols-1 content-start gap-x-10 gap-y-6 overflow-y-auto border-t px-6 py-6 sm:grid-cols-2">
+                            <div
+                                {...lock}
+                                className={cn(
+                                    'grid flex-1 grid-cols-1 content-start gap-x-10 gap-y-6 overflow-y-auto border-t px-6 py-6 sm:grid-cols-2',
+                                    lock.className,
+                                )}
+                            >
                                 <FormErrorBanner message={formError} shakeKey={formErrorCount} className="sm:col-span-2" />
 
                                 {/* Manager-loop alert (inline, not a stacked dialog) */}

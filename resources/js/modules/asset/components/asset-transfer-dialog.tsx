@@ -104,9 +104,7 @@ export function AssetTransferDialog({
     const isDirty = mode !== 'employee' || employeeId !== '' || sharedLabel !== '' || location !== '' || reason !== '';
     const guardClose = useDiscardGuard(isOpen && isDirty);
 
-    // Why the picked employee cannot press Accept, or undefined when they can. IT may still
-    // hand the asset over — most staff have no login and receive their kit in person — so
-    // this only says what to expect afterwards.
+    // Why the picked employee cannot press Accept (IT may still hand it over), or undefined
     const cannotAccept = mode === 'employee' && employeeId ? readiness?.[Number(employeeId)] : undefined;
 
     const submit = async () => {
@@ -158,7 +156,7 @@ export function AssetTransferDialog({
                     srDescription={description || undefined}
                 />
 
-                <DialogBody>
+                <DialogBody locked={busy}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
 
                     {/* Segmented toggle: Employee | Shared */}

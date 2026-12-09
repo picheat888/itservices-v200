@@ -119,7 +119,7 @@ export function TicketUpdateModal({
                     srDescription={t('ticket_update_title')}
                 />
 
-                <DialogBody className="space-y-4">
+                <DialogBody className="space-y-4" locked={saving}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
 
                     <p className="text-muted-foreground text-sm">{t('ticket_update_hint')}</p>

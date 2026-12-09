@@ -8,6 +8,7 @@ import { SearchableSelect } from '@/shared/components/searchable-select';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useFormError } from '@/shared/hooks/use-form-error';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { fieldError, serverMessage } from '@/shared/lib/api-errors';
@@ -222,9 +223,7 @@ export function AssetFormDrawer({
     const rented = form.source === 'rented';
     const isDirty = JSON.stringify(form) !== JSON.stringify(initial);
     const guardClose = useDiscardGuard(open && isDirty && saveState !== 'done');
-    // A warehouse only applies while the asset sits in the pool: on registration (it enters as
-    // Ready) or when editing a Ready asset. Once deployed/pending it has left the pool and its
-    // location is driven by transfer/receive — so the field is neither shown nor required there.
+    // A warehouse applies only while the asset is in the pool (registering, or editing a Ready asset)
     const warehouseApplies = !editing || editing.status === 'ready';
 
     // Asset type, brand and model are all picked from the shared Master Data lists.
@@ -249,8 +248,7 @@ export function AssetFormDrawer({
         [models, selectedBrand, form.model_id],
     );
 
-    // A dropped model's note names the brand it went to: the model's own (reloaded with the model list, so a brand
-    // created meanwhile is known), else the brand list's (a rebase, where the form's brand is already the new one)
+    // A dropped model's note names its brand: the model's own (reloaded list), else the brand list's
     const goneModel = modelGone ? models.find((m) => String(m.id) === modelGone.id) : undefined;
     const goneBrandName = modelGone
         ? ((goneModel?.brand_id != null && String(goneModel.brand_id) === modelGone.brandId ? goneModel.brand?.name : undefined) ??
@@ -259,9 +257,7 @@ export function AssetFormDrawer({
           '')
         : '';
 
-    // Contracts to choose from when linking a rented asset to its vendor contract.
-    // Uses the asset-scoped endpoint (gated by assets.register/edit), so an asset admin
-    // without contracts.view still gets the picker. Fetched only while the drawer is open.
+    // Rental contracts to link; the asset's own endpoint works without contracts.view
     const contractsQuery = useAssetContractOptions(open);
     const refreshContracts = useSelectRefresh(contractsQuery);
     const contracts = useMemo(() => contractsQuery.data ?? [], [contractsQuery.data]);
@@ -353,6 +349,7 @@ export function AssetFormDrawer({
     };
 
     const saving = create.isPending || update.isPending;
+    const lock = useSavingLock(saving, saveState === 'done');
 
     return (
         <Dialog open={open} onOpenChange={(o) => !o && guardClose(onClose)}>
@@ -368,7 +365,7 @@ export function AssetFormDrawer({
                 />
 
                 {/* Body */}
-                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
+                <div {...lock} className={cn('min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4', lock.className)}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
 
                     {/* Asset nature — purchased vs rented */}
@@ -543,8 +540,7 @@ export function AssetFormDrawer({
                                             />
                                         </Field>
                                     </div>
-                                    {/* Purchase date + warranty end — both label rows are h-5 so the date inputs line up
-                                        even though the warranty row carries the lifetime switch. */}
+                                    {/* Purchase date + warranty end: both label rows are h-5 so the inputs line up */}
                                     <div className="grid grid-cols-2 gap-4">
                                         <div className="space-y-1.5" data-field="purchase_date">
                                             <div className="flex h-5 items-center">

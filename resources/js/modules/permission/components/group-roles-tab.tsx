@@ -15,6 +15,7 @@ import { useNewRows } from '@/shared/hooks/use-new-rows';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { usePageDialogs } from '@/shared/hooks/use-page-dialogs';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { cn, toRecordId } from '@/shared/lib/utils';
 import { SUPER_ROLE } from '@/shared/types';
@@ -55,6 +56,7 @@ export function GroupRolesTab() {
     const setDefaultGroup = useSetDefaultGroup();
     const list = useListParams();
     const [defaultChange, setDefaultChange] = useState<DefaultStep | null>(null);
+    const lock = useSavingLock(defaultChange?.step === 'saving');
     const [defaultSaved, setDefaultSaved] = useState<string | null | undefined>(undefined);
     const [saved, setSaved] = useState<{ name: string; members: number } | null>(null);
 
@@ -250,7 +252,7 @@ export function GroupRolesTab() {
 
     // Narrow: [search, filter, add] then the default picker on its own row; 52rem and up: one row, add last
     const defaultPicker = (
-        <div className="order-2 flex items-center gap-2 @max-[52rem]:w-full @min-[52rem]:order-1">
+        <div {...lock} className={cn('order-2 flex items-center gap-2 @max-[52rem]:w-full @min-[52rem]:order-1', lock.className)}>
             <span className="text-muted-foreground flex items-center gap-1 text-sm">
                 <label htmlFor="gr-default">{t('gr_default_short')}</label>
                 <InfoHint text={t('perm_default_group_desc')} />

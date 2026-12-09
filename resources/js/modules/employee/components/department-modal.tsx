@@ -96,7 +96,7 @@ export function DepartmentModal({ open, onClose, department }: { open: boolean; 
                     code={view ? localName(view, lang) : undefined}
                 />
                 <form onSubmit={submit} className="contents">
-                    <DialogBody>
+                    <DialogBody locked={saving} held={saved}>
                         <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
                         <div className="grid grid-cols-2 gap-3">
                             <Field label={t('dept_name_en')} required error={fieldErrors.name}>

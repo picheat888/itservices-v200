@@ -26,13 +26,14 @@ import { useListParams } from '@/shared/hooks/use-list-params';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useRecordView } from '@/shared/hooks/use-record-view';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useTabFreshness } from '@/shared/hooks/use-tab-freshness';
 import { useTabParam } from '@/shared/hooks/use-tab-param';
 import { bindDateFormat, relativeTime, type DateFormatter } from '@/shared/lib/datetime';
 import { formatNumber } from '@/shared/lib/number';
 import { matchesAllWords, searchLabel } from '@/shared/lib/search-words';
 import { CARD_HEADING } from '@/shared/lib/surface';
-import { cn, toRecordId } from '@/shared/lib/utils';
+import { cn, focusField, toRecordId } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { useConfirm, useConfirmEdit } from '@/shared/ui/confirm-dialog';
@@ -1587,6 +1588,7 @@ function EditorDialog({
     const asking = useRef(false);
     const timers = useRef<number[]>([]);
     const formRef = useRef<HTMLDivElement>(null);
+    const lock = useSavingLock(saving);
 
     const { previewHtml, rendering, failed, retry, clear } = useLivePreview(!!template, shown?.key, name, subject, body);
 
@@ -1633,7 +1635,7 @@ function EditorDialog({
         setErrors(next);
         setAttempt((n) => n + 1);
         const first = WORDING_FIELDS.find((field) => next[field]);
-        if (first) formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+        if (first) focusField(formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`));
     };
 
     const handleSave = async () => {
@@ -1867,7 +1869,11 @@ function EditorDialog({
 
                         {/* Body: preview left and form right on lg; stacked and scrolling as one below */}
                         <div className="border-border flex min-h-0 flex-1 flex-col overflow-y-auto border-t lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:overflow-hidden">
-                            <div ref={formRef} className="flex shrink-0 flex-col gap-4 p-5 lg:min-h-0 lg:overflow-y-auto">
+                            <div
+                                ref={formRef}
+                                {...lock}
+                                className={cn('flex shrink-0 flex-col gap-4 p-5 lg:min-h-0 lg:overflow-y-auto', lock.className)}
+                            >
                                 {hasErrors && <FormErrorBanner message={t('email_err_fix')} shakeKey={attempt} />}
                                 {!rights.edit && <p className="text-muted-foreground text-xs">{t('email_no_edit_right')}</p>}
                                 <Field label={t('email_template')} error={errors.name} required>

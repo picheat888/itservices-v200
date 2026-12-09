@@ -3,7 +3,7 @@
 import { useT } from '@/lang';
 import { useMenuReturnFocus } from '@/shared/hooks/use-menu-return-focus';
 import { editConfirmEntity, type EditConfirmTarget } from '@/shared/lib/edit-confirm';
-import { cn } from '@/shared/lib/utils';
+import { cn, focusField } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from '@/shared/ui/dialog';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
@@ -126,7 +126,7 @@ export function CenteredAlert({
             // Focus already placed elsewhere (the next alert) stays there
             if (active && active !== document.body && !contentRef.current?.contains(active)) return;
             const target = opener?.() ?? focusedAtOpen.current;
-            if (target?.isConnected && !target.matches(':disabled') && !contentRef.current?.contains(target)) target.focus();
+            if (target?.isConnected && !target.matches(':disabled') && !contentRef.current?.contains(target)) focusField(target);
             else returnFocus?.()?.focus();
         },
     );

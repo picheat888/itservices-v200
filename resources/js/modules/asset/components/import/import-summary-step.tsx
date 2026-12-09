@@ -3,6 +3,7 @@
 import { useT } from '@/lang';
 import { SaveButton } from '@/shared/components/save-button';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { cn } from '@/shared/lib/utils';
 import { Check } from 'lucide-react';
 import { useMemo } from 'react';
@@ -47,6 +48,7 @@ export function ImportSummaryStep({ kind, fileName, rows, options, contractLabel
     const t = useT();
     const fmtN = useNumberFormat();
     const groups = useMemo(() => summaryGroups(rows, options, kind), [rows, options, kind]);
+    const lock = useSavingLock(running);
     const money = (value: number) => fmtN(value, { decimals: 2 });
 
     const purchased = kind === 'purchased';
@@ -78,7 +80,7 @@ export function ImportSummaryStep({ kind, fileName, rows, options, contractLabel
         });
 
     return (
-        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4">
+        <div {...lock} className={cn('mx-auto flex w-full max-w-[760px] flex-col gap-4', lock.className)}>
             <h3 tabIndex={-1} className="text-lg font-bold tracking-tight text-balance">
                 {t('asset_import_summary_heading')}
             </h3>

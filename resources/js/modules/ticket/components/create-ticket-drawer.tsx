@@ -6,6 +6,7 @@ import { SaveButton } from '@/shared/components/save-button';
 import { SectionLabel } from '@/shared/components/section-label';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useFormError } from '@/shared/hooks/use-form-error';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { hasFieldError, refusalText } from '@/shared/lib/api-errors';
 import { cn } from '@/shared/lib/utils';
 import type { TicketCategory } from '@/shared/types';
@@ -42,8 +43,7 @@ export function CreateTicketDrawer({ open, onClose }: { open: boolean; onClose: 
     // Why the server refused, shown as the banner over the form.
     const formError = useFormError();
     const clearFormError = formError.clear;
-    // What a failed submit already saved, so Submit again finishes the job instead of repeating
-    // it: the ticket once it exists, and how many of the files (from the top) are on it.
+    // What a failed submit already saved (the ticket, how many files from the top), so Submit again finishes it
     const [createdId, setCreatedId] = useState<number | null>(null);
     const [savedFiles, setSavedFiles] = useState(0);
     // Once the ticket exists only the files are still to send — its details can no longer change here.
@@ -127,11 +127,11 @@ export function CreateTicketDrawer({ open, onClose }: { open: boolean; onClose: 
     const uploading = uploadAttachments.isPending;
     const pending = create.isPending || uploading;
     const hasFiles = files.length > 0;
-    // Overall upload progress = average of the per-file percents (missing = 0),
-    // shown as one bar so it stays visible no matter how many files scroll off.
+    // One overall bar (average of the per-file percents) stays visible however many files scroll off
     const overallPct = files.length ? Math.round(Object.values(progress).reduce((a, b) => a + b, 0) / files.length) : 0;
     const isDirty = category !== null || subject !== '' || description !== '' || phone !== '' || hasFiles;
     const guardClose = useDiscardGuard(open && isDirty);
+    const lock = useSavingLock(pending);
 
     return (
         <Dialog open={open} onOpenChange={(o) => !o && !pending && guardClose(onClose)}>
@@ -144,136 +144,143 @@ export function CreateTicketDrawer({ open, onClose }: { open: boolean; onClose: 
                 />
 
                 {/* Two equal columns: left = describe the issue, right = reach-back + evidence. */}
-                <div className="grid flex-1 grid-cols-1 content-start gap-x-10 gap-y-6 overflow-y-auto border-t px-6 py-6 sm:grid-cols-2">
-                    <FormErrorBanner
-                        message={created && formError.message ? `${t('ticket_open_files_pending')} ${formError.message}` : formError.message}
-                        shakeKey={formError.shakeKey}
-                        className="sm:col-span-2"
-                    />
+                <div
+                    className={cn(
+                        'grid flex-1 grid-cols-1 content-start gap-x-10 gap-y-6 overflow-y-auto border-t px-6 py-6 sm:grid-cols-2',
+                        lock.className,
+                    )}
+                >
+                    {/* The lock sits inside the scroller, so a long upload can still be scrolled to its progress bar */}
+                    <div inert={lock.inert} aria-busy={lock['aria-busy']} className="contents">
+                        <FormErrorBanner
+                            message={created && formError.message ? `${t('ticket_open_files_pending')} ${formError.message}` : formError.message}
+                            shakeKey={formError.shakeKey}
+                            className="sm:col-span-2"
+                        />
 
-                    {/* LEFT: what's wrong */}
-                    <div className="space-y-6">
-                        <section>
-                            <SectionLabel>
-                                {t('ticket_sec_type')} <span className="text-destructive">*</span>
-                            </SectionLabel>
-                            <div className="grid grid-cols-2 gap-2.5">
-                                {TICKET_CATEGORIES.map((c) => (
-                                    <ChoiceCard
-                                        key={c}
-                                        selected={category === c}
-                                        invalid={!!errors.category}
-                                        disabled={created}
-                                        onClick={() => {
-                                            setCategory(c);
-                                            clearError('category');
-                                        }}
-                                        className="flex flex-col items-start gap-1 rounded-lg p-3 text-left disabled:cursor-not-allowed disabled:opacity-60"
-                                    >
-                                        <span
-                                            className={cn(
-                                                'flex h-8 w-8 items-center justify-center rounded-md',
-                                                category === c ? 'bg-brand/10 text-brand' : 'bg-muted text-muted-foreground',
-                                            )}
+                        {/* LEFT: what's wrong */}
+                        <div className="space-y-6">
+                            <section>
+                                <SectionLabel>
+                                    {t('ticket_sec_type')} <span className="text-destructive">*</span>
+                                </SectionLabel>
+                                <div className="grid grid-cols-2 gap-2.5">
+                                    {TICKET_CATEGORIES.map((c) => (
+                                        <ChoiceCard
+                                            key={c}
+                                            selected={category === c}
+                                            invalid={!!errors.category}
+                                            disabled={created}
+                                            onClick={() => {
+                                                setCategory(c);
+                                                clearError('category');
+                                            }}
+                                            className="flex flex-col items-start gap-1 rounded-lg p-3 text-left disabled:cursor-not-allowed disabled:opacity-60"
                                         >
-                                            <TicketCategoryIcon category={c} className="h-4 w-4" />
-                                        </span>
-                                        <span className="text-sm font-semibold">{t(`ticket_cat_${c}`)}</span>
-                                        <span className="text-muted-foreground text-xs">{t(`ticket_cat_${c}_sub`)}</span>
-                                    </ChoiceCard>
-                                ))}
-                            </div>
-                            {errors.category && (
-                                <p className="text-destructive mt-1.5 flex items-center gap-1.5 text-xs">
-                                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                                    {errors.category}
-                                </p>
-                            )}
-                        </section>
-
-                        <section>
-                            <SectionLabel>
-                                {t('ticket_sec_detail')} <span className="text-destructive">*</span>
-                            </SectionLabel>
-                            <div className="space-y-4">
-                                <Field label={t('ticket_subject')} required error={errors.subject}>
-                                    <Input
-                                        value={subject}
-                                        onChange={(e) => {
-                                            setSubject(e.target.value);
-                                            clearError('subject');
-                                        }}
-                                        disabled={created}
-                                        maxLength={200}
-                                        autoComplete="off"
-                                        placeholder={t('ticket_subject_ph')}
-                                    />
-                                </Field>
-                                <Field label={t('ticket_description')} required error={errors.description}>
-                                    <Textarea
-                                        value={description}
-                                        onChange={(e) => {
-                                            setDescription(e.target.value);
-                                            clearError('description');
-                                        }}
-                                        rows={5}
-                                        disabled={created}
-                                        maxLength={5000}
-                                        placeholder={t('ticket_description_ph')}
-                                    />
-                                </Field>
-                            </div>
-                        </section>
-                    </div>
-
-                    {/* RIGHT: how to reach you + evidence */}
-                    <div className="space-y-6">
-                        <section>
-                            <SectionLabel>
-                                {t('ticket_sec_contact')} <span className="text-destructive">*</span>
-                            </SectionLabel>
-                            <Field label={t('ticket_callback_phone')} required error={errors.phone} help={t('ticket_callback_help')}>
-                                <Input
-                                    type="tel"
-                                    inputMode="tel"
-                                    autoComplete="tel"
-                                    name="callback_phone"
-                                    value={phone}
-                                    onChange={(e) => {
-                                        setPhone(e.target.value);
-                                        clearError('phone');
-                                    }}
-                                    disabled={created}
-                                    maxLength={60}
-                                    placeholder={t('emp_phone_ph')}
-                                />
-                            </Field>
-                        </section>
-
-                        <section>
-                            <SectionLabel>{t('ticket_attach')}</SectionLabel>
-                            <p className="text-muted-foreground mb-3.5 text-xs">{t('ticket_attach_optional')}</p>
-
-                            <FileDropZone accept={ACCEPT_EXT} hint={t('ticket_attach_types')} compact={hasFiles} onPick={addFiles} />
-
-                            {hasFiles && (
-                                <AttachmentList count={files.length} max={MAX_FILES} progressPct={uploading ? overallPct : undefined}>
-                                    {files.map((f, i) => (
-                                        <AttachmentRow
-                                            key={i}
-                                            name={f.name}
-                                            size={f.size}
-                                            mime={f.type}
-                                            // Remove is only available before the upload starts, and never for a
-                                            // file a failed submit already put on the ticket.
-                                            onRemove={
-                                                uploading || i < savedFiles ? undefined : () => setFiles((prev) => prev.filter((_, j) => j !== i))
-                                            }
-                                        />
+                                            <span
+                                                className={cn(
+                                                    'flex h-8 w-8 items-center justify-center rounded-md',
+                                                    category === c ? 'bg-brand/10 text-brand' : 'bg-muted text-muted-foreground',
+                                                )}
+                                            >
+                                                <TicketCategoryIcon category={c} className="h-4 w-4" />
+                                            </span>
+                                            <span className="text-sm font-semibold">{t(`ticket_cat_${c}`)}</span>
+                                            <span className="text-muted-foreground text-xs">{t(`ticket_cat_${c}_sub`)}</span>
+                                        </ChoiceCard>
                                     ))}
-                                </AttachmentList>
-                            )}
-                        </section>
+                                </div>
+                                {errors.category && (
+                                    <p className="text-destructive mt-1.5 flex items-center gap-1.5 text-xs">
+                                        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                                        {errors.category}
+                                    </p>
+                                )}
+                            </section>
+
+                            <section>
+                                <SectionLabel>
+                                    {t('ticket_sec_detail')} <span className="text-destructive">*</span>
+                                </SectionLabel>
+                                <div className="space-y-4">
+                                    <Field label={t('ticket_subject')} required error={errors.subject}>
+                                        <Input
+                                            value={subject}
+                                            onChange={(e) => {
+                                                setSubject(e.target.value);
+                                                clearError('subject');
+                                            }}
+                                            disabled={created}
+                                            maxLength={200}
+                                            autoComplete="off"
+                                            placeholder={t('ticket_subject_ph')}
+                                        />
+                                    </Field>
+                                    <Field label={t('ticket_description')} required error={errors.description}>
+                                        <Textarea
+                                            value={description}
+                                            onChange={(e) => {
+                                                setDescription(e.target.value);
+                                                clearError('description');
+                                            }}
+                                            rows={5}
+                                            disabled={created}
+                                            maxLength={5000}
+                                            placeholder={t('ticket_description_ph')}
+                                        />
+                                    </Field>
+                                </div>
+                            </section>
+                        </div>
+
+                        {/* RIGHT: how to reach you + evidence */}
+                        <div className="space-y-6">
+                            <section>
+                                <SectionLabel>
+                                    {t('ticket_sec_contact')} <span className="text-destructive">*</span>
+                                </SectionLabel>
+                                <Field label={t('ticket_callback_phone')} required error={errors.phone} help={t('ticket_callback_help')}>
+                                    <Input
+                                        type="tel"
+                                        inputMode="tel"
+                                        autoComplete="tel"
+                                        name="callback_phone"
+                                        value={phone}
+                                        onChange={(e) => {
+                                            setPhone(e.target.value);
+                                            clearError('phone');
+                                        }}
+                                        disabled={created}
+                                        maxLength={60}
+                                        placeholder={t('emp_phone_ph')}
+                                    />
+                                </Field>
+                            </section>
+
+                            <section>
+                                <SectionLabel>{t('ticket_attach')}</SectionLabel>
+                                <p className="text-muted-foreground mb-3.5 text-xs">{t('ticket_attach_optional')}</p>
+
+                                <FileDropZone accept={ACCEPT_EXT} hint={t('ticket_attach_types')} compact={hasFiles} onPick={addFiles} />
+
+                                {hasFiles && (
+                                    <AttachmentList count={files.length} max={MAX_FILES} progressPct={uploading ? overallPct : undefined}>
+                                        {files.map((f, i) => (
+                                            <AttachmentRow
+                                                key={i}
+                                                name={f.name}
+                                                size={f.size}
+                                                mime={f.type}
+                                                // Remove only before the upload starts, never for a file already on the ticket
+                                                onRemove={
+                                                    uploading || i < savedFiles ? undefined : () => setFiles((prev) => prev.filter((_, j) => j !== i))
+                                                }
+                                            />
+                                        ))}
+                                    </AttachmentList>
+                                )}
+                            </section>
+                        </div>
                     </div>
                 </div>
 

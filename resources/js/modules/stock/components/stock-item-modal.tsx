@@ -200,7 +200,7 @@ export function StockItemModal({
         <Dialog open={open} onOpenChange={(o) => !o && guardClose(onClose)}>
             <FormDialogContent>
                 <FocusDialogHeader icon={Package} eyebrow={t('stock')} title={dialogTitle} code={item?.sku} srDescription={dialogTitle} />
-                <DialogBody className="space-y-3">
+                <DialogBody className="space-y-3" locked={saving} held={saved}>
                     {/* SKU is system-generated; always read-only */}
                     <Field label={t('stock_sku')} required={!!item}>
                         <Input name="sku" value={form.sku} disabled placeholder={t('stock_sku_auto')} />

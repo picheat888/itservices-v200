@@ -78,7 +78,7 @@ export function CancelRequestDialog({
                     srDescription={t('req_cancel_hint')}
                 />
 
-                <DialogBody>
+                <DialogBody locked={cancel.isPending}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
                     <p className="border-border rounded-lg border px-3.5 py-2.5 text-sm font-semibold">{requestTitle(ctx, t, lang)}</p>
                     <Field label={t('req_cancel_reason')} required error={reasonErr} name="cancel_reason">

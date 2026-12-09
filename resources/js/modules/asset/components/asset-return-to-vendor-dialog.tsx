@@ -69,7 +69,7 @@ export function AssetReturnToVendorDialog({ ids, open, onClose, onDone }: { ids:
                     srDescription={`${selectedCount} ${t('asset_return_vendor_desc')}`}
                 />
 
-                <DialogBody>
+                <DialogBody locked={returnToVendor.isPending}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
                     <Field label={t('asset_writeoff_note')} error={error}>
                         <Textarea

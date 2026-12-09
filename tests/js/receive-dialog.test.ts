@@ -61,7 +61,7 @@ test('quantity has 40px steppers, the footer says what the press will do, and no
 });
 
 test('the receipt centres in the fixed frame', () => {
-    assert.match(drawer, /<DialogBody className="flex flex-col space-y-0">\s*\{\/\*[^*]*\*\/\}\s*<div className="my-auto space-y-4">/);
+    assert.match(drawer, /<DialogBody className="flex flex-col space-y-0"[^>]*>\s*\{\/\*[^*]*\*\/\}\s*<div className="my-auto space-y-4">/);
 });
 
 test('both languages carry the new words and the example placeholder ends with an ellipsis', () => {

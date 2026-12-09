@@ -72,7 +72,7 @@ export function ResolveTicketModal({ ticket, mode, onClose }: { ticket: Ticket |
                     srDescription={isComplete ? t('ticket_mark_complete') : t('ticket_mark_canceled')}
                 />
 
-                <DialogBody className="space-y-4">
+                <DialogBody className="space-y-4" locked={pending}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
 
                     <p className="text-muted-foreground text-sm">

@@ -4,6 +4,7 @@ import { useT } from '@/lang';
 import { TICKET_CATEGORIES, TicketPriorityBadge } from '@/modules/ticket';
 import { SaveButton } from '@/shared/components/save-button';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { countKey } from '@/shared/lib/count-key';
 import { REQUEST_TYPE_META, REQUEST_TYPES } from '@/shared/lib/request-meta';
@@ -108,6 +109,7 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
     const t = useT();
     const { data } = useSettings();
     const update = useUpdateTicketSla();
+    const lock = useSavingLock(update.isPending);
     const confirm = useConfirm();
     const { data: holidays } = useSlaHolidays();
     const pickHolidayYear = useHolidayYearParam();
@@ -340,7 +342,7 @@ export function TicketsSlaTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
 
     return (
         <div className="@container">
-            <div className={FORM_WIDTH}>
+            <div {...lock} className={cn(FORM_WIDTH, lock.className)}>
                 <div className="mb-4">
                     <h2 className="text-lg font-semibold">{t('set_tickets')}</h2>
                     <p className="text-muted-foreground text-sm">{t('set_sla_lead')}</p>

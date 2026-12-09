@@ -9,6 +9,7 @@ import { SearchableSelect, type SearchOption } from '@/shared/components/searcha
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useFormError } from '@/shared/hooks/use-form-error';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { refusalReason, serverMessage } from '@/shared/lib/api-errors';
@@ -246,6 +247,7 @@ export function ResourceModal({
     }, [kind, current]);
     const isDirty = JSON.stringify(form) !== JSON.stringify(base) || logo !== null || removeLogo || storeKey !== initialStoreKey;
     const guardClose = useDiscardGuard(open && isDirty);
+    const lock = useSavingLock(create.isPending || update.isPending);
 
     // Seed once per opening, from the live row when it is already here
     useSeedOnce(open ? `${kind}:${row?.id ?? 'new'}` : null, () => {
@@ -468,7 +470,14 @@ export function ResourceModal({
                     srDescription={titleByKind[curKind]}
                 />
 
-                <div className={cn('min-h-0 flex-1 overflow-y-auto px-6', curKind === 'software' ? 'space-y-3.5 py-4' : 'space-y-4 py-5')}>
+                <div
+                    {...lock}
+                    className={cn(
+                        'min-h-0 flex-1 overflow-y-auto px-6',
+                        curKind === 'software' ? 'space-y-3.5 py-4' : 'space-y-4 py-5',
+                        lock.className,
+                    )}
+                >
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
                     {/* Software and Social lead with their logo beside the name instead of the shared Name. */}
                     {(curKind === 'email-groups' || curKind === 'file-shares') && (

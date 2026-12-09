@@ -10,6 +10,7 @@ import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useListParams } from '@/shared/hooks/use-list-params';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { hasFieldError, toastDeleteError } from '@/shared/lib/api-errors';
+import { focusField } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { useConfirm } from '@/shared/ui/confirm-dialog';
 import { Dialog, DialogBody, DialogFooterBar, FormDialogContent } from '@/shared/ui/dialog';
@@ -243,7 +244,7 @@ function LookupModal({
         } catch (err) {
             if (hasFieldError(err, 'name')) {
                 setNameError(t('md_name_taken'));
-                nameRef.current?.focus();
+                focusField(nameRef.current);
             } else {
                 useToastStore.getState().push(t('cd_error'), 'error', t('cd_error_title'));
             }
@@ -266,7 +267,7 @@ function LookupModal({
                     code={view?.name}
                     srDescription={t('md_modal_desc')}
                 />
-                <DialogBody>
+                <DialogBody locked={saving} held={saved}>
                     <Field label={nameLabel} required error={nameError}>
                         <Input
                             ref={nameRef}

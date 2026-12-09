@@ -4,6 +4,7 @@ import { useMonitorDevice, usePairMonitor, useUnpairMonitor, type MonitorDeviceS
 import { LoadFailed } from '@/shared/components/load-failed';
 import { SaveButton } from '@/shared/components/save-button';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { useConfirm } from '@/shared/ui/confirm-dialog';
@@ -56,6 +57,7 @@ function PairForm() {
     const t = useT();
     const hintId = useId();
     const pair = usePairMonitor();
+    const lock = useSavingLock(pair.isPending);
     const [code, setCode] = useState('');
     // short: fewer than 6 digits; unknown: the server knows no such code
     const [invalid, setInvalid] = useState<'short' | 'unknown' | null>(null);
@@ -86,17 +88,19 @@ function PairForm() {
             <div className="flex flex-col gap-3 rounded-xl border p-4.5">
                 <div className="text-[15px] font-semibold">{t('set_monitor_code_title')}</div>
                 <div className="flex flex-wrap items-center gap-3.5">
-                    <PairCodeInput
-                        value={code}
-                        onChange={(next) => {
-                            setCode(next);
-                            setInvalid(null);
-                        }}
-                        onSubmit={submit}
-                        invalid={invalid !== null}
-                        label={t('set_monitor_code_label')}
-                        describedBy={hintId}
-                    />
+                    <div {...lock} className={lock.className}>
+                        <PairCodeInput
+                            value={code}
+                            onChange={(next) => {
+                                setCode(next);
+                                setInvalid(null);
+                            }}
+                            onSubmit={submit}
+                            invalid={invalid !== null}
+                            label={t('set_monitor_code_label')}
+                            describedBy={hintId}
+                        />
+                    </div>
                     <SaveButton onClick={submit} loading={pair.isPending} loadingLabel={t('set_monitor_pairing')}>
                         {t('set_monitor_pair')}
                     </SaveButton>

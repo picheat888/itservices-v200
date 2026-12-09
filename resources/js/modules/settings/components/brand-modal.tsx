@@ -8,6 +8,7 @@ import { useFormError } from '@/shared/hooks/use-form-error';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { hasFieldError, serverMessage } from '@/shared/lib/api-errors';
+import { focusField } from '@/shared/lib/utils';
 import type { Brand } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { useConfirmEdit } from '@/shared/ui/confirm-dialog';
@@ -82,7 +83,7 @@ export function BrandModal({ open, brand, onClose }: { open: boolean; brand?: Br
         } catch (err) {
             if (hasFieldError(err, 'name')) {
                 setNameError(t('md_name_taken'));
-                nameRef.current?.focus();
+                focusField(nameRef.current);
             } else {
                 formError.show(serverMessage(err) ?? t('cd_error'));
             }
@@ -105,7 +106,7 @@ export function BrandModal({ open, brand, onClose }: { open: boolean; brand?: Br
                     code={view?.name}
                     srDescription={t('md_modal_desc')}
                 />
-                <DialogBody>
+                <DialogBody locked={saving} held={saved}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
                     <Field label={t('md_brand_name')} required error={nameError}>
                         <Input

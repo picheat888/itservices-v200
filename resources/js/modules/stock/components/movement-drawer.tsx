@@ -582,7 +582,7 @@ export function MovementDrawer({
                         code={done.docNo ?? undefined}
                         srDescription={t('stock_received_ok')}
                     />
-                    <DialogBody className="flex flex-col space-y-0">
+                    <DialogBody className="flex flex-col space-y-0" locked={record.isPending} held={saved}>
                         {/* Centred in the fixed frame; scrolls from the top when taller */}
                         <div className="my-auto space-y-4">
                             <div className="flex flex-col items-center gap-1 py-2 text-center">
@@ -675,7 +675,11 @@ export function MovementDrawer({
                     code={selected?.sku}
                     srDescription={dialogTitle}
                 />
-                <DialogBody className={cn('overscroll-contain', isReceive ? 'flex flex-col gap-3 space-y-0' : 'space-y-3')}>
+                <DialogBody
+                    locked={record.isPending}
+                    held={saved}
+                    className={cn('overscroll-contain', isReceive ? 'flex flex-col gap-3 space-y-0' : 'space-y-3')}
+                >
                     {missingCount > 0 && (
                         <FormErrorBanner message={t('stock_receive_missing').replace('{n}', fmtN(missingCount))} shakeKey={tryCount} />
                     )}

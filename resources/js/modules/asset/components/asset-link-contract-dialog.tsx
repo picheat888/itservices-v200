@@ -80,7 +80,7 @@ export function AssetLinkContractDialog({ ids, open, onClose, onDone }: { ids: n
             <FormDialogContent>
                 <FocusDialogHeader icon={Link2} eyebrow={countText} title={t('asset_link_contract_title')} srDescription={countText} />
 
-                <DialogBody>
+                <DialogBody locked={linkContract.isPending}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
 
                     <Field label={t('asset_linked_contract')} required error={err} help={t('asset_link_contract_hint')}>

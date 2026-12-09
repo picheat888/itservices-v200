@@ -11,6 +11,7 @@ import { useKeyFreshness } from '@/shared/hooks/use-key-freshness';
 import { useNavigationGuard } from '@/shared/hooks/use-navigation-guard';
 import { useNewRows } from '@/shared/hooks/use-new-rows';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useTabFreshness } from '@/shared/hooks/use-tab-freshness';
 import { useTabParam } from '@/shared/hooks/use-tab-param';
 import { splitPinned } from '@/shared/lib/new-rows';
@@ -144,6 +145,7 @@ function RolesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }
     const [pending, setPending] = useState(0);
     const [saveError, setSaveError] = useState<unknown>(null);
     const [saved, setSaved] = useState<{ label: string; members: number } | null>(null);
+    const lock = useSavingLock(saveStep === 'saving');
 
     const roles = data?.roles ?? [];
     // A role the user just added or duplicated sits on top of the list and picker for a minute; roles[0] stays the default
@@ -480,7 +482,7 @@ function RolesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }
                         </div>
                     </div>
 
-                    <div className="space-y-6">
+                    <div {...lock} className={cn('space-y-6', lock.className)}>
                         {sectionViews.map(({ section, groups, shown }) => {
                             const SectionIcon = SECTION_ICONS[section.label] ?? Shield;
                             const sectionActions = groups.flatMap((card) => specKeys(specOf(card)));

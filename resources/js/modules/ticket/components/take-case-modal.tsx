@@ -173,7 +173,7 @@ export function TakeCaseModal({ ticket, onClose }: { ticket: Ticket | null; onCl
                     srDescription={t('ticket_take_case')}
                 />
 
-                <DialogBody>
+                <DialogBody locked={pending}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
 
                     {!fromRequest && (

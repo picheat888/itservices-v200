@@ -108,7 +108,7 @@ export function SectionModal({ open, onClose, section }: { open: boolean; onClos
                     code={view?.code || undefined}
                 />
                 <form onSubmit={submit} className="contents">
-                    <DialogBody>
+                    <DialogBody locked={saving} held={saved}>
                         <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
                         <Field label={t('department')} required error={error || undefined}>
                             <SearchableSelect

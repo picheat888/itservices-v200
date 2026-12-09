@@ -41,8 +41,7 @@ export function DecisionDialog({ request, action, onClose }: { request: ServiceR
     const lang = useUiStore((s) => s.lang);
     const { approve, reject } = useRequestMutations();
 
-    // The request as it stood when the dialog opened, kept while it stays open (and through the exit animation):
-    // a refetch must not move the dialog on to the next step. Taken again only if it opened before its steps loaded.
+    // The request as on open (retaken only if its steps had not loaded), so a refetch never moves the dialog on
     const openKey = request && action ? `${request.id}:${action}` : null;
     const [shown, setShown] = useState<{ key: string; request: ServiceRequest; action: DecisionAction } | null>(null);
     useEffect(() => {
@@ -132,7 +131,7 @@ export function DecisionDialog({ request, action, onClose }: { request: ServiceR
                     srDescription={step ?? requestTitle(ctx.request, t, lang)}
                 />
 
-                <DialogBody>
+                <DialogBody locked={pending}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
 
                     {/* The decision slip: service, what was asked for, who for and why */}

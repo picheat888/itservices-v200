@@ -107,7 +107,7 @@ export function PositionModal({
                     srDescription={t('form_modal_desc')}
                 />
                 <form onSubmit={submit} className="contents">
-                    <DialogBody>
+                    <DialogBody locked={saving} held={saved}>
                         <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
                         <Field label={t('pos_title')} required error={error || undefined}>
                             <Input

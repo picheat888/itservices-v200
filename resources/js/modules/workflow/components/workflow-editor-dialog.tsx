@@ -10,6 +10,7 @@ import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { serverMessage } from '@/shared/lib/api-errors';
 import { FRESH_LIST } from '@/shared/lib/freshness';
@@ -220,6 +221,7 @@ export function WorkflowEditorDialog({ workflow, onClose }: { workflow: Workflow
 
     const isDirty = JSON.stringify(fields) !== JSON.stringify(fieldsBase) || JSON.stringify(steps) !== baseline;
     const guardClose = useDiscardGuard(!!workflow && isDirty && saveState !== 'done');
+    const lock = useSavingLock(update.isPending, saveState === 'done');
 
     if (!wf) return null;
     const ownerAllowed = OWNER_TYPES.includes(wf.request_type);
@@ -276,7 +278,7 @@ export function WorkflowEditorDialog({ workflow, onClose }: { workflow: Workflow
                     }
                 />
 
-                <div className="border-border/60 flex-1 space-y-6 overflow-y-auto border-t px-6 py-6">
+                <div {...lock} className={cn('border-border/60 flex-1 space-y-6 overflow-y-auto border-t px-6 py-6', lock.className)}>
                     {/* Name + flags */}
                     <div className="grid gap-4 sm:grid-cols-2">
                         <Field label={t('wf_name')} name="name" required error={nameErr}>

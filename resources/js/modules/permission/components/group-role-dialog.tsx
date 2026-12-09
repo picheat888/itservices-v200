@@ -7,6 +7,7 @@ import { SearchableSelect } from '@/shared/components/searchable-select';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { cn } from '@/shared/lib/utils';
 import { SUPER_ROLE } from '@/shared/types';
@@ -65,6 +66,7 @@ export function GroupRoleDialog({
     const [tab, setTab] = useState<'pick' | 'members'>('members');
     const [tried, setTried] = useState(false);
     const [saveStep, setSaveStep] = useState<SaveStep>('idle');
+    const lock = useSavingLock(saveStep === 'saving', saveStep === 'done');
     const [saveError, setSaveError] = useState<unknown>(null);
     const nameRef = useRef<HTMLInputElement>(null);
 
@@ -247,7 +249,7 @@ export function GroupRoleDialog({
                     )}
 
                     {/* Name and role */}
-                    <div className="border-border grid gap-4 border-t px-6 py-4 md:grid-cols-2">
+                    <div {...lock} className={cn('border-border grid gap-4 border-t px-6 py-4 md:grid-cols-2', lock.className)}>
                         <div className="grid content-start gap-1.5">
                             {fieldLabel('gr-name', t('gr_name'), nameChanged)}
                             <Input
@@ -324,7 +326,7 @@ export function GroupRoleDialog({
                         </div>
                     )}
 
-                    <div className={cn('border-border grid min-h-0 flex-1 border-t', !readOnly && 'lg:grid-cols-2')}>
+                    <div {...lock} className={cn('border-border grid min-h-0 flex-1 border-t', !readOnly && 'lg:grid-cols-2', lock.className)}>
                         {!readOnly && (
                             <div className={cn('border-border min-h-0 flex-col lg:flex lg:border-r', tab === 'pick' ? 'flex' : 'hidden')}>
                                 <GroupMemberPicker

@@ -277,7 +277,7 @@ export function SlaHolidayEditorDialog({
                     title={t('set_hol_editor_title')}
                     srDescription={t('set_hol_desc')}
                 />
-                <DialogBody className="@container space-y-3 py-4">
+                <DialogBody className="@container space-y-3 py-4" locked={save.isPending}>
                     {summary.length > 0 && <ErrorSummary key={attempt} errors={summary} attempt={attempt} />}
 
                     {rows.length === 0 ? (

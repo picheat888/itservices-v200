@@ -25,6 +25,7 @@ import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useKeyFreshness } from '@/shared/hooks/use-key-freshness';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useTabFreshness } from '@/shared/hooks/use-tab-freshness';
 import { formFailureText } from '@/shared/lib/http-errors';
 import { localName, localPair } from '@/shared/lib/local-name';
@@ -183,6 +184,7 @@ export function ProfileDrawer({ open, onClose, onChangePassword }: { open: boole
     const [formError, setFormError] = useState('');
     const [formErrorCount, setFormErrorCount] = useState(0);
     const [saved, setSaved] = useState(false);
+    const lock = useSavingLock(update.isPending);
 
     // Seeded once per opening, so a refreshed user (e.g. after Change password) never wipes unsaved edits; untouched fields follow it
     const seeded = useRef(false);
@@ -347,7 +349,7 @@ export function ProfileDrawer({ open, onClose, onChangePassword }: { open: boole
 
                 {/* Cover */}
                 <div className="border-border flex shrink-0 items-center gap-4 border-b bg-[radial-gradient(120%_160%_at_0%_0%,var(--accent)_0%,var(--card)_60%)] px-5 pt-6 pb-5 lg:gap-5 lg:px-7">
-                    <div className="relative shrink-0">
+                    <div {...lock} className={cn('relative shrink-0', lock.className)}>
                         <UserAvatar
                             name={nameEn}
                             photoUrl={photoUrl ?? user.photo_url}
@@ -452,6 +454,7 @@ export function ProfileDrawer({ open, onClose, onChangePassword }: { open: boole
                             role="tabpanel"
                             id={panelId}
                             aria-labelledby={dialogTabId(panelId, tab)}
+                            {...lock}
                             // The org pane sits flush and scrolls itself; ticket and request tables size their rows to the pane (fillHeight), like the Employee viewer
                             className={cn(
                                 'min-h-0 flex-1',
@@ -460,6 +463,7 @@ export function ProfileDrawer({ open, onClose, onChangePassword }: { open: boole
                                     : tab === 'tickets' || tab === 'requests'
                                       ? 'flex flex-col p-4 xl:p-5'
                                       : 'overflow-y-auto p-4 xl:p-5',
+                                lock.className,
                             )}
                         >
                             {tab === 'profile' && (

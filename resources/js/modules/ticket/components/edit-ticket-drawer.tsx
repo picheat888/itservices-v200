@@ -7,6 +7,7 @@ import { SectionLabel } from '@/shared/components/section-label';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useFormError } from '@/shared/hooks/use-form-error';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
+import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { hasFieldError, refusalText } from '@/shared/lib/api-errors';
 import { cn } from '@/shared/lib/utils';
@@ -194,6 +195,7 @@ export function EditTicketDrawer({
             removedIds.length > 0 ||
             pending.length > 0);
     const guardClose = useDiscardGuard(isDirty);
+    const lock = useSavingLock(saving);
 
     return (
         <Dialog open={!!ticket} onOpenChange={(o) => !o && !saving && guardClose(onClose)}>
@@ -216,7 +218,13 @@ export function EditTicketDrawer({
                 />
 
                 {/* Two equal columns mirroring Open Ticket: left = describe the issue, right = reach-back + evidence. */}
-                <div className="grid flex-1 grid-cols-1 content-start gap-x-10 gap-y-6 overflow-y-auto border-t px-6 py-6 sm:grid-cols-2">
+                <div
+                    {...lock}
+                    className={cn(
+                        'grid flex-1 grid-cols-1 content-start gap-x-10 gap-y-6 overflow-y-auto border-t px-6 py-6 sm:grid-cols-2',
+                        lock.className,
+                    )}
+                >
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} className="sm:col-span-2" />
 
                     {/* LEFT: what's wrong */}

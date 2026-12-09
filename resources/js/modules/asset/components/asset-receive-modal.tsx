@@ -106,7 +106,7 @@ export function AssetReceiveModal({
                     srDescription={note ?? eyebrow}
                 />
 
-                <DialogBody>
+                <DialogBody locked={busy}>
                     <FormErrorBanner message={formError.message} shakeKey={formError.shakeKey} />
                     {note && <p className="text-muted-foreground text-sm">{note}</p>}
                     <Field label={t('asset_warehouse')} required help={t(isRecall ? 'asset_recall_hint' : 'asset_receive_hint')}>
