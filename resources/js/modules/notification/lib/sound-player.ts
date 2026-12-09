@@ -135,7 +135,7 @@ const GESTURES = ['pointerdown', 'pointerup', 'keydown', 'touchend'] as const;
 /** How long the master chain's echo keeps ringing after the last note. */
 const ECHO_TAIL_S = 0.4;
 
-/** Upper bound for a recorded file once it plays, in case its ended event never arrives. */
+/** Upper bound for a recorded file once it plays, in case its ended event never arrives; past it the file is stopped. */
 const FILE_MAX_MS = 4000;
 
 /** How long a recorded file may take to load and start; past it the file is stopped and its wait ends. */
@@ -270,7 +270,7 @@ function playFile(key: string, onEnd: () => void): void {
         if (endFile === done) endFile = null;
         onEnd();
     };
-    // A file still loading when the guard ends is stopped, so it never sounds after the bars
+    // A file still loading or playing when its guard ends is stopped, so it never sounds after the bars
     const giveUp = () => {
         if (finished) return;
         el.pause();
@@ -280,7 +280,7 @@ function playFile(key: string, onEnd: () => void): void {
     const started = () => {
         if (finished) return;
         window.clearTimeout(timer);
-        timer = window.setTimeout(done, FILE_MAX_MS);
+        timer = window.setTimeout(giveUp, FILE_MAX_MS);
     };
     timer = window.setTimeout(giveUp, FILE_LOAD_MAX_MS);
     endFile = done;

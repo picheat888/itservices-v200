@@ -46,12 +46,13 @@ test('a synthesised sound stops a file still loading or playing, so the file nev
     );
 });
 
-test('a recorded file is capped from when it plays, one still loading at the guard is stopped, and a throw while starting ends the wait once', () => {
+test('a recorded file is stopped when either guard ends its wait, still loading or still playing, and a throw while starting ends the wait once', () => {
     assert.match(player, /timer = window\.setTimeout\(giveUp, FILE_LOAD_MAX_MS\);/);
     assert.match(player, /const giveUp = \(\) => \{\s*if \(finished\) return;\s*el\.pause\(\);\s*done\(\);/);
     assert.match(player, /void el\.play\(\)\.then\(started, done\);\s*\} catch \{\s*done\(\);\s*\}/);
+    // The length cap stops the file too, so it never plays on after the bars or under a synthesised sound
     assert.match(
         player,
-        /const started = \(\) => \{\s*if \(finished\) return;\s*window\.clearTimeout\(timer\);\s*timer = window\.setTimeout\(done, FILE_MAX_MS\);/,
+        /const started = \(\) => \{\s*if \(finished\) return;\s*window\.clearTimeout\(timer\);\s*timer = window\.setTimeout\(giveUp, FILE_MAX_MS\);/,
     );
 });
