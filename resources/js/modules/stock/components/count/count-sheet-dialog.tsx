@@ -360,7 +360,7 @@ export function CountSheetDialog({
                                     visible.length === 0 && <EmptyState kind="search" title={t('stock_count_no_match')} className="min-h-0 py-10" />
                                 }
                             >
-                                <tbody inert={busy !== null} className={cn(busy !== null && 'opacity-60')}>
+                                <tbody inert={busy !== null}>
                                     {visible.map((l) =>
                                         editable ? (
                                             <CountSheetRow

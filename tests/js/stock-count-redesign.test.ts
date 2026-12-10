@@ -328,7 +328,7 @@ test('a typed count shows no more than the cap', () => {
 
 test('the sheet stays read only while it saves, and a recount replaces the confirmed sheet', () => {
     const sheet = src(`${COUNT_DIR}count-sheet-dialog.tsx`);
-    assert.ok(sheet.includes('<tbody inert={busy !== null}'));
+    assert.ok(sheet.includes('<tbody inert={busy !== null}>'), 'the rows fade with the lock, not on their own too');
     assert.ok(sheet.includes('read.isError'));
     assert.ok(src('modules/stock/pages/tabs/counting-tab.tsx').includes('onOpenCount={swapSheet}'));
 });
