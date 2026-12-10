@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Support\CsvReader;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class EmployeeImportService
 {
@@ -57,8 +58,7 @@ class EmployeeImportService
             }
         }
 
-        // Sections are indexed per department: two departments are free to own a section
-        // of the same name, and a row's section is only ever looked for inside its own.
+        // Sections are indexed per department, so two departments may share a section name
         $sectionIndex = [];
         foreach ($sections as $section) {
             foreach ([$section->code, $section->name, $section->name_th] as $text) {
@@ -90,7 +90,7 @@ class EmployeeImportService
         // Codes declared anywhere in the file, so a row may report to a manager listed below it.
         $codesInFile = [];
         foreach ($rows as $index => $row) {
-            $code = $this->value($row, 'employee_code', 'code');
+            $code = $this->codeOf($row);
             if ($code !== '') {
                 $codesInFile[strtoupper($code)] = $index;
             }
@@ -103,10 +103,9 @@ class EmployeeImportService
         $seenEmails = [];
 
         foreach ($rows as $i => $row) {
-            // The reader's own count when it kept one; otherwise the array position,
-            // which is only right for a file with no blank lines in it.
+            // The reader's line number when it kept one, else the array position
             $line = CsvReader::lineOf($row, $i);
-            $code = $this->value($row, 'employee_code', 'code');
+            $code = $this->codeOf($row);
             $firstName = $this->value($row, 'first_name');
             $lastName = $this->value($row, 'last_name');
             $email = $this->value($row, 'email');
@@ -125,6 +124,9 @@ class EmployeeImportService
             }
 
             if ($code !== '') {
+                if (! preg_match(Employee::CODE_PATTERN, $code)) {
+                    $rowErrors[] = self::issue('code_chars', 'employee_code', $code);
+                }
                 if (isset($existingIdByCode[strtoupper($code)])) {
                     $rowErrors[] = self::issue('exists', 'employee_code', $code);
                 }
@@ -171,8 +173,7 @@ class EmployeeImportService
                     $matches = $sectionIndex[$departmentId.'|'.$this->normalize($sectionText)] ?? [];
                     if (count($matches) === 0) {
                         $departmentName = $departmentNameById[$departmentId]->name;
-                        // Only the sections of THIS department are candidates — the same
-                        // rule the match itself follows.
+                        // Only this department's sections are candidates, as in the match itself
                         $closest = $this->didYouMean(
                             $sectionText,
                             $sections->where('department_id', $departmentId)->pluck('name')->all(),
@@ -209,8 +210,7 @@ class EmployeeImportService
                 }
             }
 
-            // Same rule as the employee form: a normal position needs a place in the org
-            // chart, a special position (Vice President) may sit on its own at the top.
+            // As in the employee form, only a special position may skip the org chart
             $position = $positionId ? $positionById[$positionId] : null;
             if ($position && ! $position->allow_special_position) {
                 $missing = [];
@@ -236,7 +236,7 @@ class EmployeeImportService
             }
 
             // Same limits as the employee form (StoreEmployeeRequest).
-            $limits = ['employee_code' => 50, 'first_name' => 255, 'last_name' => 255, 'first_name_th' => 255, 'last_name_th' => 255, 'email' => 255, 'phone' => 50];
+            $limits = ['employee_code' => Employee::CODE_MAX, 'first_name' => 255, 'last_name' => 255, 'first_name_th' => 255, 'last_name_th' => 255, 'email' => 255, 'phone' => 50];
             foreach ($limits as $column => $max) {
                 $text = $column === 'employee_code' ? $code : $this->value($row, $column);
                 if (mb_strlen($text) > $max) {
@@ -349,7 +349,7 @@ class EmployeeImportService
                 $created[] = ['id' => $employee->id, 'report_to' => $entry['report_to']];
             }
 
-            // One write for the whole batch — this used to be a sync per employee.
+            // One write for the whole batch
             $group?->employees()->syncWithoutDetaching(array_column($created, 'id'));
 
             foreach ($created as $entry) {
@@ -390,9 +390,7 @@ class EmployeeImportService
             $visited = [];
             while (isset($parentByCode[$cursor])) {
                 $cursor = $parentByCode[$cursor];
-                // Only a chain that comes back to THIS row makes this row the problem.
-                // Reaching a cycle further up the line is somebody else's row to fix —
-                // flagging it here sent people to correct a line that was already right.
+                // Flag this row only when the chain comes back to it
                 if ($cursor === $start) {
                     $loops[] = [
                         'row' => $entry['line'],
@@ -411,19 +409,32 @@ class EmployeeImportService
     }
 
     /**
-     * The first of the given columns present in the row, trimmed.
+     * The first of the given columns present in the row, trimmed of invisible spaces too (non-breaking, zero-width).
      *
      * @param  array<string, string>  $row
      */
     private function value(array $row, string ...$names): string
     {
         foreach ($names as $name) {
-            if (isset($row[$name]) && trim((string) $row[$name]) !== '') {
-                return trim((string) $row[$name]);
+            $text = isset($row[$name]) ? Str::trim((string) $row[$name]) : '';
+            if ($text !== '') {
+                return $text;
             }
         }
 
         return '';
+    }
+
+    /**
+     * The row's employee code; a cell of hyphens only, how a sheet often writes "none", counts as blank so the system assigns one.
+     *
+     * @param  array<string, string>  $row
+     */
+    private function codeOf(array $row): string
+    {
+        $code = $this->value($row, 'employee_code', 'code');
+
+        return trim($code, '-') === '' ? '' : $code;
     }
 
     /**

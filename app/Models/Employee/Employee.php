@@ -19,6 +19,12 @@ class Employee extends Model
 {
     use RecordsActors;
 
+    /** The longest employee code the form and the import accept; the column itself is wider. */
+    public const CODE_MAX = 10;
+
+    /** English letters, digits and hyphens, with at least one letter or digit; D stops $ from allowing a final line break. */
+    public const CODE_PATTERN = '/^(?=.*[A-Za-z0-9])[A-Za-z0-9-]+$/D';
+
     // Set by rememberSuperAdmin()
     private ?bool $superAdminFlag = null;
 

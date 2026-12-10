@@ -82,6 +82,79 @@ class EmployeeApiTest extends TestCase
         $this->assertSame('Kept', $e->fresh()->last_name);
     }
 
+    public function test_an_employee_code_holds_ten_characters_at_most(): void
+    {
+        $this->actingAs($this->super());
+        $hire = ['first_name' => 'Ten', 'last_name' => 'Chars', 'joined_at' => '2026-10-01'];
+
+        $this->postJson('/api/employees', [...$hire, 'code' => 'ABCDEFGHIJK'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('code');
+        $this->postJson('/api/employees', [...$hire, 'code' => 'ABCDEFGHIJ'])->assertCreated();
+
+        $e = Employee::where('code', 'ABCDEFGHIJ')->firstOrFail();
+        $this->putJson("/api/employees/{$e->id}", ['first_name' => 'Ten', 'last_name' => 'Chars', 'code' => 'ABCDEFGHIJ1'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('code');
+        $this->assertSame('ABCDEFGHIJ', $e->fresh()->code);
+    }
+
+    public function test_an_employee_code_takes_english_letters_digits_and_hyphens_only(): void
+    {
+        $this->actingAs($this->super());
+        $hire = ['first_name' => 'Code', 'last_name' => 'Chars', 'joined_at' => '2026-10-01'];
+
+        foreach (['IN 5138', 'IN_5138', 'IN.5138', 'A/B', 'รหัส01', '-', '--'] as $code) {
+            $this->postJson('/api/employees', [...$hire, 'code' => $code])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('code');
+        }
+        $this->postJson('/api/employees', [...$hire, 'code' => 'In-5138'])->assertCreated();
+
+        $e = Employee::where('code', 'In-5138')->firstOrFail();
+        $this->putJson("/api/employees/{$e->id}", ['first_name' => 'Code', 'last_name' => 'Chars', 'code' => 'IN#5138'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('code');
+        $this->assertSame('In-5138', $e->fresh()->code);
+    }
+
+    public function test_the_code_pattern_refuses_a_trailing_line_break(): void
+    {
+        $this->assertSame(1, preg_match(Employee::CODE_PATTERN, 'IN-5138'));
+        $this->assertSame(0, preg_match(Employee::CODE_PATTERN, "IN-5138\n"));
+    }
+
+    public function test_a_stored_code_outside_the_rules_saves_back_unchanged(): void
+    {
+        $this->actingAs($this->super());
+        $minted = Employee::create(['first_name' => 'Long', 'last_name' => 'Minted', 'code' => 'EMP-1000000']);
+        $legacy = Employee::create(['first_name' => 'Old', 'last_name' => 'Import', 'code' => 'IN 5138']);
+
+        $this->putJson("/api/employees/{$minted->id}", ['first_name' => 'Long', 'last_name' => 'Kept', 'code' => 'EMP-1000000'])->assertOk();
+        $this->putJson("/api/employees/{$legacy->id}", ['first_name' => 'Old', 'last_name' => 'Kept', 'code' => 'IN 5138'])->assertOk();
+        $this->assertSame('Kept', $minted->fresh()->last_name);
+        $this->assertSame('Kept', $legacy->fresh()->last_name);
+
+        // A changed code meets the rules again
+        $this->putJson("/api/employees/{$minted->id}", ['first_name' => 'Long', 'last_name' => 'Kept', 'code' => 'EMP-1000001'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('code');
+        $this->putJson("/api/employees/{$legacy->id}", ['first_name' => 'Old', 'last_name' => 'Kept', 'code' => 'in 5138'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('code');
+    }
+
+    public function test_changing_only_the_case_of_a_code_is_not_blocked_by_its_own_transfer_trail(): void
+    {
+        $this->actingAs($this->super());
+        $e = Employee::create(['first_name' => 'Case', 'last_name' => 'Only', 'code' => 'In-5138']);
+        // SQLite compares case-sensitively, so the row carries the new case to stand in for MariaDB's case-blind match
+        AssetTransfer::forceCreate(['asset_id' => Asset::factory()->create()->id, 'asset_tag' => 'T', 'asset_model' => 'M', 'kind' => 'handover', 'from_owner' => 'WH-01', 'to_owner' => 'IN-5138']);
+
+        $this->putJson("/api/employees/{$e->id}", ['first_name' => 'Case', 'last_name' => 'Only', 'code' => 'IN-5138'])->assertOk();
+        $this->assertSame('IN-5138', $e->fresh()->code);
+    }
+
     public function test_editing_employee_email_mirrors_onto_linked_account(): void
     {
         $this->actingAs($this->super());

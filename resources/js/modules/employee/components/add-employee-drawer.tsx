@@ -41,7 +41,9 @@ import { useOnboardingPrecheck } from '../hooks/use-onboarding-precheck';
 import { useOnboardingServices } from '../hooks/use-onboarding-services';
 import { usePositions } from '../hooks/use-positions';
 import { useSections } from '../hooks/use-sections';
+import { EMPLOYEE_CODE_ERROR, employeeCodeProblem } from '../lib/employee-code';
 import { MANAGER_REFUSAL_KEY, managerRefusal } from '../lib/manager-refusal';
+import { EmployeeCodeInput } from './employee-code-input';
 import { PhotoCropDialog } from './photo-crop-dialog';
 
 const empty = {
@@ -227,6 +229,13 @@ export function AddEmployeeDrawer({ open, onClose }: { open: boolean; onClose: (
         });
     };
 
+    /** The code field flags what the server would refuse as soon as it is typed or pasted. */
+    const setCode = (v: string) => {
+        set('code', v);
+        const problem = employeeCodeProblem(v);
+        if (problem) setErrors((prev) => ({ ...prev, code: t(EMPLOYEE_CODE_ERROR[problem]) }));
+    };
+
     /** One field of one service. Its error key mirrors the API's own path. */
     const setServiceField = (service: string, key: string, value: string) => {
         setForm((f) => ({
@@ -284,6 +293,8 @@ export function AddEmployeeDrawer({ open, onClose }: { open: boolean; onClose: (
             if (!form.positionId) e.positionId = t('emp_err_pos');
             if (!form.managerId && !posIsSpecial) e.managerId = t('emp_err_manager');
             if (!form.joinedAt) e.joinedAt = t('emp_err_start');
+            const codeProblem = employeeCodeProblem(form.code);
+            if (codeProblem) e.code = t(EMPLOYEE_CODE_ERROR[codeProblem]);
         }
         if (s === LAST_STEP) {
             // Same 500 cap as the API, caught next to the box
@@ -712,12 +723,7 @@ export function AddEmployeeDrawer({ open, onClose }: { open: boolean; onClose: (
                                             <DateInput value={form.joinedAt} onChange={(v) => set('joinedAt', v)} />
                                         </Field>
                                         <Field label={t('emp_employee_id')} help={t('emp_id_help')} name="code" error={errors.code}>
-                                            <Input
-                                                value={form.code}
-                                                onChange={(e) => set('code', e.target.value)}
-                                                placeholder={t('emp_id_auto')}
-                                                autoComplete="off"
-                                            />
+                                            <EmployeeCodeInput value={form.code} onValueChange={setCode} />
                                         </Field>
                                     </div>
                                 </div>

@@ -156,7 +156,7 @@ class EmployeeImportTest extends TestCase
     public function test_values_past_the_form_limits_are_reported_instead_of_failing_the_insert(): void
     {
         $result = $this->service->importRows([
-            $this->row(['first_name' => str_repeat('ก', 256), 'employee_code' => str_repeat('E', 51)]),
+            $this->row(['first_name' => str_repeat('ก', 256), 'employee_code' => str_repeat('E', 11)]),
             $this->row(['first_name' => 'Phone', 'phone' => 'n/a']),
         ]);
 
@@ -164,7 +164,43 @@ class EmployeeImportTest extends TestCase
         $this->assertContains('too_long:first_name', $this->issues($result['errors'][0]['issues']));
         $this->assertContains('too_long:employee_code', $this->issues($result['errors'][0]['issues']));
         $this->assertSame(255, collect($result['errors'][0]['issues'])->firstWhere('column', 'first_name')['max']);
+        $this->assertSame(10, collect($result['errors'][0]['issues'])->firstWhere('column', 'employee_code')['max']);
         $this->assertSame(['phone_digits:phone:n/a'], $this->issues($result['errors'][1]['issues']));
+    }
+
+    public function test_a_code_with_other_than_english_letters_digits_and_hyphens_is_reported(): void
+    {
+        $result = $this->service->importRows([
+            $this->row(['first_name' => 'Space', 'employee_code' => 'IN 5138']),
+            $this->row(['first_name' => 'Thai', 'employee_code' => 'รหัส01']),
+        ]);
+
+        $this->assertSame(0, $result['imported']);
+        $this->assertSame(['code_chars:employee_code:IN 5138'], $this->issues($result['errors'][0]['issues']));
+        $this->assertSame(['code_chars:employee_code:รหัส01'], $this->issues($result['errors'][1]['issues']));
+    }
+
+    public function test_a_code_cell_of_hyphens_only_gets_a_minted_code(): void
+    {
+        $result = $this->service->importRows([
+            $this->row(['first_name' => 'Dash', 'employee_code' => '-']),
+            $this->row(['first_name' => 'Dashes', 'employee_code' => ' -- ']),
+        ]);
+
+        $this->assertSame([], $result['errors']);
+        $this->assertSame(2, $result['imported']);
+        $this->assertStringStartsWith('EMP-', Employee::where('first_name', 'Dash')->value('code'));
+        $this->assertStringStartsWith('EMP-', Employee::where('first_name', 'Dashes')->value('code'));
+    }
+
+    public function test_invisible_spaces_around_a_cell_are_trimmed(): void
+    {
+        $result = $this->service->importRows([
+            $this->row(['employee_code' => "IN-5138\u{00A0}", 'first_name' => "\u{200B}Somchai\u{00A0}"]),
+        ]);
+
+        $this->assertSame([], $result['errors']);
+        $this->assertSame('IN-5138', Employee::where('first_name', 'Somchai')->value('code'));
     }
 
     public function test_unknown_position_text_is_reported(): void

@@ -27,7 +27,9 @@ import { useEmployeePicker, useEmployeesByIds } from '../hooks/use-employee-pick
 import { useEmployeeMutations } from '../hooks/use-employees';
 import { usePositions } from '../hooks/use-positions';
 import { useSections } from '../hooks/use-sections';
+import { EMPLOYEE_CODE_ERROR, employeeCodeProblem } from '../lib/employee-code';
 import { MANAGER_REFUSAL_KEY, managerHasLeft, managerRefusal } from '../lib/manager-refusal';
+import { EmployeeCodeInput } from './employee-code-input';
 import { PhotoCropDialog } from './photo-crop-dialog';
 
 const empty = {
@@ -191,6 +193,13 @@ export function EditEmployeeDialog({
         });
     };
 
+    /** The code field flags what the server would refuse as soon as it is typed or pasted. */
+    const setCode = (v: string) => {
+        set('code', v);
+        const problem = employeeCodeProblem(v, base.code);
+        if (problem) setErrors((prev) => ({ ...prev, code: t(EMPLOYEE_CODE_ERROR[problem]) }));
+    };
+
     /** When department changes, clear the section so stale options don't persist. */
     const setDepartment = (v: string) => {
         setForm((f) => ({ ...f, departmentId: v, sectionId: '' }));
@@ -281,6 +290,8 @@ export function EditEmployeeDialog({
         if (!form.joinedAt) e.joinedAt = t('emp_err_start');
         else if (employee?.last_day && form.joinedAt >= employee.last_day)
             e.joinedAt = t('emp_err_start_after_last_day').replace('{date}', fmt.date(employee.last_day));
+        const codeProblem = employeeCodeProblem(form.code, base.code);
+        if (codeProblem) e.code = t(EMPLOYEE_CODE_ERROR[codeProblem]);
         setErrors(e);
         if (Object.keys(e).length) focusFirstError(e);
         return Object.keys(e).length === 0;
@@ -574,7 +585,7 @@ export function EditEmployeeDialog({
 
     const codeField = (
         <Field label={t('emp_employee_id')} help={t('emp_id_help')} name="code" error={errors.code}>
-            <Input value={form.code} onChange={(e) => set('code', e.target.value)} placeholder={t('emp_id_auto')} autoComplete="off" />
+            <EmployeeCodeInput value={form.code} onValueChange={setCode} />
         </Field>
     );
 
