@@ -27,7 +27,7 @@ import { useEmployeePicker, useEmployeesByIds } from '../hooks/use-employee-pick
 import { useEmployeeMutations } from '../hooks/use-employees';
 import { usePositions } from '../hooks/use-positions';
 import { useSections } from '../hooks/use-sections';
-import { EMPLOYEE_CODE_ERROR, employeeCodeProblem } from '../lib/employee-code';
+import { EMPLOYEE_CODE_ERROR, employeeCodeProblem, trimEmployeeCode } from '../lib/employee-code';
 import { MANAGER_REFUSAL_KEY, managerHasLeft, managerRefusal } from '../lib/manager-refusal';
 import { EmployeeCodeInput } from './employee-code-input';
 import { PhotoCropDialog } from './photo-crop-dialog';
@@ -321,7 +321,7 @@ export function EditEmployeeDialog({
             last_name: form.lastName.trim(),
             first_name_th: form.firstNameTh.trim() || null,
             last_name_th: form.lastNameTh.trim() || null,
-            code: form.code.trim() || undefined,
+            code: trimEmployeeCode(form.code) || undefined,
             department_id: form.departmentId ? Number(form.departmentId) : null,
             section_id: form.sectionId ? Number(form.sectionId) : null,
             position_id: form.positionId ? Number(form.positionId) : null,

@@ -154,6 +154,9 @@ class StoreEmployeeRequest extends FormRequest
     private function notOnSomeoneElsesTrail(?int $employeeId): \Closure
     {
         return function (string $attribute, mixed $value, \Closure $fail) use ($employeeId) {
+            if (! is_string($value)) {
+                return;
+            }
             $current = $employeeId ? Employee::whereKey($employeeId)->value('code') : null;
             if ($current !== null && strcasecmp((string) $value, $current) === 0) {
                 return;

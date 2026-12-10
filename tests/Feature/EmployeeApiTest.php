@@ -155,6 +155,20 @@ class EmployeeApiTest extends TestCase
         $this->assertSame('IN-5138', $e->fresh()->code);
     }
 
+    public function test_a_code_sent_as_a_list_is_a_field_error(): void
+    {
+        $this->actingAs($this->super());
+        $e = Employee::create(['first_name' => 'List', 'last_name' => 'Code', 'code' => 'EMP-7300']);
+
+        $this->putJson("/api/employees/{$e->id}", ['first_name' => 'List', 'last_name' => 'Code', 'code' => ['EMP-7301']])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('code');
+        $this->postJson('/api/employees', ['first_name' => 'List', 'last_name' => 'Hire', 'joined_at' => '2026-10-01', 'code' => ['EMP-7302']])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('code');
+        $this->assertSame('EMP-7300', $e->fresh()->code);
+    }
+
     public function test_editing_employee_email_mirrors_onto_linked_account(): void
     {
         $this->actingAs($this->super());

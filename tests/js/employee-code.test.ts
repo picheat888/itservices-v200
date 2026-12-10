@@ -9,9 +9,11 @@ import {
     EMPLOYEE_CODE_ERROR,
     EMPLOYEE_CODE_MAX,
     EMPLOYEE_CODE_PATTERN,
+    caretAfterPaste,
     employeeCodeProblem,
     isValidEmployeeCode,
     pastedCode,
+    trimEmployeeCode,
 } from '../../resources/js/modules/employee/lib/employee-code.ts';
 
 const read = (rel: string) => readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8');
@@ -46,17 +48,59 @@ test('a typed code is too long or has a wrong character; blank, spaces at the en
     assert.equal(employeeCodeProblem('in 5138', 'IN 5138'), 'chars');
 });
 
-test('a paste drops line breaks and trims the ends, as a copied Excel cell brings both', () => {
+test('a paste drops the line breaks around a copied Excel cell and trims the ends', () => {
     assert.equal(pastedCode('', 0, 0, 'EMP-000123\r\n'), 'EMP-000123');
     assert.equal(pastedCode('', 0, 0, ' EMP-00012345 '), 'EMP-00012345');
     assert.equal(pastedCode('AB', 1, 1, 'XYZ'), 'AXYZB');
+    assert.equal(pastedCode('AB', 1, 1, 'X\r\n'), 'AXB');
     assert.equal(pastedCode('ABCD', 1, 3, 'X'), 'AXD');
+});
+
+test('two cells pasted from a column stay apart so the box flags them', () => {
+    for (const pasted of ['1234\r\n5678\r\n', '1234\n5678', '1234\r\n\r\n5678']) {
+        assert.equal(pastedCode('', 0, 0, pasted), '1234 5678', JSON.stringify(pasted));
+    }
+    assert.equal(employeeCodeProblem(pastedCode('', 0, 0, '1234\r\n5678\r\n')), 'chars');
+});
+
+test('invisible characters at the ends are trimmed as the server trims them', () => {
+    const laravel = read('vendor/laravel/framework/src/Illuminate/Support/Str.php');
+    const list = /const INVISIBLE_CHARACTERS = '([^']+)';/.exec(laravel)?.[1] ?? '';
+    const invisible = [...list.matchAll(/\\x\{([0-9A-F]+)\}/g)].map((m) => String.fromCodePoint(parseInt(m[1], 16)));
+    assert.ok(invisible.length > 40, 'Str::INVISIBLE_CHARACTERS not found');
+    for (const ch of [...invisible, '\v', '\0']) {
+        const label = `U+${ch.codePointAt(0)?.toString(16).toUpperCase()}`;
+        assert.equal(pastedCode('', 0, 0, `${ch}EMP-1${ch}`), 'EMP-1', label);
+        assert.equal(employeeCodeProblem(`${ch}EMP-1${ch}`), null, label);
+    }
+    assert.equal(employeeCodeProblem('EMP\u200B-1'), 'chars');
+});
+
+test('the forms send the code trimmed the way they check it', () => {
+    assert.equal(trimEmployeeCode('\u200BEMP-01\u00AD '), 'EMP-01');
+    assert.equal(trimEmployeeCode(' \u200B '), '');
+    assert.equal(trimEmployeeCode('EMP\u200B-1'), 'EMP\u200B-1');
+    for (const file of FORMS) {
+        assert.ok(read(`${COMPONENTS}/${file}`).includes('code: trimEmployeeCode(form.code) || undefined,'), file);
+    }
+});
+
+test('the caret lands right after the pasted text, as a normal paste leaves it', () => {
+    assert.equal(caretAfterPaste('EMP-12', 4, 4, '99'), 6);
+    assert.equal(caretAfterPaste('', 0, 0, 'EMP-000123\r\n'), 10);
+    assert.equal(caretAfterPaste('AB', 1, 1, 'X\r\n'), 2);
+    assert.equal(caretAfterPaste('ABCD', 1, 3, 'X'), 2);
+    assert.equal(caretAfterPaste('', 0, 0, ' EMP-1 '), 5);
+    assert.equal(caretAfterPaste('AB  ', 2, 2, 'X '), 3);
+    assert.equal(caretAfterPaste('AB', 0, 0, ' '), 0);
+    assert.equal(caretAfterPaste('AB', 2, 2, '1234\r\n5678\r\n'), 11);
 });
 
 test('the code box stops typing at the limit and keeps a longer paste whole', () => {
     const source = read(`${COMPONENTS}/employee-code-input.tsx`);
     assert.match(source, /maxLength=\{EMPLOYEE_CODE_MAX\}/);
     assert.match(source, /e\.preventDefault\(\);\s*onValueChange\(pastedCode\(/);
+    assert.ok(source.includes('requestAnimationFrame(() => box.setSelectionRange(caret, caret));'));
 });
 
 test('both employee forms use the code box and flag a problem as it is typed and on save', () => {

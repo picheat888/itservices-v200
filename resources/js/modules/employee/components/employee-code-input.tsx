@@ -4,7 +4,7 @@ import type { ClipboardEvent, ComponentProps } from 'react';
 import { useT } from '@/lang';
 import { Input } from '@/shared/ui/input';
 
-import { EMPLOYEE_CODE_MAX, pastedCode } from '../lib/employee-code';
+import { caretAfterPaste, EMPLOYEE_CODE_MAX, pastedCode } from '../lib/employee-code';
 
 type Props = Omit<ComponentProps<typeof Input>, 'value' | 'onChange' | 'onPaste' | 'maxLength'> & {
     value: string;
@@ -16,8 +16,14 @@ export function EmployeeCodeInput({ value, onValueChange, ...rest }: Props) {
 
     const onPaste = (e: ClipboardEvent<HTMLInputElement>) => {
         const box = e.currentTarget;
+        const start = box.selectionStart ?? value.length;
+        const end = box.selectionEnd ?? value.length;
+        const text = e.clipboardData.getData('text');
+        const caret = caretAfterPaste(value, start, end, text);
         e.preventDefault();
-        onValueChange(pastedCode(value, box.selectionStart ?? value.length, box.selectionEnd ?? value.length, e.clipboardData.getData('text')));
+        onValueChange(pastedCode(value, start, end, text));
+        // The new value moves the caret to the end; put it back after the pasted text
+        requestAnimationFrame(() => box.setSelectionRange(caret, caret));
     };
 
     return (
