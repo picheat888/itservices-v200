@@ -12,10 +12,12 @@ import { useUiStore } from '@/stores/ui';
 import {
     Background,
     Controls,
+    getViewportForBounds,
     MiniMap,
     ReactFlow,
     ReactFlowProvider,
     useReactFlow,
+    useStore,
     useUpdateNodeInternals,
     type Edge,
     type Node,
@@ -26,8 +28,8 @@ import { Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useOrgChart, usePrefetchEmployee } from '../../hooks/use-employees';
 import { useOrgLayout } from '../../hooks/use-org-layout';
-import { useOrgMotion } from '../../hooks/use-org-motion';
-import { easeOut, keepCard, keepLine, placeCard } from '../../lib/org-motion';
+import { ORG_MOTION_MS, prefersReducedMotion, useOrgMotion } from '../../hooks/use-org-motion';
+import { easeOut, joinBoxes, keepCard, keepLine, placeCard, viewBox } from '../../lib/org-motion';
 import {
     deptColor,
     layoutBounds,
@@ -36,6 +38,7 @@ import {
     NODE_W,
     nodesWithReports,
     rootIds,
+    teamBounds,
     visibleGraph,
     type OrgDir,
     type OrgFlowNode,
@@ -55,6 +58,11 @@ const miniMapColor = (n: Node) => (n.data as OrgNodeData)?.color ?? 'var(--brand
 // Zoom bounds; minZoom low so deep trees fit
 const MIN_ZOOM = 0.08;
 const MAX_ZOOM = 2.5;
+// How close the camera comes to one person, after a search pick or a fold
+const FOCUS_ZOOM = 2.2;
+
+/** Folded heads, and the head folded or opened last (`opened` true when their team just opened). */
+type Folds = { collapsed: Set<number>; focus: { id: number; opened: boolean } | null };
 // Trackpad pinch (ctrl+wheel, tiny deltas) vs mouse wheel (big notches)
 const PINCH_SENSITIVITY = 0.02;
 const WHEEL_SENSITIVITY = 0.003;
@@ -109,7 +117,9 @@ function afterPaint(cb: () => void): () => void {
 function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenProfile?: (id: number) => void }) {
     const t = useT();
     const lang = useUiStore((s) => s.lang);
-    const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
+    // Folded heads, and who was folded or opened last so the camera can go to them
+    const [folds, setFolds] = useState<Folds>({ collapsed: new Set(), focus: null });
+    const { collapsed } = folds;
     const [dir, setDir] = useState<OrgDir>('TB');
     const [selectedId, setSelectedId] = useState<number | null>(null);
     const [query, setQuery] = useState('');
@@ -175,15 +185,21 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
     }, [mountCanvas, shown]);
 
     const toggle = useCallback((id: number) => {
-        setCollapsed((prev) => {
+        setFolds(({ collapsed: prev }) => {
             const next = new Set(prev);
             if (next.has(id)) {
                 next.delete(id);
             } else {
                 next.add(id);
             }
-            return next;
+            return { collapsed: next, focus: { id, opened: prev.has(id) } };
         });
+    }, []);
+
+    // A direction change fits the whole chart, so the last fold's focus no longer applies
+    const changeDir = useCallback((next: OrgDir) => {
+        setDir(next);
+        setFolds((prev) => (prev.focus ? { ...prev, focus: null } : prev));
     }, []);
 
     // Click, Enter and Space select through React Flow
@@ -306,12 +322,28 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
         return new Map(ids.filter((id) => positions.has(id)).map((id) => [id, positions.get(id)!]));
     }, [layout, data, visibleIds, collapsed, edges, layoutDir, fullEdges]);
 
+    // Where the last fold sends the camera: onto the folded card, or around the card and the team that opened
+    const paneWidth = useStore((s) => s.width);
+    const paneHeight = useStore((s) => s.height);
+    const cameraTo = useMemo(() => {
+        const bounds = folds.focus && target && teamBounds(folds.focus.id, target, edges, folds.focus.opened);
+        return bounds && paneWidth > 0 ? getViewportForBounds(bounds, paneWidth, paneHeight, MIN_ZOOM, FOCUS_ZOOM, 0.1) : null;
+    }, [folds.focus, target, edges, paneWidth, paneHeight]);
+
+    // The chart the camera passes over on its way there; cards that stay outside it jump instead of gliding
+    const seenDuringMove = useCallback(
+        () => cameraTo && joinBoxes(viewBox(rf.getViewport(), paneWidth, paneHeight), viewBox(cameraTo, paneWidth, paneHeight)),
+        [cameraTo, rf, paneWidth, paneHeight],
+    );
+
     // Cards glide to their new places after a fold or a direction change
     const motionKey = useMemo(() => ({ collapsed, dir: layoutDir }), [collapsed, layoutDir]);
-    const motion = useOrgMotion(target, motionKey, managerOf);
+    const motion = useOrgMotion(target, motionKey, managerOf, seenDuringMove);
     const targetRef = useRef(target);
+    const cameraRef = useRef(cameraTo);
     useLayoutEffect(() => {
         targetRef.current = target;
+        cameraRef.current = cameraTo;
     });
 
     // One card per person, open or not, so a closing card can still be drawn while it folds away
@@ -424,10 +456,14 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
         rf.fitBounds(lifted, { padding: 0.05, duration: 360 });
     }, [rf]);
 
-    // Debounced refit when the direction changes or a branch is folded; a data refresh keeps the view
+    // A fold or unfold moves the camera with the cards; a direction change or fold-all refits; a data refresh keeps the view
     useEffect(() => {
         if (skipFit.current) {
             skipFit.current = false;
+            return;
+        }
+        if (cameraRef.current) {
+            rf.setViewport(cameraRef.current, { duration: prefersReducedMotion() ? 0 : ORG_MOTION_MS, ease: easeOut, interpolate: 'linear' });
             return;
         }
         if (fitTimer.current) {
@@ -439,11 +475,11 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
                 clearTimeout(fitTimer.current);
             }
         };
-    }, [layoutDir, collapsed, runFit]);
+    }, [layoutDir, collapsed, runFit, rf]);
 
     const anyCollapsed = collapsed.size > 0;
     const toggleAll = useCallback(() => {
-        setCollapsed((prev) => (prev.size > 0 ? new Set() : new Set(withReports)));
+        setFolds((prev) => ({ collapsed: prev.collapsed.size > 0 ? new Set() : new Set(withReports), focus: null }));
     }, [withReports]);
 
     // Jump to + highlight a person picked from the search suggestions.
@@ -457,15 +493,15 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
                 ancestors.add(cur);
                 cur = byId.get(cur)?.manager_id ?? null;
             }
-            setCollapsed((prev) => {
-                if (![...ancestors].some((a) => prev.has(a))) {
+            setFolds((prev) => {
+                if (![...ancestors].some((a) => prev.collapsed.has(a))) {
                     return prev;
                 }
                 // Skip the refit so the zoom-to-person below wins
                 skipFit.current = true;
-                const next = new Set(prev);
+                const next = new Set(prev.collapsed);
                 ancestors.forEach((a) => next.delete(a));
-                return next;
+                return { collapsed: next, focus: null };
             });
             setSelectedId(id);
             setQuery('');
@@ -475,7 +511,7 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
                 if (!spot) {
                     return;
                 }
-                rf.setCenter(spot.x + NODE_W / 2, spot.y + NODE_H / 2, { zoom: 2.2, duration: 520 });
+                rf.setCenter(spot.x + NODE_W / 2, spot.y + NODE_H / 2, { zoom: FOCUS_ZOOM, duration: 520 });
             }, 90);
         },
         [data, rf],
@@ -508,7 +544,7 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
                     people={people}
                     onPick={focusPerson}
                     dir={dir}
-                    onDirChange={setDir}
+                    onDirChange={changeDir}
                     anyCollapsed={anyCollapsed}
                     onToggleAll={toggleAll}
                     onFit={runFit}

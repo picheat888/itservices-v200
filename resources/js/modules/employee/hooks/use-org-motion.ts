@@ -1,6 +1,6 @@
 // Eases org chart cards to a new layout, frame by frame, so the lines between cards move with them.
 import { useEffect, useMemo, useState } from 'react';
-import { plotMoves, positionsAt, type CardMove, type Point } from '../lib/org-motion';
+import { plotMoves, positionsAt, type Box, type CardMove, type Point } from '../lib/org-motion';
 
 /** How long cards take to reach their new places. */
 export const ORG_MOTION_MS = 320;
@@ -17,9 +17,15 @@ export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-mo
 /**
  * Card positions for the chart. A new `target` that comes with a new `motionKey` (a fold, or a direction change)
  * eases in from where the cards are now; a new target alone (fresh data) jumps. The first frame is set while
- * rendering, so the new layout never flashes before the cards start moving.
+ * rendering, so the new layout never flashes before the cards start moving. `seenDuringMove` gives the part of the chart the
+ * camera passes over during the move, if known; cards that stay outside it jump.
  */
-export function useOrgMotion(target: Positions | null, motionKey: unknown, managerOf: Map<number, number | null>): OrgMotionFrame | null {
+export function useOrgMotion(
+    target: Positions | null,
+    motionKey: unknown,
+    managerOf: Map<number, number | null>,
+    seenDuringMove?: () => Box | null,
+): OrgMotionFrame | null {
     const [seen, setSeen] = useState({ target, motionKey });
     const [run, setRun] = useState<Run | null>(null);
 
@@ -28,7 +34,7 @@ export function useOrgMotion(target: Positions | null, motionKey: unknown, manag
         const eases = seen.target != null && target != null && seen.motionKey !== motionKey && !prefersReducedMotion();
         if (eases) {
             const onScreen = run ? positionsAt(run.moves, run.t) : seen.target!;
-            setRun({ moves: plotMoves(onScreen, target, managerOf), t: 0 });
+            setRun({ moves: plotMoves(onScreen, target, managerOf, seenDuringMove?.() ?? null), t: 0 });
         } else {
             setRun(null);
         }

@@ -1,6 +1,10 @@
 // Org chart motion: where each card starts and ends when the chart is laid out again, and where it is part-way through.
+import { NODE_H, NODE_W } from './org-tree.ts';
 
 export type Point = { x: number; y: number };
+
+/** A part of the chart, in chart units. */
+export type Box = { x: number; y: number; width: number; height: number };
 
 /** One card's trip: `fade` is 'in' for a card that opens, 'out' for one that closes. */
 export type CardMove = { from: Point; to: Point; fade: 'in' | 'out' | null };
@@ -20,18 +24,49 @@ function nearestHead(id: number, places: Map<number, Point>, managerOf: Map<numb
     return undefined;
 }
 
+/** The part of the chart a camera (`x`, `y`, `zoom`) shows on a pane `width` by `height` pixels. */
+export function viewBox(view: { x: number; y: number; zoom: number }, width: number, height: number): Box {
+    return { x: -view.x / view.zoom, y: -view.y / view.zoom, width: width / view.zoom, height: height / view.zoom };
+}
+
+/** The smallest box holding both boxes. */
+export function joinBoxes(a: Box, b: Box): Box {
+    const x = Math.min(a.x, b.x);
+    const y = Math.min(a.y, b.y);
+    return { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y };
+}
+
+/** Whether a card passes through `view` on its way from `from` to `to`. */
+function passesThrough(from: Point, to: Point, view: Box): boolean {
+    const left = Math.min(from.x, to.x);
+    const top = Math.min(from.y, to.y);
+    const right = Math.max(from.x, to.x) + NODE_W;
+    const bottom = Math.max(from.y, to.y) + NODE_H;
+    return left < view.x + view.width && right > view.x && top < view.y + view.height && bottom > view.y;
+}
+
 /**
  * How each card moves from the chart on screen (`shown`) to a new layout (`target`). A card that stays slides across;
  * one that opens grows out of its nearest head on screen; one that closes folds into its nearest head that stays.
+ * With a `seen` box (the part of the chart the camera passes over), a card whose whole trip stays outside it goes
+ * straight to its end, and a closing card outside it is not drawn, so only the cards anyone can see are redrawn.
  */
-export function plotMoves(shown: Map<number, Point>, target: Map<number, Point>, managerOf: Map<number, number | null>): Map<number, CardMove> {
+export function plotMoves(
+    shown: Map<number, Point>,
+    target: Map<number, Point>,
+    managerOf: Map<number, number | null>,
+    seen: Box | null = null,
+): Map<number, CardMove> {
     const moves = new Map<number, CardMove>();
+    const unseen = (from: Point, to: Point) => seen != null && !passesThrough(from, to, seen);
     for (const [id, to] of target) {
-        moves.set(id, { from: shown.get(id) ?? nearestHead(id, shown, managerOf) ?? to, to, fade: shown.has(id) ? null : 'in' });
+        const from = shown.get(id) ?? nearestHead(id, shown, managerOf) ?? to;
+        moves.set(id, { from: unseen(from, to) ? to : from, to, fade: shown.has(id) ? null : 'in' });
     }
     for (const [id, from] of shown) {
-        if (!target.has(id)) {
-            moves.set(id, { from, to: nearestHead(id, target, managerOf) ?? from, fade: 'out' });
+        const to = target.has(id) ? null : (nearestHead(id, target, managerOf) ?? from);
+        if (to && !unseen(from, to)) {
+            moves.set(id, { from, to, fade: 'out' });
         }
     }
     return moves;

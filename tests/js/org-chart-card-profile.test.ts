@@ -58,8 +58,8 @@ test('the profile is read ahead on hover, press and focus, with the shared retry
     assert.doesNotMatch(prefetch, /retry:/);
 });
 
-test('a data refresh keeps the view; only a fold or a direction change refits the chart', () => {
-    assert.match(tab(), /\}, \[layoutDir, collapsed, runFit\]\);/);
+test('a data refresh keeps the view; only a fold or a direction change moves the camera', () => {
+    assert.match(tab(), /\}, \[layoutDir, collapsed, runFit, rf\]\);/);
     assert.doesNotMatch(tab(), /visibleIds\.size, runFit/);
 });
 

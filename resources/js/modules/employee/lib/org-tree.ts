@@ -168,19 +168,24 @@ function teamsOf(edges: { source: number; target: number }[], known?: Set<number
     return { staff, hasHead };
 }
 
-/** How many people a head leads, themselves included, counting a manager loop once. */
-function teamSize(id: number, staff: Map<number, number[]>): number {
-    const counted = new Set<number>();
+/** A head and everyone under them, counting a manager loop once. */
+function teamMembers(id: number, staff: Map<number, number[]>): Set<number> {
+    const members = new Set<number>();
     const queue = [id];
     while (queue.length > 0) {
         const next = queue.pop()!;
-        if (counted.has(next)) {
+        if (members.has(next)) {
             continue;
         }
-        counted.add(next);
+        members.add(next);
         queue.push(...(staff.get(next) ?? []));
     }
-    return counted.size;
+    return members;
+}
+
+/** How many people a head leads, themselves included. */
+function teamSize(id: number, staff: Map<number, number[]>): number {
+    return teamMembers(id, staff).size;
 }
 
 /**
@@ -295,6 +300,23 @@ export function layoutBounds(
         bottom = Math.max(bottom, y + NODE_H);
     }
     return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+/**
+ * The box the camera frames after `id` folds or opens their team: their card alone after a fold (`withTeam` false),
+ * or their card and everyone now open under them along `edges` after an unfold. Null when the card is not laid out.
+ */
+export function teamBounds(
+    id: number,
+    positions: Map<number, { x: number; y: number }>,
+    edges: { source: number; target: number }[],
+    withTeam: boolean,
+): { x: number; y: number; width: number; height: number } | null {
+    if (!positions.has(id)) {
+        return null;
+    }
+    const members = withTeam ? teamMembers(id, teamsOf(edges).staff) : new Set([id]);
+    return layoutBounds(new Map([...members].filter((m) => positions.has(m)).map((m) => [m, positions.get(m)!])));
 }
 
 /** Sibling subtree centres packed as tightly as their shapes allow, the first at 0 and each next one pushed right. */
