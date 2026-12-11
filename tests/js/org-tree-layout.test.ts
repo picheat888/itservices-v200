@@ -201,3 +201,53 @@ test('separate trees never interleave and people with no manager and no staff co
     assert.ok(secondStart >= firstEnd || firstStart >= secondEnd, 'two trees overlap');
     assert.ok(p.get(9)!.x >= Math.max(firstEnd, secondEnd), 'the lone card is not after the trees');
 });
+
+test('folding a team gives its room to the next team, as if that staff were not there', () => {
+    // Head 1 leads 2 (10 staff) and 3 (2 staff); folding 2 should bring 3 right beside it
+    const pairs: [number, number | null][] = [
+        [1, null],
+        [2, 1],
+        [3, 1],
+        [300, 3],
+        [301, 3],
+    ];
+    for (let i = 0; i < 10; i++) {
+        pairs.push([100 + i, 2]);
+    }
+    const full = tree(pairs);
+    const shown = tree(pairs.filter(([, m]) => m !== 2));
+    const before = layoutPositions(full.ids, full.edges, 'TB');
+    const after = layoutPositions(shown.ids, shown.edges, 'TB', full.edges);
+    assert.deepEqual(after, layoutPositions(shown.ids, shown.edges, 'TB'));
+    assert.ok(after.get(3)!.x - after.get(2)!.x < before.get(3)!.x - before.get(2)!.x, 'the next team did not move in');
+    assertTidy(shown, 'TB');
+});
+
+test('a folded tree keeps its place among the trees, and lone cards stay after them', () => {
+    const full = tree([
+        [1, null],
+        [2, 1],
+        [3, 1],
+        [4, 1],
+        [5, null],
+        [6, 5],
+        [9, null],
+    ]);
+    // Tree 1 (4 people) folded: only its head shows, smaller than tree 5
+    const shown = { ids: [1, 5, 6, 9], edges: [{ source: 5, target: 6 }] };
+    for (const dir of ['TB', 'LR'] as const) {
+        const p = centres(layoutPositions(shown.ids, shown.edges, dir, full.edges), dir);
+        assert.ok(p.get(1)!.across < p.get(5)!.across, `${dir}: the folded tree moved after the smaller one`);
+        assert.ok(p.get(9)!.across > Math.max(p.get(5)!.across, p.get(6)!.across), `${dir}: the lone card is not after the trees`);
+    }
+    // Without the full chart the folded head would count as a lone card and drop behind the other tree
+    const plain = centres(layoutPositions(shown.ids, shown.edges, 'TB'), 'TB');
+    assert.ok(plain.get(1)!.across > plain.get(5)!.across);
+});
+
+test('with nothing folded the full chart changes nothing, so the first fold starts from the same places', () => {
+    const { ids, edges } = randomOrgFixture();
+    for (const dir of ['TB', 'LR'] as const) {
+        assert.deepEqual(layoutPositions(ids, edges, dir, edges), layoutPositions(ids, edges, dir));
+    }
+});

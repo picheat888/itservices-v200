@@ -17,6 +17,7 @@ import { useOrgChart, usePrefetchEmployee } from '../../hooks/use-employees';
 import { useOrgLayout } from '../../hooks/use-org-layout';
 import {
     deptColor,
+    layoutPositions,
     NODE_H,
     NODE_W,
     nodesWithReports,
@@ -133,8 +134,9 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
 
     const withReports = useMemo(() => nodesWithReports(data), [data]);
     const roots = useMemo(() => rootIds(data), [data]);
+    const fullEdges = useMemo(() => visibleGraph(data, new Set()).edges, [data]);
 
-    // Full-tree layout (off the main thread) so collapsing never moves other cards
+    // Layout of the whole chart (off the main thread), used as is while nothing is folded
     const layout = useOrgLayout(data, dir);
     const layoutDir = layout?.dir ?? dir;
     const pending = !layout || layout.dir !== dir || layout.data !== data;
@@ -268,35 +270,44 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
     const { visibleIds, edges, levels } = useMemo(() => visibleGraph(data, collapsed), [data, collapsed]);
 
     const { rfNodes, rfEdges } = useMemo(() => {
-        const nodes: OrgFlowNode[] = data
-            .filter((n) => visibleIds.has(n.id))
-            .map((n) => ({
-                id: String(n.id),
-                type: 'orgNode',
-                position: layout?.positions.get(n.id) ?? { x: 0, y: 0 },
-                // Explicit dims for the MiniMap
-                width: NODE_W,
-                height: NODE_H,
+        const shown = data.filter((n) => visibleIds.has(n.id));
+        // Laid out again from the cards in view after a fold, so a folded team gives its room to its neighbours
+        const positions =
+            layout && collapsed.size > 0
+                ? layoutPositions(
+                      shown.map((n) => n.id),
+                      edges,
+                      layoutDir,
+                      fullEdges,
+                  )
+                : layout?.positions;
+        const nodes: OrgFlowNode[] = shown.map((n) => ({
+            id: String(n.id),
+            type: 'orgNode',
+            position: positions?.get(n.id) ?? { x: 0, y: 0 },
+            // Explicit dims for the MiniMap
+            width: NODE_W,
+            height: NODE_H,
+            selected: selectedId === n.id,
+            ariaLabel: localName(n, lang),
+            className:
+                'rounded-[15px] focus-visible:ring-[3px] focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+            data: {
+                ...n,
+                collapsed: collapsed.has(n.id),
+                hasReports: withReports.has(n.id),
+                isRoot: roots.has(n.id),
                 selected: selectedId === n.id,
-                ariaLabel: localName(n, lang),
-                className:
-                    'rounded-[15px] focus-visible:ring-[3px] focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-                data: {
-                    ...n,
-                    collapsed: collapsed.has(n.id),
-                    hasReports: withReports.has(n.id),
-                    isRoot: roots.has(n.id),
-                    selected: selectedId === n.id,
-                    dimmed: matchSet ? !matchSet.has(n.id) : false,
-                    searchName:
-                        matchSet?.has(n.id) && !matchesAllWords(orgSearchText({ ...n, name: localName(n, lang), name_th: null }), q)
-                            ? otherName(n, lang)
-                            : null,
-                    dir: layoutDir,
-                    color: deptColor(n.department_code),
-                    onToggle: toggle,
-                } satisfies OrgNodeData,
-            }));
+                dimmed: matchSet ? !matchSet.has(n.id) : false,
+                searchName:
+                    matchSet?.has(n.id) && !matchesAllWords(orgSearchText({ ...n, name: localName(n, lang), name_th: null }), q)
+                        ? otherName(n, lang)
+                        : null,
+                dir: layoutDir,
+                color: deptColor(n.department_code),
+                onToggle: toggle,
+            } satisfies OrgNodeData,
+        }));
 
         const flowEdges: Edge[] = edges.map((e) => {
             const hot = selectedId != null && (e.source === selectedId || e.target === selectedId);
@@ -312,7 +323,7 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
         });
 
         return { rfNodes: nodes, rfEdges: flowEdges };
-    }, [data, visibleIds, edges, layout, collapsed, withReports, roots, selectedId, matchSet, q, layoutDir, toggle, lang]);
+    }, [data, visibleIds, edges, layout, collapsed, withReports, roots, selectedId, matchSet, q, layoutDir, toggle, lang, fullEdges]);
 
     // Fit the whole tree, lifted slightly above centre by padding the bottom of the bounds
     const runFit = useCallback(() => {

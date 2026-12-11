@@ -149,23 +149,12 @@ const GAPS: Record<OrgDir, { staff: number; team: number; tree: number; rank: nu
 /** A laid-out subtree: centre offsets of the leftmost and rightmost card on each level or any level below it, relative to its head. */
 type SubtreeShape = { lo: number[]; hi: number[]; size: number };
 
-/**
- * Tidy tree positions by id (Reingold–Tilford): every head sits centred over their staff, staff stay side by side,
- * and each team keeps its own band, so no card of one team sits above or below another team's cards.
- * Pass the FULL tree so collapsing never re-packs siblings.
- */
-export function layoutPositions(
-    ids: number[],
-    edges: { source: number; target: number }[],
-    dir: OrgDir = 'TB',
-): Map<number, { x: number; y: number }> {
-    const gaps = GAPS[dir];
-    const step = dir === 'TB' ? NODE_W : NODE_H;
-    const known = new Set(ids);
+/** Staff by head from parent→child edges, each person under their first head only; `known` (if given) drops anyone else. */
+function teamsOf(edges: { source: number; target: number }[], known?: Set<number>): { staff: Map<number, number[]>; hasHead: Set<number> } {
     const staff = new Map<number, number[]>();
     const hasHead = new Set<number>();
     for (const e of edges) {
-        if (!known.has(e.source) || !known.has(e.target) || hasHead.has(e.target)) {
+        if ((known && (!known.has(e.source) || !known.has(e.target))) || hasHead.has(e.target)) {
             continue;
         }
         hasHead.add(e.target);
@@ -176,6 +165,41 @@ export function layoutPositions(
             staff.set(e.source, [e.target]);
         }
     }
+    return { staff, hasHead };
+}
+
+/** How many people a head leads, themselves included, counting a manager loop once. */
+function teamSize(id: number, staff: Map<number, number[]>): number {
+    const counted = new Set<number>();
+    const queue = [id];
+    while (queue.length > 0) {
+        const next = queue.pop()!;
+        if (counted.has(next)) {
+            continue;
+        }
+        counted.add(next);
+        queue.push(...(staff.get(next) ?? []));
+    }
+    return counted.size;
+}
+
+/**
+ * Tidy tree positions by id (Reingold–Tilford): every head sits centred over their staff, staff stay side by side,
+ * and each team keeps its own band, so no card of one team sits above or below another team's cards.
+ * Pass only the cards in view, so a folded team gives its room to its neighbours, and `fullEdges` (the chart with
+ * nothing folded) so the trees keep their order and a head whose team is folded keeps their tree's place.
+ */
+export function layoutPositions(
+    ids: number[],
+    edges: { source: number; target: number }[],
+    dir: OrgDir = 'TB',
+    fullEdges?: { source: number; target: number }[],
+): Map<number, { x: number; y: number }> {
+    const gaps = GAPS[dir];
+    const step = dir === 'TB' ? NODE_W : NODE_H;
+    const known = new Set(ids);
+    const { staff, hasHead } = teamsOf(edges, known);
+    const fullStaff = fullEdges ? teamsOf(fullEdges).staff : staff;
 
     // Offset of each card from its head's centre, filled bottom-up
     const offset = new Map<number, number>();
@@ -214,9 +238,9 @@ export function layoutPositions(
 
     // Trees biggest first, then people with no head and no staff in one row after them
     const roots = ids.filter((id) => !hasHead.has(id));
-    const trees = roots.filter((id) => staff.has(id)).map((id) => ({ id, shape: layOut(id) }));
-    trees.sort((a, b) => b.shape.size - a.shape.size);
-    const lone = roots.filter((id) => !staff.has(id));
+    const trees = roots.filter((id) => fullStaff.has(id)).map((id) => ({ id, shape: layOut(id), size: teamSize(id, fullStaff) }));
+    trees.sort((a, b) => b.size - a.size);
+    const lone = roots.filter((id) => !fullStaff.has(id));
     lone.forEach((id) => visited.add(id));
     // A manager cycle has no root: show its members as lone cards
     ids.filter((id) => !visited.has(id)).forEach((id) => lone.push(id));
