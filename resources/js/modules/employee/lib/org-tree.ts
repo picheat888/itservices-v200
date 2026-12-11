@@ -280,6 +280,23 @@ export function layoutPositions(
     return positions;
 }
 
+/** The box around every card of a layout, or null for none. */
+export function layoutBounds(
+    positions: Map<number, { x: number; y: number }> | null,
+): { x: number; y: number; width: number; height: number } | null {
+    if (!positions || positions.size === 0) {
+        return null;
+    }
+    let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const { x, y } of positions.values()) {
+        left = Math.min(left, x);
+        top = Math.min(top, y);
+        right = Math.max(right, x + NODE_W);
+        bottom = Math.max(bottom, y + NODE_H);
+    }
+    return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
 /** Sibling subtree centres packed as tightly as their shapes allow, the first at 0 and each next one pushed right. */
 function packFromLeft(shapes: SubtreeShape[], step: number, gapAt: (row: number) => number): number[] {
     const rightEdge: number[] = [];

@@ -1,7 +1,7 @@
 // Org chart layout: every head sits centred over their staff, staff stay side by side, each team keeps its own band, no cards overlap, in both directions.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { layoutPositions, NODE_H, NODE_W, type OrgDir } from '../../resources/js/modules/employee/lib/org-tree.ts';
+import { layoutBounds, layoutPositions, NODE_H, NODE_W, type OrgDir } from '../../resources/js/modules/employee/lib/org-tree.ts';
 
 type Edge = { source: number; target: number };
 
@@ -250,4 +250,15 @@ test('with nothing folded the full chart changes nothing, so the first fold star
     for (const dir of ['TB', 'LR'] as const) {
         assert.deepEqual(layoutPositions(ids, edges, dir, edges), layoutPositions(ids, edges, dir));
     }
+});
+
+test('the bounds of a layout cover every card', () => {
+    const bounds = layoutBounds(
+        new Map([
+            [1, { x: -100, y: 0 }],
+            [2, { x: 400, y: 190 }],
+        ]),
+    );
+    assert.deepEqual(bounds, { x: -100, y: 0, width: 500 + NODE_W, height: 190 + NODE_H });
+    assert.equal(layoutBounds(new Map()), null);
 });

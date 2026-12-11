@@ -689,20 +689,6 @@
     }
 }
 
-/* ── Org chart: glide node positions on layout change ─────────────────────────
-   When a branch collapses/expands or the direction flips, nodes move to new
-   layout positions. Animating their transform makes the cards glide in sync
-   with the viewport (fit) animation instead of teleporting. Panning moves the
-   viewport — not node transforms — so this never lags during drag. */
-.react-flow__node {
-    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-@media (prefers-reduced-motion: reduce) {
-    .react-flow__node {
-        transition: none;
-    }
-}
-
 /* ── Sidebar: icon rail ⇄ menu (data-nav / data-narrow on the app shell); below 1280px it opens over the page ── */
 [data-nav] {
     --nav-dur: var(--motion-close);

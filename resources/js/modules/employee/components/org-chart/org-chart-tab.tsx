@@ -9,14 +9,28 @@ import { cn } from '@/shared/lib/utils';
 import type { OrgChartNode } from '@/shared/types';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { useUiStore } from '@/stores/ui';
-import { Background, Controls, getNodesBounds, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type NodeChange } from '@xyflow/react';
+import {
+    Background,
+    Controls,
+    MiniMap,
+    ReactFlow,
+    ReactFlowProvider,
+    useReactFlow,
+    useUpdateNodeInternals,
+    type Edge,
+    type Node,
+    type NodeChange,
+} from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useOrgChart, usePrefetchEmployee } from '../../hooks/use-employees';
 import { useOrgLayout } from '../../hooks/use-org-layout';
+import { useOrgMotion } from '../../hooks/use-org-motion';
+import { easeOut, keepCard, keepLine, placeCard } from '../../lib/org-motion';
 import {
     deptColor,
+    layoutBounds,
     layoutPositions,
     NODE_H,
     NODE_W,
@@ -31,6 +45,12 @@ import { OrgChartToolbar } from './org-chart-toolbar';
 import { OrgNode } from './org-node';
 
 const nodeTypes = { orgNode: OrgNode };
+
+// Fixed props, so a frame of card motion neither resets React Flow's settings nor redraws the MiniMap
+const FIT_VIEW_OPTIONS = { padding: 0.05 };
+const PRO_OPTIONS = { hideAttribution: true };
+const MINIMAP_SIZE = { width: 180, height: 130 };
+const miniMapColor = (n: Node) => (n.data as OrgNodeData)?.color ?? 'var(--brand)';
 
 // Zoom bounds; minZoom low so deep trees fit
 const MIN_ZOOM = 0.08;
@@ -134,6 +154,8 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
 
     const withReports = useMemo(() => nodesWithReports(data), [data]);
     const roots = useMemo(() => rootIds(data), [data]);
+    const managerOf = useMemo(() => new Map(data.map((n) => [n.id, n.manager_id])), [data]);
+    const personById = useMemo(() => new Map(data.map((n) => [n.id, n])), [data]);
     const fullEdges = useMemo(() => visibleGraph(data, new Set()).edges, [data]);
 
     // Layout of the whole chart (off the main thread), used as is while nothing is folded
@@ -217,6 +239,11 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
         [prefetchEmployee],
     );
     const onNodeMouseLeave = useCallback(() => window.clearTimeout(intentTimer.current), []);
+    const clearSelection = useCallback(() => setSelectedId(null), []);
+    const ariaLabels = useMemo(() => {
+        const description = t(canOpenProfile ? 'org_node_a11y_profile' : 'org_node_a11y');
+        return { 'node.a11yDescription.default': description, 'node.a11yDescription.keyboardDisabled': description };
+    }, [t, canOpenProfile]);
     const onCanvasPointerDownCapture = useCallback(
         (e: React.PointerEvent) => {
             const card = cardOf(e.target);
@@ -269,69 +296,130 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
 
     const { visibleIds, edges, levels } = useMemo(() => visibleGraph(data, collapsed), [data, collapsed]);
 
+    // Laid out again from the cards in view after a fold, so a folded team gives its room to its neighbours
+    const target = useMemo(() => {
+        if (!layout) {
+            return null;
+        }
+        const ids = data.filter((n) => visibleIds.has(n.id)).map((n) => n.id);
+        const positions = collapsed.size === 0 ? layout.positions : layoutPositions(ids, edges, layoutDir, fullEdges);
+        return new Map(ids.filter((id) => positions.has(id)).map((id) => [id, positions.get(id)!]));
+    }, [layout, data, visibleIds, collapsed, edges, layoutDir, fullEdges]);
+
+    // Cards glide to their new places after a fold or a direction change
+    const motionKey = useMemo(() => ({ collapsed, dir: layoutDir }), [collapsed, layoutDir]);
+    const motion = useOrgMotion(target, motionKey, managerOf);
+    const targetRef = useRef(target);
+    useLayoutEffect(() => {
+        targetRef.current = target;
+    });
+
+    // One card per person, open or not, so a closing card can still be drawn while it folds away
+    const cards = useMemo(() => {
+        const byId = new Map<number, OrgFlowNode>();
+        for (const n of data) {
+            byId.set(
+                n.id,
+                keepCard(n, {
+                    id: String(n.id),
+                    type: 'orgNode',
+                    position: { x: 0, y: 0 },
+                    // Size up front, for the MiniMap and so a card that moves is not measured again
+                    width: NODE_W,
+                    height: NODE_H,
+                    measured: { width: NODE_W, height: NODE_H },
+                    selected: selectedId === n.id,
+                    ariaLabel: localName(n, lang),
+                    className:
+                        'rounded-[15px] focus-visible:ring-[3px] focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                    data: {
+                        ...n,
+                        collapsed: collapsed.has(n.id),
+                        hasReports: withReports.has(n.id),
+                        isRoot: roots.has(n.id),
+                        selected: selectedId === n.id,
+                        dimmed: matchSet ? !matchSet.has(n.id) : false,
+                        searchName:
+                            matchSet?.has(n.id) && !matchesAllWords(orgSearchText({ ...n, name: localName(n, lang), name_th: null }), q)
+                                ? otherName(n, lang)
+                                : null,
+                        dir: layoutDir,
+                        color: deptColor(n.department_code),
+                        onToggle: toggle,
+                    } satisfies OrgNodeData,
+                }),
+            );
+        }
+        return byId;
+    }, [data, collapsed, withReports, roots, selectedId, matchSet, q, layoutDir, toggle, lang]);
+
+    const lines = useMemo(
+        () =>
+            edges.map((e): Edge => {
+                const hot = selectedId != null && (e.source === selectedId || e.target === selectedId);
+                const dim = matchSet != null && !(matchSet.has(e.source) && matchSet.has(e.target));
+                const line: Edge = {
+                    id: `${e.source}-${e.target}`,
+                    source: String(e.source),
+                    target: String(e.target),
+                    type: 'smoothstep',
+                    zIndex: hot ? 5 : 0,
+                    style: hot
+                        ? { stroke: 'var(--brand)', strokeWidth: 2.4 }
+                        : { stroke: 'var(--oc-edge)', strokeWidth: 1.6, opacity: dim ? 0.12 : 1 },
+                };
+                const person = personById.get(e.target);
+                return person ? keepLine(person, line) : line;
+            }),
+        [edges, selectedId, matchSet, personById],
+    );
+
+    // Every frame: open cards at their place now, plus closing cards with their lines, all kept in the same order
     const { rfNodes, rfEdges } = useMemo(() => {
-        const shown = data.filter((n) => visibleIds.has(n.id));
-        // Laid out again from the cards in view after a fold, so a folded team gives its room to its neighbours
-        const positions =
-            layout && collapsed.size > 0
-                ? layoutPositions(
-                      shown.map((n) => n.id),
-                      edges,
-                      layoutDir,
-                      fullEdges,
-                  )
-                : layout?.positions;
-        const nodes: OrgFlowNode[] = shown.map((n) => ({
-            id: String(n.id),
-            type: 'orgNode',
-            position: positions?.get(n.id) ?? { x: 0, y: 0 },
-            // Explicit dims for the MiniMap
-            width: NODE_W,
-            height: NODE_H,
-            selected: selectedId === n.id,
-            ariaLabel: localName(n, lang),
-            className:
-                'rounded-[15px] focus-visible:ring-[3px] focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-            data: {
-                ...n,
-                collapsed: collapsed.has(n.id),
-                hasReports: withReports.has(n.id),
-                isRoot: roots.has(n.id),
-                selected: selectedId === n.id,
-                dimmed: matchSet ? !matchSet.has(n.id) : false,
-                searchName:
-                    matchSet?.has(n.id) && !matchesAllWords(orgSearchText({ ...n, name: localName(n, lang), name_th: null }), q)
-                        ? otherName(n, lang)
-                        : null,
-                dir: layoutDir,
-                color: deptColor(n.department_code),
-                onToggle: toggle,
-            } satisfies OrgNodeData,
-        }));
+        const moves = motion?.moves;
+        const shown = easeOut(motion?.t ?? 1);
+        const nodes: OrgFlowNode[] = [];
+        const closingLines: Edge[] = [];
+        for (const n of data) {
+            const fade = moves?.get(n.id)?.fade ?? null;
+            const card = cards.get(n.id)!;
+            const position = motion?.positions.get(n.id);
+            if (fade === 'out' && position) {
+                nodes.push(placeCard(card, position, 1 - shown, true));
+                const head = managerOf.get(n.id);
+                if (head != null && motion?.positions.has(head)) {
+                    closingLines.push({
+                        id: `${head}-${n.id}`,
+                        source: String(head),
+                        target: String(n.id),
+                        type: 'smoothstep',
+                        style: { stroke: 'var(--oc-edge)', strokeWidth: 1.6, opacity: 1 - shown },
+                    });
+                }
+            } else if (visibleIds.has(n.id) && position) {
+                nodes.push(placeCard(card, position, fade === 'in' ? shown : null, false));
+            }
+        }
+        return { rfNodes: nodes, rfEdges: closingLines.length > 0 ? [...lines, ...closingLines] : lines };
+    }, [motion, data, cards, managerOf, visibleIds, lines]);
 
-        const flowEdges: Edge[] = edges.map((e) => {
-            const hot = selectedId != null && (e.source === selectedId || e.target === selectedId);
-            const dim = matchSet != null && !(matchSet.has(e.source) && matchSet.has(e.target));
-            return {
-                id: `${e.source}-${e.target}`,
-                source: String(e.source),
-                target: String(e.target),
-                type: 'smoothstep',
-                zIndex: hot ? 5 : 0,
-                style: hot ? { stroke: 'var(--brand)', strokeWidth: 2.4 } : { stroke: 'var(--oc-edge)', strokeWidth: 1.6, opacity: dim ? 0.12 : 1 },
-            };
-        });
-
-        return { rfNodes: nodes, rfEdges: flowEdges };
-    }, [data, visibleIds, edges, layout, collapsed, withReports, roots, selectedId, matchSet, q, layoutDir, toggle, lang, fullEdges]);
-
-    // Fit the whole tree, lifted slightly above centre by padding the bottom of the bounds
-    const runFit = useCallback(() => {
-        const nodes = rf.getNodes();
-        if (nodes.length === 0) {
+    // A direction change moves every card's handles, so all cards are measured again in one go
+    const remeasure = useUpdateNodeInternals();
+    const measuredDir = useRef(layoutDir);
+    useEffect(() => {
+        if (measuredDir.current === layoutDir) {
             return;
         }
-        const b = getNodesBounds(nodes);
+        measuredDir.current = layoutDir;
+        remeasure(rf.getNodes().map((n) => n.id));
+    }, [layoutDir, remeasure, rf]);
+
+    // Fit the whole tree where the cards end up, lifted slightly above centre by padding the bottom of the bounds
+    const runFit = useCallback(() => {
+        const b = layoutBounds(targetRef.current);
+        if (!b) {
+            return;
+        }
         const lifted = { x: b.x, y: b.y, width: b.width, height: b.height + Math.max(40, b.height * 0.05) };
         rf.fitBounds(lifted, { padding: 0.05, duration: 360 });
     }, [rf]);
@@ -381,15 +469,13 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
             });
             setSelectedId(id);
             setQuery('');
-            // Defer until the node is laid out, then zoom in
+            // Defer until the card is laid out, then zoom in on where it ends up
             setTimeout(() => {
-                const node = rf.getNode(String(id));
-                if (!node) {
+                const spot = targetRef.current?.get(id);
+                if (!spot) {
                     return;
                 }
-                const x = node.position.x + (node.measured?.width ?? NODE_W) / 2;
-                const y = node.position.y + (node.measured?.height ?? NODE_H) / 2;
-                rf.setCenter(x, y, { zoom: 2.2, duration: 520 });
+                rf.setCenter(spot.x + NODE_W / 2, spot.y + NODE_H / 2, { zoom: 2.2, duration: 520 });
             }, 90);
         },
         [data, rf],
@@ -442,7 +528,7 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
                             edges={rfEdges}
                             nodeTypes={nodeTypes}
                             fitView
-                            fitViewOptions={{ padding: 0.05 }}
+                            fitViewOptions={FIT_VIEW_OPTIONS}
                             minZoom={MIN_ZOOM}
                             maxZoom={MAX_ZOOM}
                             zoomOnScroll={false}
@@ -454,12 +540,9 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
                             onNodeClick={onNodeClick}
                             onNodeMouseEnter={canOpenProfile ? onNodeMouseEnter : undefined}
                             onNodeMouseLeave={canOpenProfile ? onNodeMouseLeave : undefined}
-                            onPaneClick={() => setSelectedId(null)}
-                            ariaLabelConfig={{
-                                'node.a11yDescription.default': t(canOpenProfile ? 'org_node_a11y_profile' : 'org_node_a11y'),
-                                'node.a11yDescription.keyboardDisabled': t(canOpenProfile ? 'org_node_a11y_profile' : 'org_node_a11y'),
-                            }}
-                            proOptions={{ hideAttribution: true }}
+                            onPaneClick={clearSelection}
+                            ariaLabelConfig={ariaLabels}
+                            proOptions={PRO_OPTIONS}
                         >
                             <Background gap={22} size={1.4} color="var(--oc-dot)" />
                             <Controls showInteractive={false} position="bottom-right" />
@@ -467,11 +550,11 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
                                 position="bottom-left"
                                 pannable
                                 zoomable
-                                nodeColor={(n) => (n.data as OrgNodeData)?.color ?? 'var(--brand)'}
+                                nodeColor={miniMapColor}
                                 nodeStrokeWidth={0}
                                 bgColor="var(--card)"
                                 className="border-border hidden overflow-hidden rounded-lg border lg:block"
-                                style={{ width: 180, height: 130 }}
+                                style={MINIMAP_SIZE}
                             />
                         </ReactFlow>
                     )}
