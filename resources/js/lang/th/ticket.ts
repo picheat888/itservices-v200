@@ -181,7 +181,7 @@ export const ticket: Dict = {
     ticket_err_category: 'กรุณาเลือกประเภทปัญหา',
     ticket_err_subject: 'กรุณาระบุหัวข้อ (อย่างน้อย 5 ตัวอักษร)',
     ticket_err_description: 'กรุณากรอกรายละเอียด (อย่างน้อย 10 ตัวอักษร)',
-    ticket_err_phone: 'เบอร์โทรไม่ถูกต้อง',
+    ticket_err_phone: 'กรอกเบอร์ติดต่อกลับ',
     ticket_subject_ph: 'เช่น เชื่อมต่อ VPN ไม่ได้',
     ticket_description_ph: 'เกิดอะไรขึ้น ลองทำอะไรไปแล้วบ้าง เห็นข้อความ error อย่างไร',
     // resolve-ticket-modal.tsx — รายละเอียดการปิดเคส / เหตุผลการยกเลิก

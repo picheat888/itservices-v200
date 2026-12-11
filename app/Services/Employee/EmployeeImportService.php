@@ -12,6 +12,7 @@ use App\Models\Employee\Section;
 use App\Models\Permission\GroupRole;
 use App\Models\User;
 use App\Support\CsvReader;
+use App\Support\PhoneNumber;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -235,17 +236,23 @@ class EmployeeImportService
                 }
             }
 
+            // Cleaned as the employee form cleans it, before the limits and the format check
+            $phone = PhoneNumber::clean($this->value($row, 'phone')) ?? '';
+
             // Same limits as the employee form (StoreEmployeeRequest).
             $limits = ['employee_code' => Employee::CODE_MAX, 'first_name' => 255, 'last_name' => 255, 'first_name_th' => 255, 'last_name_th' => 255, 'email' => 255, 'phone' => 50];
             foreach ($limits as $column => $max) {
-                $text = $column === 'employee_code' ? $code : $this->value($row, $column);
+                $text = match ($column) {
+                    'employee_code' => $code,
+                    'phone' => $phone,
+                    default => $this->value($row, $column),
+                };
                 if (mb_strlen($text) > $max) {
                     $rowErrors[] = self::issue('too_long', $column, null, ['max' => $max]);
                 }
             }
-            $phone = $this->value($row, 'phone');
-            if ($phone !== '' && ! preg_match('/(\D*\d){3,}/', $phone)) {
-                $rowErrors[] = self::issue('phone_digits', 'phone', $phone);
+            if ($phone !== '' && ! PhoneNumber::isValid($phone)) {
+                $rowErrors[] = self::issue('phone_format', 'phone', $phone);
             }
 
             $preview[$line] = [
@@ -254,7 +261,7 @@ class EmployeeImportService
                 'name' => trim($firstName.' '.$lastName),
                 'name_th' => trim($this->value($row, 'first_name_th').' '.$this->value($row, 'last_name_th')) ?: null,
                 'email' => $email !== '' ? $email : null,
-                'phone' => $this->value($row, 'phone') ?: null,
+                'phone' => $phone !== '' ? $phone : null,
                 'department' => $departmentId ? $departmentNameById[$departmentId]->name : ($departmentText ?: null),
                 'section' => $sectionId ? $sectionNameById[$sectionId]->name : ($sectionText ?: null),
                 'position' => $position ? $position->title : ($positionText ?: null),
@@ -278,7 +285,7 @@ class EmployeeImportService
                     'first_name_th' => $this->value($row, 'first_name_th') ?: null,
                     'last_name_th' => $this->value($row, 'last_name_th') ?: null,
                     'email' => $email !== '' ? $email : null,
-                    'phone' => $this->value($row, 'phone') ?: null,
+                    'phone' => $phone !== '' ? $phone : null,
                     'department_id' => $departmentId,
                     'section_id' => $sectionId,
                     'position_id' => $positionId,

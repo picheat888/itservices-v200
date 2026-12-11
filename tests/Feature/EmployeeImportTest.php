@@ -165,7 +165,15 @@ class EmployeeImportTest extends TestCase
         $this->assertContains('too_long:employee_code', $this->issues($result['errors'][0]['issues']));
         $this->assertSame(255, collect($result['errors'][0]['issues'])->firstWhere('column', 'first_name')['max']);
         $this->assertSame(10, collect($result['errors'][0]['issues'])->firstWhere('column', 'employee_code')['max']);
-        $this->assertSame(['phone_digits:phone:n/a'], $this->issues($result['errors'][1]['issues']));
+        $this->assertSame(['phone_format:phone:n/a'], $this->issues($result['errors'][1]['issues']));
+    }
+
+    public function test_a_copied_phone_is_imported_as_it_looks(): void
+    {
+        $result = $this->service->importRows([$this->row(['phone' => "\u{202A}+66 81 234 5678\u{202C}"])]);
+
+        $this->assertSame([], $result['errors']);
+        $this->assertSame('+66 81 234 5678', Employee::where('first_name', 'Somchai')->value('phone'));
     }
 
     public function test_a_code_with_other_than_english_letters_digits_and_hyphens_is_reported(): void

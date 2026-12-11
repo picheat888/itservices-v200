@@ -157,7 +157,7 @@ class TicketStaffNotificationTest extends TestCase
         // The bells filing it under network sent
         Notification::send([$network, $both], new TicketCreatedNotification($ticket));
 
-        $edit = ['subject' => 'Printer jams', 'description' => 'Tray 2 jams every page.', 'category' => 'hardware', 'callback_phone' => '1234'];
+        $edit = ['subject' => 'Printer jams', 'description' => 'Tray 2 jams every page.', 'category' => 'hardware', 'callback_phone' => '081-234-5678'];
         $this->actingAs($requester)->putJson("/api/tickets/{$ticket->id}", $edit)->assertOk();
 
         $jobs = $this->pushedFor('ticket.new_case');

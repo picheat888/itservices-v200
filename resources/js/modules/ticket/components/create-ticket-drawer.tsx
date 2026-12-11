@@ -8,6 +8,7 @@ import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useFormError } from '@/shared/hooks/use-form-error';
 import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { hasFieldError, refusalText } from '@/shared/lib/api-errors';
+import { cleanPhone, isPhoneRefused } from '@/shared/lib/phone';
 import { cn } from '@/shared/lib/utils';
 import type { TicketCategory } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -80,8 +81,8 @@ export function CreateTicketDrawer({ open, onClose }: { open: boolean; onClose: 
         if (!category) e.category = t('ticket_err_category');
         if (subject.trim().length < 5) e.subject = t('ticket_err_subject');
         if (description.trim().length < 10) e.description = t('ticket_err_description');
-        // Internal extensions can be as short as 3 digits (e.g. 123).
-        if (phone.replace(/\D/g, '').length < 3) e.phone = t('ticket_err_phone');
+        if (!cleanPhone(phone)) e.phone = t('ticket_err_phone');
+        else if (isPhoneRefused(phone)) e.phone = t('emp_err_phone');
         setErrors(e);
         if (Object.keys(e).length || !category) return;
 

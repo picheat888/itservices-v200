@@ -81,6 +81,21 @@ class ProfileUpdateTest extends TestCase
         $this->assertSame(['Anan', 'Dee', 'อนันต์', 'ดี', '0812345678'], [$employee->first_name, $employee->last_name, $employee->first_name_th, $employee->last_name_th, $employee->phone]);
     }
 
+    public function test_profile_phone_takes_the_app_formats_and_keeps_an_older_one(): void
+    {
+        $employee = Employee::create(['first_name' => 'Old', 'last_name' => 'Name', 'phone' => '111']);
+        $user = User::factory()->create(['role' => 'super', 'employee_id' => $employee->id]);
+        $body = ['first_name' => 'Old', 'last_name' => 'Name'];
+
+        $this->actingAs($user)->postJson('/api/profile', [...$body, 'phone' => '112'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('phone');
+        $this->actingAs($user)->postJson('/api/profile', [...$body, 'phone' => '111'])->assertOk();
+        $this->assertSame('111', $employee->refresh()->phone);
+        $this->actingAs($user)->postJson('/api/profile', [...$body, 'phone' => "081\u{00A0}234\u{00A0}5678"])->assertOk();
+        $this->assertSame('081 234 5678', $employee->refresh()->phone);
+    }
+
     public function test_new_photo_replaces_the_old_file(): void
     {
         Storage::fake('local');

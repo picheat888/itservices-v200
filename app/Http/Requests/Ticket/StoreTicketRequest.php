@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Ticket;
 
 use App\Enums\Ticket\TicketCategory;
+use App\Support\PhoneNumber;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Enum;
@@ -13,6 +14,14 @@ class StoreTicketRequest extends FormRequest
     public function authorize(): bool
     {
         return (bool) $this->user()?->hasPermission('tickets.create');
+    }
+
+    /** The phone as it looks on screen, so what is checked is what gets saved. */
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('callback_phone')) {
+            $this->merge(['callback_phone' => PhoneNumber::cleanInput($this->input('callback_phone'))]);
+        }
     }
 
     /**
@@ -27,8 +36,7 @@ class StoreTicketRequest extends FormRequest
             'subject' => ['required', 'string', 'min:5', 'max:200'],
             'description' => ['required', 'string', 'min:10', 'max:5000'],
             'category' => ['required', new Enum(TicketCategory::class)],
-            // At least 3 digits — internal extensions can be short (e.g. 123).
-            'callback_phone' => ['required', 'string', 'max:60', 'regex:/(\D*\d){3,}/'],
+            'callback_phone' => ['required', 'string', 'max:60', 'regex:'.PhoneNumber::PATTERN],
         ];
     }
 }

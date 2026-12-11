@@ -10,6 +10,7 @@ import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { hasFieldError, refusalText } from '@/shared/lib/api-errors';
+import { cleanPhone, isPhoneRefused } from '@/shared/lib/phone';
 import { cn } from '@/shared/lib/utils';
 import type { Ticket, TicketAttachment, TicketCategory } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -126,7 +127,8 @@ export function EditTicketDrawer({
         const e: Record<string, string> = {};
         if (subject.trim().length < 5) e.subject = t('ticket_err_subject');
         if (description.trim().length < 10) e.description = t('ticket_err_description');
-        if (phone.replace(/\D/g, '').length < 3) e.phone = t('ticket_err_phone');
+        if (!cleanPhone(phone)) e.phone = t('ticket_err_phone');
+        else if (isPhoneRefused(phone, base.phone)) e.phone = t('emp_err_phone');
         setErrors(e);
         if (Object.keys(e).length) return;
         if (!(await confirmEdit({ name: ticket.subject, sub: ticket.ticket_no }))) return;

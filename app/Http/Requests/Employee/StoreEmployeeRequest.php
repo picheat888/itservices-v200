@@ -11,6 +11,7 @@ use App\Models\Employee\Section;
 use App\Models\User;
 use App\Services\Employee\EmployeeActionGuard;
 use App\Services\Employee\EmployeeOnboardingService;
+use App\Support\PhoneNumber;
 use App\Support\RequestSchemas;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
@@ -25,6 +26,14 @@ class StoreEmployeeRequest extends FormRequest
         $employee = $this->route('employee');
 
         return $employee ? $guard->canEdit($this->user(), $employee) : $guard->canAdd($this->user());
+    }
+
+    /** The phone as it looks on screen, so what is checked is what gets saved. */
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('phone')) {
+            $this->merge(['phone' => PhoneNumber::cleanInput($this->input('phone'))]);
+        }
     }
 
     /**
@@ -63,8 +72,7 @@ class StoreEmployeeRequest extends FormRequest
                 },
             ],
             // No username rule: it mirrors the login account, and the edit form sends null on every save
-            // Free-form like a ticket's callback phone ("ext. 1305"), with at least three digits
-            'phone' => ['nullable', 'string', 'max:50', 'regex:/(\D*\d){3,}/'],
+            'phone' => ['nullable', 'string', 'max:50', ...PhoneNumber::formatRules($this->route('employee')?->phone, $this->input('phone'))],
             // Required when hiring; optional on edit so an imported employee without a date stays editable
             'joined_at' => [$this->route('employee') ? 'nullable' : 'required', 'date', ...$this->notAfterLastDay()],
             // Blank on create lets the system assign one; an edit may leave it out but never empty it

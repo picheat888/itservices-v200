@@ -372,12 +372,12 @@ class EmployeeApiTest extends TestCase
         $staff = Employee::create(['first_name' => 'Staff', 'last_name' => 'Test', 'manager_id' => $gone->id]);
 
         // Only the phone changes; the saved manager has left, so the save is refused.
-        $this->putJson("/api/employees/{$staff->id}", ['first_name' => 'Staff', 'last_name' => 'Test', 'phone' => '1305', 'manager_id' => $gone->id])
+        $this->putJson("/api/employees/{$staff->id}", ['first_name' => 'Staff', 'last_name' => 'Test', 'phone' => 'ต่อ 1305', 'manager_id' => $gone->id])
             ->assertStatus(422)
             ->assertJsonPath('errors.manager_id.0', 'manager_resigned');
         $this->assertNull($staff->fresh()->phone);
 
-        $this->putJson("/api/employees/{$staff->id}", ['first_name' => 'Staff', 'last_name' => 'Test', 'phone' => '1305', 'manager_id' => $active->id])
+        $this->putJson("/api/employees/{$staff->id}", ['first_name' => 'Staff', 'last_name' => 'Test', 'phone' => 'ต่อ 1305', 'manager_id' => $active->id])
             ->assertOk();
         $this->assertSame($active->id, $staff->fresh()->manager_id);
     }
@@ -388,7 +388,7 @@ class EmployeeApiTest extends TestCase
         $gone = Employee::create(['first_name' => 'Gone', 'last_name' => 'Boss', 'status' => EmployeeStatus::Resigned]);
         $leaver = Employee::create(['first_name' => 'Left', 'last_name' => 'Too', 'manager_id' => $gone->id, 'status' => EmployeeStatus::Resigned]);
 
-        $this->putJson("/api/employees/{$leaver->id}", ['first_name' => 'Left', 'last_name' => 'Too', 'phone' => '1305', 'manager_id' => $gone->id])
+        $this->putJson("/api/employees/{$leaver->id}", ['first_name' => 'Left', 'last_name' => 'Too', 'phone' => 'ต่อ 1305', 'manager_id' => $gone->id])
             ->assertOk();
     }
 
@@ -497,6 +497,35 @@ class EmployeeApiTest extends TestCase
         ])->assertOk();
 
         $this->assertSame('has_login', $employee->fresh()->username);
+    }
+
+    public function test_the_phone_takes_the_app_formats_and_an_older_stored_phone_stays_editable(): void
+    {
+        $this->actingAs($this->super());
+        $this->postJson('/api/employees', ['first_name' => 'New', 'last_name' => 'Hire', 'joined_at' => '2026-10-01', 'phone' => '1305'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('phone');
+
+        $employee = Employee::create(['first_name' => 'Old', 'last_name' => 'Phone', 'phone' => '1305']);
+        $body = ['first_name' => 'Old', 'last_name' => 'Phone Renamed'];
+        $this->putJson("/api/employees/{$employee->id}", [...$body, 'phone' => '1305'])->assertOk();
+        $this->putJson("/api/employees/{$employee->id}", [...$body, 'phone' => '1306'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('phone');
+        $this->putJson("/api/employees/{$employee->id}", [...$body, 'phone' => 'ต่อ 1306'])->assertOk();
+        $this->assertSame('ต่อ 1306', $employee->fresh()->phone);
+    }
+
+    public function test_a_copied_phone_is_saved_as_it_looks_and_an_edit_without_a_phone_keeps_it(): void
+    {
+        $this->actingAs($this->super());
+        $employee = Employee::create(['first_name' => 'Copied', 'last_name' => 'Phone']);
+
+        $this->putJson("/api/employees/{$employee->id}", ['first_name' => 'Copied', 'last_name' => 'Phone', 'phone' => "\u{202A}+66 81 234 5678\u{202C}"])->assertOk();
+        $this->assertSame('+66 81 234 5678', $employee->fresh()->phone);
+
+        $this->putJson("/api/employees/{$employee->id}", ['first_name' => 'Copied', 'last_name' => 'Phone Again'])->assertOk();
+        $this->assertSame('+66 81 234 5678', $employee->fresh()->phone);
     }
 
     /**

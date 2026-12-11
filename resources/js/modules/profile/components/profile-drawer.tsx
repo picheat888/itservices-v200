@@ -29,6 +29,7 @@ import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useTabFreshness } from '@/shared/hooks/use-tab-freshness';
 import { formFailureText } from '@/shared/lib/http-errors';
 import { localName, localPair } from '@/shared/lib/local-name';
+import { isPhoneRefused } from '@/shared/lib/phone';
 import { cn, focusFirstError } from '@/shared/lib/utils';
 import type { User } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -263,6 +264,7 @@ export function ProfileDrawer({ open, onClose, onChangePassword }: { open: boole
         const found: Partial<Record<ProfileFormKey, string>> = {};
         if (!firstName.trim()) found.firstName = t('profile_name_required');
         if (!lastName.trim()) found.lastName = t('profile_last_name_required');
+        if (linked && isPhoneRefused(phone, base.phone)) found.phone = t('emp_err_phone');
         if (Object.keys(found).length) {
             setErrors(found);
             focusFirstError(found as Record<string, string>);

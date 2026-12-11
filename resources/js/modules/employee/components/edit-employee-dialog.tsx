@@ -12,6 +12,7 @@ import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { localName } from '@/shared/lib/local-name';
+import { isPhoneRefused } from '@/shared/lib/phone';
 import { cn, focusFirstError } from '@/shared/lib/utils';
 import type { Employee, EmployeeOption } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -280,8 +281,7 @@ export function EditEmployeeDialog({
         if (!form.lastName.trim()) e.lastName = t('emp_err_last');
         // ASCII-only practical pattern — rejects unicode (สมชาย@…), double @, and spaces up front.
         if (form.email && !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(form.email)) e.email = t('emp_err_email');
-        // Optional; free-form ("ext. 1305") but must carry a number
-        if (form.phone.trim() && form.phone.replace(/\D/g, '').length < 3) e.phone = t('emp_err_phone');
+        if (isPhoneRefused(form.phone, base.phone)) e.phone = t('emp_err_phone');
         if (!form.departmentId && !posIsSpecial) e.departmentId = t('emp_err_dept');
         if (!form.sectionId && !posIsSpecial) e.sectionId = t('emp_err_section');
         if (!form.positionId) e.positionId = t('emp_err_pos');

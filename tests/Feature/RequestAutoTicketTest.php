@@ -270,7 +270,7 @@ class RequestAutoTicketTest extends TestCase
             'subject' => 'Actually I want a laptop instead',
             'description' => 'Changed my mind after the approval went through.',
             'category' => 'hardware',
-            'callback_phone' => '1234',
+            'callback_phone' => '081-234-5678',
         ])->assertForbidden();
 
         $this->assertStringContainsString($request->reference, $ticket->refresh()->subject);
@@ -298,7 +298,7 @@ class RequestAutoTicketTest extends TestCase
             'subject' => 'Printer jams on tray 2 and tray 3',
             'description' => 'It jams every third page since this morning, both trays.',
             'category' => 'hardware',
-            'callback_phone' => '1234',
+            'callback_phone' => '081-234-5678',
         ])->assertOk();
     }
 

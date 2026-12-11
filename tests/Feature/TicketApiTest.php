@@ -117,20 +117,35 @@ class TicketApiTest extends TestCase
             ->assertJsonValidationErrors(['subject', 'description']);
     }
 
-    public function test_callback_phone_accepts_a_short_internal_extension(): void
+    public function test_callback_phone_accepts_an_internal_extension(): void
     {
         $this->actingAs($this->userWithEmployee());
 
-        $this->postJson('/api/tickets', $this->payload(['callback_phone' => '123']))->assertCreated();
+        $this->postJson('/api/tickets', $this->payload(['callback_phone' => 'ต่อ 123']))->assertCreated();
+        $this->postJson('/api/tickets', $this->payload(['callback_phone' => '02-123-4567 ext. 123']))->assertCreated();
     }
 
-    public function test_callback_phone_rejects_fewer_than_three_digits(): void
+    public function test_a_copied_callback_phone_is_saved_as_it_looks(): void
     {
         $this->actingAs($this->userWithEmployee());
 
-        $this->postJson('/api/tickets', $this->payload(['callback_phone' => '12']))
+        $id = $this->postJson('/api/tickets', $this->payload(['callback_phone' => "0812345678\u{200E}"]))->assertCreated()->json('data.id');
+        $this->assertSame('0812345678', Ticket::find($id)->callback_phone);
+
+        $this->postJson('/api/tickets', $this->payload(['callback_phone' => "\u{202A}\u{202C}"]))
             ->assertStatus(422)
             ->assertJsonValidationErrors('callback_phone');
+    }
+
+    public function test_callback_phone_refuses_a_number_outside_the_app_formats(): void
+    {
+        $this->actingAs($this->userWithEmployee());
+
+        foreach (['123', '81-234-5678', 'call me'] as $phone) {
+            $this->postJson('/api/tickets', $this->payload(['callback_phone' => $phone]))
+                ->assertStatus(422)
+                ->assertJsonValidationErrors('callback_phone');
+        }
     }
 
     public function test_user_without_create_permission_is_forbidden(): void
@@ -504,6 +519,22 @@ class TicketApiTest extends TestCase
             ->assertJsonPath('data.category', 'hardware')
             // Workflow fields are untouched by an edit.
             ->assertJsonPath('data.status', 'open');
+    }
+
+    public function test_an_older_callback_phone_saved_back_unchanged_still_passes(): void
+    {
+        $me = $this->userWithEmployee('user');
+        RolePermission::create(['role_id' => $me->role_id, 'permission' => 'tickets.edit_own', 'allowed' => true]);
+        $ticket = Ticket::factory()->create(['requester_id' => $me->employee_id, 'status' => 'open', 'callback_phone' => '1234']);
+        $this->actingAs($me);
+
+        $this->putJson("/api/tickets/{$ticket->id}", $this->updatePayload(['callback_phone' => '1234']))->assertOk();
+        $ticket->forceFill(['callback_phone' => "\u{202A}1234\u{202C}"])->save();
+        $this->putJson("/api/tickets/{$ticket->id}", $this->updatePayload(['callback_phone' => '1234']))->assertOk();
+        $this->assertSame('1234', $ticket->fresh()->callback_phone);
+        $this->putJson("/api/tickets/{$ticket->id}", $this->updatePayload(['callback_phone' => '1235']))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('callback_phone');
     }
 
     public function test_requester_cannot_edit_once_the_ticket_is_in_progress(): void

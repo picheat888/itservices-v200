@@ -4,6 +4,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Support\PhoneNumber;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -20,19 +21,28 @@ class UpdateProfileRequest extends FormRequest
         abort(403);
     }
 
+    /** The phone as it looks on screen, so what is checked is what gets saved. */
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('phone')) {
+            $this->merge(['phone' => PhoneNumber::cleanInput($this->input('phone'))]);
+        }
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
-        $employeeOnly = $this->user()?->linkedEmployee() ? [] : ['prohibited'];
+        $employee = $this->user()?->linkedEmployee();
+        $employeeOnly = $employee ? [] : ['prohibited'];
 
         return [
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'first_name_th' => [...$employeeOnly, 'nullable', 'string', 'max:255'],
             'last_name_th' => [...$employeeOnly, 'nullable', 'string', 'max:255'],
-            'phone' => [...$employeeOnly, 'nullable', 'string', 'max:50'],
+            'phone' => [...$employeeOnly, 'nullable', 'string', 'max:50', ...PhoneNumber::formatRules($employee?->phone, $this->input('phone'))],
             'photo' => [...$employeeOnly, 'nullable', 'image', 'max:2048'],
         ];
     }

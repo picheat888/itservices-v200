@@ -8,6 +8,7 @@ import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSelectRefresh, type SelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { localLabel, localName } from '@/shared/lib/local-name';
+import { isPhoneRefused } from '@/shared/lib/phone';
 import { cn, focusFirstError, isEmail } from '@/shared/lib/utils';
 import type { EmployeeOption } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -284,8 +285,7 @@ export function AddEmployeeDrawer({ open, onClose }: { open: boolean; onClose: (
         if (s === 1) {
             if (!form.firstName.trim()) e.firstName = t('emp_err_first');
             if (!form.lastName.trim()) e.lastName = t('emp_err_last');
-            // Optional; free-form ("ext. 1305") but must carry a number
-            if (form.phone.trim() && form.phone.replace(/\D/g, '').length < 3) e.phone = t('emp_err_phone');
+            if (isPhoneRefused(form.phone)) e.phone = t('emp_err_phone');
         }
         if (s === 2) {
             if (!form.departmentId && !posIsSpecial) e.departmentId = t('emp_err_dept');
