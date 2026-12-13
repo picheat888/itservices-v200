@@ -58,6 +58,7 @@ import {
     FileText,
     Filter,
     FlaskConicalOff,
+    Import,
     Layers,
     Link2,
     Lock,
@@ -69,7 +70,6 @@ import {
     Share2,
     Tag,
     Undo2,
-    Upload,
     Warehouse,
     X,
 } from 'lucide-react';
@@ -731,7 +731,7 @@ export default function AssetsPage() {
                     {canCreate && (
                         <>
                             <Button variant="outline" onClick={importDialog.openImport}>
-                                <Upload className="h-4 w-4" />
+                                <Import className="h-4 w-4" />
                                 {t('asset_import')}
                             </Button>
                             <Button onClick={openCreate}>

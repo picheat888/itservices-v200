@@ -34,7 +34,13 @@ test('zero or fractional peaks still give a one-step axis', () => {
     assert.deepEqual(countAxis(0.4), { top: 1, ticks: [0, 1] });
 });
 
-test('only the hiring trend turns guide lines on', () => {
+test('the hiring trend and the asset transfers / returns card turn guide lines on', () => {
     assert.match(read('modules/employee/components/hires-trend-card.tsx'), /<MonthBarChart[\s\S]*?\bguides\b/);
-    assert.doesNotMatch(read('modules/asset/components/asset-activity-card.tsx'), /\bguides\b/);
+    assert.match(read('modules/asset/components/asset-activity-card.tsx'), /<MonthBarChart[\s\S]*?\bguides\b/);
+});
+
+test('past bars are opaque, so a guide line never shows through them', () => {
+    const chart = read('shared/components/month-bar-chart.tsx');
+    assert.doesNotMatch(chart, /bg-brand\/\d+/);
+    assert.match(chart, /bg-\[color-mix\(in_srgb,var\(--brand\)_35%,var\(--card\)\)\]/);
 });

@@ -11,7 +11,10 @@ export interface MonthBar {
     count: number;
 }
 
-/** Vertical bar chart over a run of months, oldest left; the current column is solid brand. Draws only the bars. */
+/**
+ * Vertical bar chart over a run of months, oldest left; the current column is solid brand. Draws only the bars.
+ * Past columns are the brand tint baked onto the card colour, so guide lines never show through them.
+ */
 export type BarUnit = 'day' | 'week' | 'month' | 'year';
 
 export function MonthBarChart({
@@ -84,7 +87,10 @@ export function MonthBarChart({
                                 <div key={d.month} className="flex h-full flex-1 items-end justify-center">
                                     <div
                                         // min-h keeps an empty month visible as a baseline tick
-                                        className={cn('relative min-h-[3px] w-full max-w-[32px] rounded-t-md', now ? 'bg-brand' : 'bg-brand/35')}
+                                        className={cn(
+                                            'relative min-h-[3px] w-full max-w-[32px] rounded-t-md',
+                                            now ? 'bg-brand' : 'bg-[color-mix(in_srgb,var(--brand)_35%,var(--card))]',
+                                        )}
                                         style={{ height: `${(d.count / max) * 100}%` }}
                                     >
                                         <span

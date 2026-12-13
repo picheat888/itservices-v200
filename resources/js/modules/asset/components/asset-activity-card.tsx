@@ -67,6 +67,7 @@ export function AssetActivityCard({ activity, highlightLast }: { activity: Asset
                     data={bars}
                     unit={activity.unit}
                     highlightLast={highlightLast}
+                    guides
                     empty={{
                         kind: 'empty',
                         title: t(view === 'handover' ? 'asset_empty_activity_handover' : 'asset_empty_activity_returned'),

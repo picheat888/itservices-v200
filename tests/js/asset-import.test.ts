@@ -290,6 +290,9 @@ test('the import button sits with the register button and opens ?dialog=import',
     assert.match(page, /t\('asset_import'\)/);
     assert.match(page, /<AssetImportDialog/);
     assert.match(page, /\{canCreate && \(\s*<>[\s\S]*t\('asset_import'\)[\s\S]*t\('register_asset'\)/);
+    // Same icon as the employee import button, not the upload (export-looking) arrow
+    assert.match(page, /<Import className="h-4 w-4" \/>\s*\{t\('asset_import'\)\}/);
+    assert.match(read('modules/employee/pages/index.tsx'), /<Import className="h-4 w-4" \/>\s*\{t\('import_employee'\)\}/);
     assert.match(read('modules/asset/components/import/asset-import-dialog.tsx'), /useDialogParam\(\[\s*'import'\s*\]/);
 });
 
