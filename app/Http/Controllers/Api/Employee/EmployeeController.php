@@ -17,17 +17,14 @@ use App\Models\AuditLog;
 use App\Models\Employee\Employee;
 use App\Services\Employee\ApprovalChainService;
 use App\Services\Employee\EmployeeActionGuard;
-use App\Services\Employee\EmployeeImportService;
 use App\Services\Employee\EmployeeListService;
 use App\Services\Employee\EmployeeOnboardingService;
 use App\Services\Employee\EmployeeService;
 use App\Services\Employee\EmployeeSummaryService;
 use App\Services\Employee\OrgChartService;
-use App\Support\CsvReader;
 use App\Support\OverviewPeriod;
 use App\Support\PerPage;
 use App\Support\RequestSchemas;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -35,7 +32,6 @@ class EmployeeController extends Controller
 {
     public function __construct(
         private readonly EmployeeService $service,
-        private readonly EmployeeImportService $importService,
         private readonly EmployeeOnboardingService $onboarding,
         private readonly EmployeeActionGuard $guard,
         private readonly EmployeeListService $lists,
@@ -113,59 +109,6 @@ class EmployeeController extends Controller
         $summary['recent_resignations'] = EmployeeResource::collection($summary['recent_resignations']);
 
         return response()->json($summary);
-    }
-
-    /** Bulk-imports employees from a CSV, all or nothing: any bad row is a 422 with per-row errors. */
-    public function import(Request $request): JsonResponse
-    {
-        $this->guard->canImport($request->user())->authorize();
-
-        $rows = $this->readImportFile($request);
-        if ($rows instanceof JsonResponse) {
-            return $rows;
-        }
-
-        try {
-            $result = $this->importService->importRows($rows);
-        } catch (UniqueConstraintViolationException) {
-            // Someone saved a clashing employee between the preview and this run
-            return response()->json([
-                'message' => 'มีข้อมูลพนักงานถูกเปลี่ยนแปลงระหว่างตรวจไฟล์ (รหัสหรืออีเมลซ้ำ) ยังไม่ได้นำเข้า กรุณาตรวจไฟล์อีกครั้งแล้วลองใหม่',
-                'errors' => [],
-            ], 422);
-        }
-
-        if (count($result['errors']) > 0) {
-            return response()->json([
-                'message' => 'พบข้อผิดพลาด ยังไม่ได้นำเข้าข้อมูล กรุณาแก้ไขแล้วลองใหม่',
-                'errors' => $result['errors'],
-            ], 422);
-        }
-
-        AuditLog::record('Imported employees', $result['imported'].' รายการ');
-
-        return response()->json(['message' => 'success', 'imported' => $result['imported']]);
-    }
-
-    /**
-     * Validates and parses the upload, or returns the 422 to send; the preview and the import share it.
-     *
-     * @return array<int, array<string, string>>|JsonResponse
-     */
-    private function readImportFile(Request $request): array|JsonResponse
-    {
-        $request->validate(['file' => ['required', 'file', 'max:'.CsvReader::MAX_SIZE_KB]]);
-
-        if (! CsvReader::hasAcceptedExtension($request->file('file'))) {
-            return response()->json(['message' => 'รองรับเฉพาะไฟล์ .csv'], 422);
-        }
-
-        $rows = CsvReader::read($request->file('file')->getRealPath());
-        if ($rows === null || count($rows) === 0) {
-            return response()->json(['message' => 'ไฟล์ว่างหรืออ่านไม่ได้'], 422);
-        }
-
-        return $rows;
     }
 
     /** The detail each day-one service asks for on Step 3, gated by employees.add (cross-module peek). */

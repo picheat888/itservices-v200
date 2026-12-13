@@ -113,13 +113,19 @@ class EmployeeService
     }
 
     /** Creates the employee's login; the email is copied as a contact field, not a login name. */
-    public function createUserWithCredentials(Employee $employee, string $username, string $password, bool $mustChangePassword = false): User
+    public function createUserWithCredentials(Employee $employee, string $username, #[\SensitiveParameter] string $password, bool $mustChangePassword = false): User
+    {
+        return $this->createUserWithPasswordHash($employee, $username, Hash::make($password), $mustChangePassword);
+    }
+
+    /** The same login creation with a password hashed beforehand, so a batch can hash outside its transaction. */
+    public function createUserWithPasswordHash(Employee $employee, string $username, string $passwordHash, bool $mustChangePassword = false): User
     {
         $user = User::create([
             'name' => $employee->name,
             'email' => $employee->email ?: null,
             'username' => $username,
-            'password' => Hash::make($password),
+            'password' => $passwordHash,
             // null marks the password as "never set by the user" so the forced-change flow fires.
             'password_changed_at' => $mustChangePassword ? null : now(),
             'must_change_password' => $mustChangePassword,

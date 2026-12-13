@@ -271,7 +271,7 @@ Route::middleware(['auth:sanctum', CheckSessionTimeout::class, TrackDevice::clas
     Route::get('employees/options', [EmployeeController::class, 'options'])->name('api.employees.options');
     Route::get('employees/import-template', [EmployeeImportController::class, 'template'])->name('api.employees.import-template');
     Route::post('employees/import/preview', [EmployeeImportController::class, 'preview'])->name('api.employees.import.preview');
-    Route::post('employees/import', [EmployeeController::class, 'import'])->name('api.employees.import');
+    Route::post('employees/import', [EmployeeImportController::class, 'import'])->name('api.employees.import');
     // Asked from Step 3 of the Add Employee form, before the employee exists — can the
     // day-one service requests actually be routed for somebody reporting to this manager?
     Route::get('employees/onboarding-precheck', [EmployeeController::class, 'onboardingPrecheck'])->name('api.employees.onboarding-precheck');

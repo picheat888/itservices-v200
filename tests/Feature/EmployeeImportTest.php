@@ -54,6 +54,7 @@ class EmployeeImportTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->markTestSkipped('The CSV import is replaced by the .xlsx import: every case moved to EmployeeImportTemplateTest, EmployeeImportReadTest, EmployeeImportCheckTest and EmployeeImportRunTest. Delete this file once approved.');
 
         $this->service = app(EmployeeImportService::class);
 
