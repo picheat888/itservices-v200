@@ -1,0 +1,330 @@
+// Employee import dialog logic: typing checks, dropdown options, summary, payload, the accounts copy and .csv, the steps.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type {
+    CheckedEmployeeRow,
+    CheckedEmployeeValues,
+    EmployeeImportIssue,
+    EmployeeImportOptions,
+} from '../../resources/js/modules/employee/api/employeeImportApi.ts';
+import { accountsCsv, accountsTsv } from '../../resources/js/modules/employee/lib/import-accounts.ts';
+import { EMPLOYEE_IMPORT_COLUMNS } from '../../resources/js/modules/employee/lib/import-columns.ts';
+import {
+    badRowCount,
+    importRunPayload,
+    issueText,
+    localIssues,
+    optionsFor,
+    overlayFromRefusal,
+    rowsWithEdits,
+    summaryGroups,
+    withServerIssues,
+} from '../../resources/js/modules/employee/lib/import-rows.ts';
+import { canLeaveStep, stepAfterRefusal } from '../../resources/js/modules/employee/lib/import-wizard.ts';
+
+const options: EmployeeImportOptions = {
+    departments: [
+        { id: 1, name: 'Information Technology', name_th: 'ฝ่ายเทคโนโลยีสารสนเทศ' },
+        { id: 2, name: 'Quality Control', name_th: null },
+        { id: 3, name: 'Sales', name_th: null },
+        { id: 4, name: 'Human Resources', name_th: null },
+        { id: 5, name: 'Finance', name_th: null },
+    ],
+    sections: [
+        { id: 11, name: 'Support', name_th: null, department_id: 1 },
+        { id: 12, name: 'Network', name_th: null, department_id: 1 },
+        { id: 21, name: 'Lab', name_th: null, department_id: 2 },
+    ],
+    positions: [
+        { id: 7, name: 'Staff/Officer', special: false },
+        { id: 8, name: 'Vice President', special: true },
+    ],
+};
+
+function row(line: number, over: Partial<CheckedEmployeeValues> = {}, issues: EmployeeImportIssue[] = []): CheckedEmployeeRow {
+    return {
+        line,
+        cells: {},
+        values: {
+            employee_code: null,
+            first_name: `Name${line}`,
+            last_name: 'Jaidee',
+            first_name_th: null,
+            last_name_th: null,
+            username: null,
+            email: null,
+            phone: null,
+            department_id: 1,
+            section_id: 11,
+            position_id: 7,
+            joined_at: null,
+            report_to_employee_code: 'EMP-1005',
+            ...over,
+        },
+        report_to_label: null,
+        issues,
+    };
+}
+
+const codes = (issues: EmployeeImportIssue[]) => issues.map((issue) => `${issue.code}:${issue.column}`);
+
+test('a username against the login rules or repeated in the file is caught while typing', () => {
+    const rows = [row(2, { username: 'somchai_k' }), row(3)];
+    const ctx = { rows, options, accountsAllowed: true };
+
+    assert.deepEqual(codes(localIssues(rows[1], 'username', '1somchai', ctx)), ['username_format:username']);
+    assert.deepEqual(codes(localIssues(rows[1], 'username', 'somchai.', ctx)), ['username_format:username']);
+    assert.deepEqual(codes(localIssues(rows[1], 'username', 'x'.repeat(31), ctx)), ['too_long:username']);
+    assert.deepEqual(codes(localIssues(rows[1], 'username', ' Somchai_K ', ctx)), ['dup_in_file:username']);
+    assert.deepEqual(localIssues(rows[1], 'username', 'somchai.kd', ctx), []);
+    assert.deepEqual(localIssues(rows[1], 'username', '', ctx), [], 'blank means no account');
+});
+
+test('usernames are not checked when accounts cannot be created', () => {
+    const rows = [row(2, { username: 'somchai_k' }), row(3)];
+
+    assert.deepEqual(localIssues(rows[1], 'username', '1bad', { rows, options, accountsAllowed: false }), []);
+});
+
+test('a section of another department and a normal position without a department are caught while typing', () => {
+    const rows = [row(2), row(3, { department_id: 2, section_id: 21 })];
+    const edited = rowsWithEdits(rows, { 3: { section: 11 } }, options, true);
+    assert.deepEqual(codes(edited[1].issues), ['section_not_in_department:section']);
+    assert.equal(edited[1].issues[0].department, 'Quality Control');
+
+    const noDepartment = rowsWithEdits(rows, { 2: { department: null, section: null } }, options, true);
+    assert.deepEqual(codes(noDepartment[0].issues), ['position_needs:position']);
+    assert.equal(noDepartment[0].issues[0].fields, 'department, section');
+
+    const special = rowsWithEdits(rows, { 2: { department: null, section: null, position: 8, report_to_employee_code: '' } }, options, true);
+    assert.deepEqual(special[0].issues, [], 'a special position may leave the org chart blank');
+});
+
+test('a new department drops the section that is not in it', () => {
+    const edited = rowsWithEdits([row(2)], { 2: { department: 2 } }, options, true);
+
+    assert.equal(edited[0].values.section_id, null);
+    assert.deepEqual(codes(edited[0].issues), ['position_needs:position']);
+});
+
+test('clearing a taken username drops its issue and the bad-row count follows', () => {
+    const taken = row(2, { username: 'somchai_k' }, [{ code: 'username_taken', column: 'username', value: 'somchai_k', by: 'EMP-1001' }]);
+    const rows = [taken, row(3)];
+    assert.equal(badRowCount(rows), 1);
+
+    const cleared = rowsWithEdits(rows, { 2: { username: '' } }, options, true);
+    assert.deepEqual(cleared[0].issues, []);
+    assert.equal(cleared[0].values.username, null);
+    assert.equal(badRowCount(cleared), 0);
+
+    const back = rowsWithEdits(rows, { 2: { username: 'Somchai_K' } }, options, true);
+    assert.deepEqual(codes(back[0].issues), ['username_taken:username'], 'the checked name typed again keeps the server issue');
+});
+
+test('required names, code characters, email, phone and dates are caught while typing', () => {
+    const rows = [row(2, { email: 'a@b.co' }), row(3)];
+    const ctx = { rows, options, accountsAllowed: true };
+
+    assert.deepEqual(codes(localIssues(rows[1], 'first_name', '  ', ctx)), ['required:first_name']);
+    assert.deepEqual(codes(localIssues(rows[1], 'employee_code', 'EMP 1', ctx)), ['code_chars:employee_code']);
+    assert.deepEqual(codes(localIssues(rows[1], 'employee_code', 'EMP-12345678', ctx)), ['too_long:employee_code']);
+    assert.deepEqual(localIssues(rows[1], 'employee_code', '---', ctx), [], 'hyphens only means a minted code');
+    assert.deepEqual(codes(localIssues(rows[1], 'email', 'not-an-email', ctx)), ['email_invalid:email']);
+    assert.deepEqual(codes(localIssues(rows[1], 'email', 'A@B.co', ctx)), ['dup_in_file:email']);
+    assert.deepEqual(codes(localIssues(rows[1], 'phone', '12', ctx)), ['phone_format:phone']);
+    assert.deepEqual(localIssues(rows[1], 'phone', '081-234-5678', ctx), []);
+    assert.deepEqual(codes(localIssues(rows[1], 'joined_at', '2026-02-30', ctx)), ['date_format:joined_at']);
+    assert.deepEqual(localIssues(rows[1], 'joined_at', '2026-02-28', ctx), []);
+    const coded = row(3, { employee_code: 'EMP-9' });
+    assert.deepEqual(codes(localIssues(coded, 'report_to_employee_code', 'emp-9', { ...ctx, rows: [rows[0], coded] })), [
+        'report_to_self:report_to_employee_code',
+    ]);
+});
+
+test('the section dropdown offers only the row department, the closest first', () => {
+    const sections = optionsFor('section', options, row(2), 12);
+    assert.deepEqual(
+        sections.map((option) => option.value),
+        ['12', '11'],
+    );
+
+    assert.deepEqual(optionsFor('section', options, row(2, { department_id: null })), []);
+    assert.equal(optionsFor('department', options, row(2), 3)[0].value, '3');
+    assert.match(optionsFor('department', options, row(2))[0].search ?? '', /ฝ่ายเทคโนโลยีสารสนเทศ/);
+    assert.equal(optionsFor('position', options, row(2)).length, 2);
+});
+
+test('the payload sends usernames trimmed and lower-cased only when accounts can be created', () => {
+    const rows = [row(2, { username: ' Somchai_K ', employee_code: 'IN-1' }), row(3)];
+
+    const withAccounts = importRunPayload(rows, true);
+    assert.equal(withAccounts[0].username, 'somchai_k');
+    assert.equal(withAccounts[0].line, 2);
+    assert.equal(withAccounts[0].employee_code, 'IN-1');
+    assert.equal(withAccounts[0].department_id, 1);
+    assert.equal(withAccounts[1].username, null);
+
+    assert.ok(importRunPayload(rows, false).every((sent) => sent.username === null));
+});
+
+test('the summary counts 24 sample rows by department, minted codes and accounts', () => {
+    const spread = [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 5];
+    const rows = spread.map((department, i) =>
+        row(i + 2, {
+            department_id: department,
+            section_id: null,
+            employee_code: i < 3 ? `IN-${i}` : null,
+            username: i < 20 ? `user${i}` : null,
+            position_id: i === 23 ? 8 : 7,
+        }),
+    );
+
+    const summary = summaryGroups(rows, options, true);
+    assert.deepEqual(
+        summary.departments.map(([, count]) => count),
+        [9, 6, 5, 3, 1],
+    );
+    assert.equal(summary.departments[0][0], 'Information Technology');
+    assert.deepEqual(summary.positions, [
+        ['Staff/Officer', 23],
+        ['Vice President', 1],
+    ]);
+    assert.equal(summary.minted, 21);
+    assert.equal(summary.fromFile, 3);
+    assert.equal(summary.accounts, 20);
+    assert.equal(summary.noAccount, 4);
+
+    const refused = summaryGroups(rows, options, false);
+    assert.equal(refused.accounts, 0);
+    assert.equal(refused.noAccount, 24);
+});
+
+test('rows without a department or position are counted under a null label, listed last', () => {
+    const summary = summaryGroups([row(2, { department_id: null, position_id: null }), row(3)], options, true);
+
+    assert.deepEqual(summary.departments, [
+        ['Information Technology', 1],
+        [null, 1],
+    ]);
+    assert.deepEqual(summary.positions, [
+        ['Staff/Officer', 1],
+        [null, 1],
+    ]);
+});
+
+const accounts = [
+    { employee_code: 'EMP-1041', name: 'Somchai Jaidee', username: 'somchai_k', password: 'Ab3$kLm9pQr2xZ' },
+    { employee_code: 'EMP-1042', name: '=SUM(1)', username: 'evil', password: 'Kq7!mNp2rS4tUv' },
+    { employee_code: 'EMP-1043', name: 'Lee, "Jr"', username: 'lee', password: 'Zx9?aB3cD5eF7g' },
+];
+const headers = ['Employee code', 'Name', 'Username', 'Temporary password'];
+
+test('the .csv opens in Excel as Thai text, quotes commas and never runs a formula', () => {
+    const csv = accountsCsv(accounts, headers);
+
+    assert.ok(csv.startsWith('\uFEFF'));
+    const lines = csv.slice(1).split('\r\n');
+    assert.equal(lines[0], 'Employee code,Name,Username,Temporary password');
+    assert.equal(lines[1], 'EMP-1041,Somchai Jaidee,somchai_k,Ab3$kLm9pQr2xZ');
+    assert.equal(lines[2], "EMP-1042,'=SUM(1),evil,Kq7!mNp2rS4tUv");
+    assert.equal(lines[3], 'EMP-1043,"Lee, ""Jr""",lee,Zx9?aB3cD5eF7g');
+    for (const lead of ['+', '-', '@']) {
+        assert.ok(accountsCsv([{ ...accounts[0], name: `${lead}cmd` }], headers).includes(`,'${lead}cmd,`));
+    }
+});
+
+test('copy all gives one header line then one tab-separated line per account', () => {
+    const tsv = accountsTsv(accounts.slice(0, 2), headers);
+
+    assert.deepEqual(tsv.split('\n'), [
+        'Employee code\tName\tUsername\tTemporary password',
+        'EMP-1041\tSomchai Jaidee\tsomchai_k\tAb3$kLm9pQr2xZ',
+        'EMP-1042\t=SUM(1)\tevil\tKq7!mNp2rS4tUv',
+    ]);
+});
+
+test('the check step waits for every row to be clean; refusals send the user back to it', () => {
+    const state = { file: null, rows: [row(2, {}, [{ code: 'required', column: 'first_name' }])] };
+    assert.equal(canLeaveStep('upload', state), false);
+    assert.equal(canLeaveStep('check', state), false);
+    assert.equal(canLeaveStep('check', { ...state, rows: [row(2)] }), true);
+
+    assert.equal(stepAfterRefusal('import_rows_invalid'), 'check');
+    assert.equal(stepAfterRefusal('import_conflict'), 'check');
+    assert.equal(stepAfterRefusal('import_too_large'), 'summary');
+});
+
+test('a refused import lays the server issues over the rows until the cell changes', () => {
+    const rows = [row(2, { username: 'somchai_k' }), row(3)];
+    const overlay = overlayFromRefusal(
+        [
+            { row: 2, issues: [{ code: 'username_taken', column: 'username', by: '-' }] },
+            { row: 99, issues: [] },
+        ],
+        rows,
+    );
+    assert.deepEqual(Object.keys(overlay), ['2']);
+
+    const laid = withServerIssues(rows, overlay);
+    assert.deepEqual(codes(laid[0].issues), ['username_taken:username']);
+    assert.equal(laid[1], rows[1]);
+
+    const changed = withServerIssues(rowsWithEdits(rows, { 2: { username: 'somchai_x' } }, options, true), overlay);
+    assert.deepEqual(changed[0].issues, []);
+});
+
+const dict: Record<string, string> = {
+    emp_import_col_first_name: 'First name',
+    emp_import_col_department: 'Department',
+    emp_import_col_section: 'Section',
+    emp_import_issue_required: '{column} is empty',
+    emp_import_issue_too_long: '{column} is longer than {max} characters',
+    emp_import_issue_not_found: "{column} '{value}' was not found",
+    emp_import_issue_closest: " (closest: '{closest}')",
+    emp_import_issue_position_needs: "Position '{position}' needs {fields}",
+    emp_import_issue_username_taken: '{by} already uses this username',
+};
+const t = (key: string) => dict[key] ?? key;
+
+test('an issue is worded with its column label, value and figures', () => {
+    assert.equal(issueText({ code: 'required', column: 'first_name' }, t), 'First name is empty');
+    assert.equal(issueText({ code: 'too_long', column: 'first_name', max: 255 }, t), 'First name is longer than 255 characters');
+    assert.equal(issueText({ code: 'username_taken', column: 'username', by: 'EMP-1001' }, t), 'EMP-1001 already uses this username');
+    assert.equal(
+        issueText({ code: 'position_needs', column: 'position', position: 'Staff', fields: 'department, section' }, t),
+        "Position 'Staff' needs Department, Section",
+    );
+});
+
+test('a near miss names the closest real value', () => {
+    const issue = { code: 'not_found', column: 'department', value: 'Information Technolgy', closest: 1, closest_name: 'Information Technology' };
+    assert.equal(issueText(issue, t), "Department 'Information Technolgy' was not found (closest: 'Information Technology')");
+    assert.equal(issueText({ code: 'not_found', column: 'department', value: 'zzz' }, t), "Department 'zzz' was not found");
+});
+
+test('a code with no words yet still says which column and code', () => {
+    assert.equal(issueText({ code: 'brand_new', column: 'email' }, t), 'email: brand_new');
+});
+
+test('the table lists the 13 template columns in file order', () => {
+    assert.deepEqual(
+        EMPLOYEE_IMPORT_COLUMNS.map((column) => column.key),
+        [
+            'employee_code',
+            'first_name',
+            'last_name',
+            'first_name_th',
+            'last_name_th',
+            'username',
+            'email',
+            'phone',
+            'department',
+            'section',
+            'position',
+            'joined_at',
+            'report_to_employee_code',
+        ],
+    );
+    assert.ok(EMPLOYEE_IMPORT_COLUMNS.every((column) => column.labelKey === `emp_import_col_${column.key}`));
+    assert.ok(EMPLOYEE_IMPORT_COLUMNS.every((column) => /^min-w-/.test(column.widthClass)));
+});

@@ -2,6 +2,7 @@
 // as app/Services/Asset/AssetImportChecker.php), dropdown options, summary groups and the request payload. Pure logic.
 import type { SearchOption } from '@/shared/components/searchable-select';
 import type { DateFormat } from '@/shared/lib/datetime';
+import { fillWords } from '../../../shared/lib/fill-words.ts';
 import type {
     CheckedRow,
     CheckedValues,
@@ -12,7 +13,6 @@ import type {
     ImportRunRow,
     Issue,
 } from '../api/assetImportApi';
-import { fillWords } from './fill-words.ts';
 import { IMPORT_COLUMNS, type ImportColumnKey, type ImportListName } from './import-columns.ts';
 
 /** Value typed or picked for a cell: an id for dropdown columns, text for the rest, a boolean for lifetime warranty. */

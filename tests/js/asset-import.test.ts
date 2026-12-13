@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { CheckedRow, ImportOptions, Issue } from '../../resources/js/modules/asset/api/assetImportApi.ts';
-import { fillWords } from '../../resources/js/modules/asset/lib/fill-words.ts';
 import { IMPORT_COLUMNS } from '../../resources/js/modules/asset/lib/import-columns.ts';
 import {
     badRowCount,
@@ -23,6 +22,7 @@ import {
 } from '../../resources/js/modules/asset/lib/import-rows.ts';
 import { canLeaveStep, importSteps, stepAfterRefusal } from '../../resources/js/modules/asset/lib/import-wizard.ts';
 import type { DateFormat } from '../../resources/js/shared/lib/datetime.ts';
+import { fillWords } from '../../resources/js/shared/lib/fill-words.ts';
 
 const options: ImportOptions = {
     categories: [{ id: 1, name: 'Notebook', name_th: 'โน้ตบุ๊ก' }],

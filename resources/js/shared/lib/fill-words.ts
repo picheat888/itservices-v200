@@ -1,4 +1,4 @@
-// Fills {name} placeholders in the asset import's on-screen words. Pure logic.
+// Fills {name} placeholders in on-screen words (the asset and employee imports). Pure logic.
 
 const THAI = /[฀-๿]/;
 const LATIN_OR_DIGIT = /[\p{Script=Latin}0-9]/u;

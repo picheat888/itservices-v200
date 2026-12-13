@@ -4,12 +4,12 @@ import { useT } from '@/lang';
 import { FileDropZone } from '@/shared/components/file-drop-zone';
 import { InfoPopover } from '@/shared/components/info-popover';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { fillWords } from '@/shared/lib/fill-words';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Check, CircleAlert, CircleHelp, Download, FileSpreadsheet, Loader2, X } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import type { ImportKind } from '../../api/assetImportApi';
-import { fillWords } from '../../lib/fill-words';
 import { IMPORT_COLUMNS } from '../../lib/import-columns';
 
 interface Props {

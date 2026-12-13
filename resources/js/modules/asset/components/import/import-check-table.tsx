@@ -5,6 +5,7 @@ import { useT } from '@/lang';
 import { SearchableSelect, type SearchOption } from '@/shared/components/searchable-select';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { fillWords } from '@/shared/lib/fill-words';
 import { cn } from '@/shared/lib/utils';
 import { DateInput } from '@/shared/ui/date-input';
 import { Input } from '@/shared/ui/input';
@@ -12,7 +13,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Check, CircleAlert, CircleCheck } from 'lucide-react';
 import { memo } from 'react';
 import type { CheckedRow, CheckedValues, ImportOption, ImportOptions, Issue } from '../../api/assetImportApi';
-import { fillWords } from '../../lib/fill-words';
 import type { ImportColumn, ImportColumnKey, ImportListName } from '../../lib/import-columns';
 import { fillIssueWords, issueLangKey, needsLifetimeChoice, optionsFor, type CellEdit, type RowEdits } from '../../lib/import-rows';
 

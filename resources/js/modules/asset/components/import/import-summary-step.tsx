@@ -4,11 +4,11 @@ import { useT } from '@/lang';
 import { SaveButton } from '@/shared/components/save-button';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useSavingLock } from '@/shared/hooks/use-saving-lock';
+import { fillWords } from '@/shared/lib/fill-words';
 import { cn } from '@/shared/lib/utils';
 import { Check } from 'lucide-react';
 import { useMemo } from 'react';
 import type { CheckedRow, ImportKind, ImportOptions } from '../../api/assetImportApi';
-import { fillWords } from '../../lib/fill-words';
 import { foldAt, summaryGroups, type SummaryEntry } from '../../lib/import-rows';
 
 const FOLD_AT = 5;
