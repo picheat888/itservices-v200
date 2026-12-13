@@ -14,7 +14,11 @@ abstract class EmployeeCredentialsRequest extends EmployeeActionRequest
      *
      * @var list<string>
      */
-    protected const USERNAME_RULES = ['required', 'string', 'max:30', 'regex:/^[A-Za-z][A-Za-z0-9._-]*[A-Za-z0-9]$/'];
+    public const USERNAME_PATTERN = '/^[A-Za-z][A-Za-z0-9._-]*[A-Za-z0-9]$/';
+
+    public const USERNAME_MAX = 30;
+
+    protected const USERNAME_RULES = ['required', 'string', 'max:'.self::USERNAME_MAX, 'regex:'.self::USERNAME_PATTERN];
 
     /** The complexity set Active Directory uses; the forms mirror it as a live checklist. */
     protected function passwordRule(): Password

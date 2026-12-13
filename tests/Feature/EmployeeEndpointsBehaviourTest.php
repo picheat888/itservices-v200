@@ -65,6 +65,7 @@ class EmployeeEndpointsBehaviourTest extends TestCase
 
     public function test_the_import_preview_meta_and_bad_rows_first(): void
     {
+        $this->markTestSkipped('Moved to EmployeeImportCheckTest::test_the_preview_counts_rows_names_ignored_columns_and_writes_nothing (.xlsx). Delete once approved.');
         $this->actingAs($this->super());
         $csv = "first_name,last_name,email,legacy_column\nGood,Row,good@example.com,x\n,Missing,bad,y\n";
         $file = UploadedFile::fake()->createWithContent('employees.csv', $csv);

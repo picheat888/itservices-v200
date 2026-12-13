@@ -115,19 +115,6 @@ class EmployeeController extends Controller
         return response()->json($summary);
     }
 
-    /** Dry-runs an uploaded CSV with the import's rules; a file full of errors is still a 200 report. */
-    public function importPreview(Request $request): JsonResponse
-    {
-        $this->guard->canImport($request->user())->authorize();
-
-        $rows = $this->readImportFile($request);
-        if ($rows instanceof JsonResponse) {
-            return $rows;
-        }
-
-        return response()->json(['message' => 'success', ...$this->importService->preview($rows)]);
-    }
-
     /** Bulk-imports employees from a CSV, all or nothing: any bad row is a 422 with per-row errors. */
     public function import(Request $request): JsonResponse
     {

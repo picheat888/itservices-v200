@@ -401,6 +401,7 @@ class EmployeeImportTest extends TestCase
 
     public function test_a_blank_line_does_not_shift_the_reported_row_numbers(): void
     {
+        $this->markTestSkipped('Moved to EmployeeImportCheckTest::test_the_preview_counts_rows_names_ignored_columns_and_writes_nothing (.xlsx). Delete once approved.');
         // Physical line 2 is blank, line 3 is valid, line 4 is missing a first name.
         $file = $this->csvFile(
             '',
@@ -419,6 +420,7 @@ class EmployeeImportTest extends TestCase
     /** A 5 MB file is tens of thousands of rows; the dialog must not be handed all of them. */
     public function test_the_preview_returns_at_most_a_page_of_rows_but_counts_them_all(): void
     {
+        $this->markTestSkipped('No preview page cap any more: the reader refuses over 500 rows (EmployeeImportReadTest::test_501_rows_are_refused). Delete once approved.');
         $lines = [];
         for ($i = 0; $i < EmployeeImportService::PREVIEW_LIMIT + 5; $i++) {
             $lines[] = ",Somchai{$i},Jaidee,,,,,It,Support,Staff/Officer,2024-01-15,EMP-1005";
@@ -567,6 +569,7 @@ class EmployeeImportTest extends TestCase
 
     public function test_the_preview_endpoint_counts_valid_rows_and_names_ignored_columns(): void
     {
+        $this->markTestSkipped('Moved to EmployeeImportCheckTest::test_the_preview_counts_rows_names_ignored_columns_and_writes_nothing (.xlsx). Delete once approved.');
         $file = UploadedFile::fake()->createWithContent('hr-export.csv', implode("\n", [
             'employee_code,first_name,last_name,department,section,position,report_to_employee_code,salary',
             ',Somchai,Jaidee,It,Support,Staff/Officer,EMP-1005,45000',
