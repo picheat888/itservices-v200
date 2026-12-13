@@ -459,3 +459,46 @@ test('both languages carry the same employee import keys and no old CSV keys', (
         }
     }
 });
+
+test('the check table pins the row and result columns and edits only cells with a problem or an edit', () => {
+    const table = read('modules/employee/components/import/import-check-table.tsx');
+    assert.match(table, /sticky left-0/);
+    assert.match(table, /sticky left-16/);
+    assert.match(table, /issues\.length > 0 \|\| edited \?/);
+    assert.match(table, /<Input\b/);
+    assert.match(table, /<SearchableSelect\b/);
+    assert.match(table, /<DateInput\b/);
+    assert.match(table, /emp_import_no_account/);
+    assert.match(table, /emp_import_auto_code/);
+});
+
+test('the manager choices list people in the file first, then active employees found by search', () => {
+    const table = read('modules/employee/components/import/import-check-table.tsx');
+    assert.match(table, /useEmployeePicker\(\{ status: 'active' \}\)/);
+    assert.match(table, /\[\.\.\.inFile, \.\.\.found\]/);
+});
+
+test('the check step says why no login is made and offers both row filters', () => {
+    const step = read('modules/employee/components/import/import-check-step.tsx');
+    assert.match(step, /emp_import_accounts_refused_\$\{/);
+    assert.match(step, /text-amber-700 dark:text-amber-400/);
+    assert.match(step, /emp_import_show_all/);
+    assert.match(step, /emp_import_show_bad/);
+    assert.match(step, /emp_import_check_note/);
+    for (const dict of [th, en]) {
+        for (const key of [
+            'emp_import_accounts_refused_no_permission',
+            'emp_import_accounts_refused_no_default_group',
+            'emp_import_no_account',
+            'emp_import_auto_code',
+            'emp_import_fix_column',
+            'emp_import_next_blocked',
+        ]) {
+            assert.ok(dict[key], key);
+        }
+    }
+    const dialog = read(DIALOG);
+    assert.match(dialog, /<ImportCheckStep/);
+    assert.match(dialog, /aria-describedby=\{step === 'check' && !canLeaveStep\(step, wizard\) \? NEXT_BLOCKED_ID : undefined\}/);
+    assert.match(dialog, /rowsWithEdits\(state\.preview\.rows, state\.edits, state\.preview\.options, accountsAllowed\)/);
+});

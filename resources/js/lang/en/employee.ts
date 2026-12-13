@@ -187,6 +187,24 @@ export const employee: Dict = {
     dept_no_members: 'No employees in this department',
     resign_employee: 'Record resignation',
 
+    // import/import-check-step.tsx, import-check-table.tsx — check and fix step
+    emp_import_summary_line: '{rows} rows, {ready} ready to import',
+    emp_import_bad_rows: '{count} rows to fix',
+    emp_import_show_all: 'All rows',
+    emp_import_show_bad: 'Only rows to fix',
+    emp_import_col_row: 'Row',
+    emp_import_col_result: 'Result',
+    emp_import_fix_column: 'Fix {column}',
+    emp_import_row_ready: 'Ready',
+    emp_import_cell_fixed: 'Fixed',
+    emp_import_auto_code: 'Automatic',
+    emp_import_no_account: 'No login',
+    emp_import_manager_in_file: 'In this file',
+    emp_import_check_note: 'Fix cells right in the table. To skip a row, delete it in the file and upload again. Rows with no username get no login.',
+    emp_import_next_blocked: 'Next is available once every row is fixed',
+    emp_import_accounts_refused_no_permission: "You don't have permission to create logins, so only the employee records are imported",
+    emp_import_accounts_refused_no_default_group: 'No default group is set on the "Permissions" page, so only the employee records are imported',
+
     // import/import-check-table.tsx — each imported cell's problem
     emp_import_issue_required: '{column} is required',
     emp_import_issue_code_chars: '{column} may only use A-Z, a-z, 0-9 and -',

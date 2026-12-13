@@ -186,6 +186,24 @@ export const employee: Dict = {
     dept_no_members: 'ยังไม่มีพนักงานในแผนกนี้',
     resign_employee: 'ลาออก',
 
+    // import/import-check-step.tsx, import-check-table.tsx — ขั้นตรวจและแก้ไข
+    emp_import_summary_line: '{rows} แถว พร้อมนำเข้า {ready}',
+    emp_import_bad_rows: 'ต้องแก้ {count} แถว',
+    emp_import_show_all: 'ทุกแถว',
+    emp_import_show_bad: 'เฉพาะที่ต้องแก้',
+    emp_import_col_row: 'แถว',
+    emp_import_col_result: 'ผล',
+    emp_import_fix_column: 'ต้องแก้ {column}',
+    emp_import_row_ready: 'พร้อม',
+    emp_import_cell_fixed: 'แก้แล้ว',
+    emp_import_auto_code: 'สร้างอัตโนมัติ',
+    emp_import_no_account: 'ไม่สร้างบัญชี',
+    emp_import_manager_in_file: 'ในไฟล์นี้',
+    emp_import_check_note: 'แก้ในตารางได้เลย แถวที่ไม่ต้องการให้ลบในไฟล์แล้วอัปโหลดใหม่ ชื่อผู้ใช้ที่ว่างไว้ ระบบไม่สร้างบัญชีให้คนนั้น',
+    emp_import_next_blocked: 'ปุ่มถัดไปจะกดได้เมื่อแก้ครบทุกแถว',
+    emp_import_accounts_refused_no_permission: 'คุณไม่มีสิทธิ์สร้างบัญชี ระบบนำเข้าเฉพาะข้อมูลพนักงาน',
+    emp_import_accounts_refused_no_default_group: 'ยังไม่ได้ตั้งกลุ่มเริ่มต้นในหน้า "สิทธิ์การใช้งาน" ระบบนำเข้าเฉพาะข้อมูลพนักงาน',
+
     // import/import-check-table.tsx — ปัญหาของแต่ละช่องที่นำเข้า
     emp_import_issue_required: 'ต้องกรอก{column}',
     emp_import_issue_code_chars: '{column}ใช้ได้แค่ A-Z, a-z, 0-9 และ -',
