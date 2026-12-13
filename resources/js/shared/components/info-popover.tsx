@@ -14,6 +14,18 @@ const VIEW_GAP = 8;
 /** A second tap within this time is a double tap. */
 const DOUBLE_TAP_MS = 300;
 
+/**
+ * The dialog or drawer the trigger sits in, passing over popovers (also role="dialog").
+ * A note portalled to <body> under a modal gets no mouse, so it could not be hovered, scrolled or clicked.
+ */
+function dialogAround(element: HTMLElement | null): HTMLElement | null {
+    let box = element?.closest<HTMLElement>('[role="dialog"]') ?? null;
+    while (box?.parentElement?.hasAttribute('data-radix-popper-content-wrapper')) {
+        box = box.parentElement.closest<HTMLElement>('[role="dialog"]');
+    }
+    return box;
+}
+
 export function InfoPopover({
     label,
     content,
@@ -81,7 +93,12 @@ export function InfoPopover({
     const openedByHover = useRef(false);
     const pressedBy = useRef<string | null>(null);
     const tapTimer = useRef<number | null>(null);
-    const trigger = useRef<HTMLElement>(null);
+    const trigger = useRef<HTMLElement | null>(null);
+    const [container, setContainer] = useState<HTMLElement | null>(null);
+    const bindTrigger = useCallback((element: HTMLElement | null) => {
+        trigger.current = element;
+        setContainer(dialogAround(element));
+    }, []);
     useEffect(
         () => () => {
             if (tapTimer.current) window.clearTimeout(tapTimer.current);
@@ -167,7 +184,7 @@ export function InfoPopover({
                 {as === 'span' && inactive ? (
                     // Same element as the live wrapper, minus every trigger attribute
                     <span
-                        ref={trigger}
+                        ref={bindTrigger}
                         className={className}
                         style={style}
                         aria-haspopup={undefined}
@@ -179,7 +196,7 @@ export function InfoPopover({
                     </span>
                 ) : as === 'span' ? (
                     <span
-                        ref={trigger}
+                        ref={bindTrigger}
                         role="button"
                         tabIndex={tabbable ? 0 : -1}
                         aria-label={label}
@@ -196,7 +213,7 @@ export function InfoPopover({
                     </span>
                 ) : (
                     <button
-                        ref={trigger as React.RefObject<HTMLButtonElement>}
+                        ref={bindTrigger}
                         type="button"
                         tabIndex={tabbable ? undefined : -1}
                         aria-hidden={hideFromReaders || undefined}
@@ -209,6 +226,7 @@ export function InfoPopover({
             </PopoverTrigger>
             <PopoverContent
                 ref={setNote}
+                container={container}
                 side={anchor ? place : side}
                 align={anchor && place === 'left' ? 'start' : 'center'}
                 onOpenAutoFocus={(event) => event.preventDefault()}

@@ -15,6 +15,9 @@ class AssetImportColumns
 
     public const LISTS_SHEET = 'รายการที่ใช้ได้';
 
+    /** Choices of the lifetime warranty dropdown; the importer also reads ใช่ and ไม่ใช่. */
+    public const LIFETIME_CHOICES = ['Yes', 'No'];
+
     /**
      * Columns of one import kind in file order.
      *

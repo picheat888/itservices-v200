@@ -17,6 +17,8 @@ interface DateInputProps {
     /** Receives the same ISO date-only string (or "" when cleared). */
     onChange: (value: string) => void;
     id?: string;
+    /** Name for screen readers when no label element points at the field. */
+    'aria-label'?: string;
     'aria-invalid'?: boolean;
     'aria-describedby'?: string;
     disabled?: boolean;
@@ -46,6 +48,7 @@ export function DateInput({
     value,
     onChange,
     id,
+    'aria-label': ariaLabel,
     'aria-invalid': ariaInvalid,
     'aria-describedby': ariaDescribedBy,
     disabled,
@@ -81,6 +84,7 @@ export function DateInput({
                     ref={triggerRef}
                     type="button"
                     id={id}
+                    aria-label={ariaLabel}
                     aria-invalid={ariaInvalid}
                     aria-describedby={ariaDescribedBy}
                     disabled={disabled}

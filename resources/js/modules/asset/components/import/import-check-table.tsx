@@ -1,16 +1,20 @@
-// Table of the check step: one row per sheet row. Only cells with a problem, or that the user already edited, are inputs;
-// the result column names the column to fix and jumps to it. Own table because DataTable has no row headers.
+// Table of the check step: one row per sheet row. Only cells with a problem, cells the user already edited, and the lifetime
+// cell of a row without a warranty end are inputs; the result column names the column to fix and jumps to it.
+// Own table because DataTable has no row headers.
 import { useT } from '@/lang';
 import { SearchableSelect, type SearchOption } from '@/shared/components/searchable-select';
+import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { cn } from '@/shared/lib/utils';
+import { DateInput } from '@/shared/ui/date-input';
 import { Input } from '@/shared/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Check, CircleAlert, CircleCheck } from 'lucide-react';
 import { memo } from 'react';
 import type { CheckedRow, CheckedValues, ImportOption, ImportOptions, Issue } from '../../api/assetImportApi';
 import { fillWords } from '../../lib/fill-words';
 import type { ImportColumn, ImportColumnKey, ImportListName } from '../../lib/import-columns';
-import { fillIssueWords, optionsFor, type CellEdit, type RowEdits } from '../../lib/import-rows';
+import { fillIssueWords, issueLangKey, needsLifetimeChoice, optionsFor, type CellEdit, type RowEdits } from '../../lib/import-rows';
 
 /** Lang key of each column's name; the same words as the asset form. */
 const COLUMN_LABEL: Record<ImportColumnKey, string> = {
@@ -39,6 +43,7 @@ const LIST_COLUMN: Partial<Record<ImportColumnKey, { idField: keyof CheckedValue
 };
 
 const cellDomId = (line: number, column: string) => `asset-import-cell-${line}-${column}`;
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isCodeColumn = (column: ImportColumnKey) => column === 'serial' || column === 'asset_code' || column === 'tag';
 
 // Scrolls the cell into view past the pinned columns and puts the cursor in it
@@ -114,7 +119,7 @@ const CheckRow = memo(function CheckRow({ row, rowEdits, columns, options, onEdi
     const fmtN = useNumberFormat();
     const labelOf = (column: string) => (column in COLUMN_LABEL ? t(COLUMN_LABEL[column as ImportColumnKey]) : column);
 
-    const issueWords = (issue: Issue) => fillIssueWords(t(`asset_import_issue_${issue.code}`), issue, row, options, labelOf, fmtN);
+    const issueWords = (issue: Issue) => fillIssueWords(t(issueLangKey(issue)), issue, row, options, labelOf, fmtN);
     // Names the row too, so a control read out of context is not one of many with the same name
     const controlLabel = (column: ImportColumnKey) => `${labelOf(column)} ${t('asset_import_col_row')} ${fmtN(row.line)}`;
 
@@ -145,9 +150,10 @@ const CheckRow = memo(function CheckRow({ row, rowEdits, columns, options, onEdi
             {columns.map((column) => {
                 const issues = row.issues.filter((issue) => issue.column === column.key);
                 const edited = rowEdits !== undefined && column.key in rowEdits;
+                const pickable = column.key === 'warranty_lifetime' && needsLifetimeChoice(row);
                 return (
                     <td key={column.key} className="px-3 py-2 align-top">
-                        {issues.length > 0 || edited ? (
+                        {issues.length > 0 || edited || pickable ? (
                             <EditableCell
                                 row={row}
                                 column={column.key}
@@ -206,39 +212,37 @@ interface CellProps {
     onEdit: EditHandler;
 }
 
-/** A cell the user can change: a list for names, a yes or blank choice for lifetime warranty, a text box for the rest. */
+/** A cell the user can change: a list for names, a calendar for dates, a yes or no choice for lifetime warranty, a text box for the rest. */
 function EditableCell({ row, column, label, controlLabel, edit, edited, options, issues, closest, onEdit }: CellProps) {
     const t = useT();
     const id = cellDomId(row.line, column);
     const errorId = `${id}-error`;
     const invalid = issues.length > 0;
     const describedBy = invalid ? errorId : undefined;
-    // A lifetime flag the file wrote as something else stays as the current choice, so picking blank is a change
-    const unresolved = invalid && !edited && column === 'warranty_lifetime';
 
     return (
         <div className="min-w-44">
             {column === 'warranty_lifetime' ? (
-                <select
+                <LifetimeCell
+                    row={row}
+                    controlLabel={controlLabel}
+                    edited={edited}
                     id={id}
-                    aria-label={controlLabel}
-                    aria-invalid={invalid}
-                    aria-describedby={describedBy}
-                    value={unresolved ? 'file' : (edited ? edit === true : row.values.warranty_lifetime) ? 'yes' : ''}
-                    onChange={(event) => onEdit(row.line, column, event.target.value === 'yes')}
-                    className={cn(
-                        'border-input bg-background focus-visible:border-brand focus-visible:ring-brand/15 h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-[3px] focus-visible:outline-hidden',
-                        invalid && 'border-destructive',
-                    )}
-                >
-                    {unresolved && (
-                        <option value="file" disabled>
-                            {row.cells.warranty_lifetime}
-                        </option>
-                    )}
-                    <option value="" />
-                    <option value="yes">{t('yes')}</option>
-                </select>
+                    invalid={invalid}
+                    describedBy={describedBy}
+                    onEdit={onEdit}
+                />
+            ) : column === 'purchase_date' || column === 'warranty_end' ? (
+                <DateCell
+                    row={row}
+                    column={column}
+                    controlLabel={controlLabel}
+                    edited={edited}
+                    id={id}
+                    invalid={invalid}
+                    describedBy={describedBy}
+                    onEdit={onEdit}
+                />
             ) : LIST_COLUMN[column] ? (
                 <ListCell
                     row={row}
@@ -283,6 +287,73 @@ function EditableCell({ row, column, label, controlLabel, edit, edited, options,
                 </p>
             )}
         </div>
+    );
+}
+
+interface LifetimeCellProps {
+    row: CheckedRow;
+    controlLabel: string;
+    edited: boolean;
+    id: string;
+    invalid: boolean;
+    describedBy: string | undefined;
+    onEdit: EditHandler;
+}
+
+// Yes or no from the shared select; a word the file had that is neither shows as the placeholder until one is picked
+function LifetimeCell({ row, controlLabel, edited, id, invalid, describedBy, onEdit }: LifetimeCellProps) {
+    const t = useT();
+    const unresolved = invalid && !edited;
+    const value = unresolved ? '' : row.values.warranty_lifetime ? 'yes' : 'no';
+
+    return (
+        <Select value={value} onValueChange={(next) => onEdit(row.line, 'warranty_lifetime', next === 'yes')}>
+            <SelectTrigger
+                id={id}
+                aria-label={controlLabel}
+                aria-invalid={invalid}
+                aria-describedby={describedBy}
+                className={cn('data-[placeholder]:text-muted-foreground h-9', invalid && 'border-destructive')}
+            >
+                <SelectValue placeholder={(row.cells.warranty_lifetime ?? '').trim()} />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="yes">{t('yes')}</SelectItem>
+                <SelectItem value="no">{t('no')}</SelectItem>
+            </SelectContent>
+        </Select>
+    );
+}
+
+interface DateCellProps {
+    row: CheckedRow;
+    column: 'purchase_date' | 'warranty_end';
+    controlLabel: string;
+    edited: boolean;
+    id: string;
+    invalid: boolean;
+    describedBy: string | undefined;
+    onEdit: EditHandler;
+}
+
+// Picked from the calendar; until then a date the file had wrong shows as the placeholder, so it can be seen
+function DateCell({ row, column, controlLabel, edited, id, invalid, describedBy, onEdit }: DateCellProps) {
+    const fmt = useDateFormat();
+    const current = row.values[column];
+    const value = typeof current === 'string' && ISO_DAY.test(current) ? current : '';
+    const typed = edited ? '' : (row.cells[column] ?? '').trim();
+
+    return (
+        <DateInput
+            id={id}
+            aria-label={`${controlLabel} ${value ? fmt.date(value) : typed}`.trim()}
+            aria-invalid={invalid}
+            aria-describedby={describedBy}
+            value={value}
+            placeholder={typed || undefined}
+            onChange={(next) => onEdit(row.line, column, next)}
+            className={cn('h-9', invalid && 'border-destructive')}
+        />
     );
 }
 

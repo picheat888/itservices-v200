@@ -61,7 +61,7 @@ export const IMPORT_COLUMNS: Record<ImportKind, ImportColumn[]> = {
         column('vendor', 'ผู้ขาย (Vendor)', 'IT City Co., Ltd.', true, 'vendors'),
         column('purchase_date', 'วันที่ซื้อ (Purchase date)', '12/11/2026', true),
         column('warranty_end', 'สิ้นสุดวันรับประกัน (Warranty ends)', '11/11/2029', true),
-        column('warranty_lifetime', 'ประกันตลอดชีพ (Lifetime warranty)', { key: 'asset_import_example_warranty_lifetime' }, false),
+        column('warranty_lifetime', 'ประกันตลอดชีพ (Lifetime warranty)', 'Yes', false),
         column('notes', 'หมายเหตุ (Remark)', { key: 'asset_import_example_notes' }, false),
     ],
 };

@@ -30,6 +30,8 @@ class AssetImportChecker
 
     private const YES_WORDS = ['ใช่', 'yes'];
 
+    private const NO_WORDS = ['ไม่ใช่', 'no'];
+
     /** @var array<string, list<array{id:int, name:string, name_th:?string, brand_id?:int}>> */
     private array $master = [];
 
@@ -354,10 +356,11 @@ class AssetImportChecker
     /** @param  list<array<string, mixed>>  $issues */
     private function yesNo(string $text, array &$issues): bool
     {
-        if ($text === '') {
+        $word = mb_strtolower($text);
+        if ($text === '' || in_array($word, self::NO_WORDS, true)) {
             return false;
         }
-        if (in_array(mb_strtolower($text), self::YES_WORDS, true)) {
+        if (in_array($word, self::YES_WORDS, true)) {
             return true;
         }
         $issues[] = ['code' => 'not_yes_no', 'column' => 'warranty_lifetime', 'value' => $text];

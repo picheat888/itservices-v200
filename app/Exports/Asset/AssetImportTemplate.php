@@ -149,6 +149,8 @@ class AssetImportTemplate
                 $this->addDropdown($sheet, $letter, $lastRow, $this->modelsOfRowBrand($listRanges, $brandLetter));
             } elseif ($column['list'] !== null) {
                 $this->addDropdown($sheet, $letter, $lastRow, $listRanges[$column['list']]);
+            } elseif ($column['key'] === 'warranty_lifetime') {
+                $this->addDropdown($sheet, $letter, $lastRow, '"'.implode(',', Columns::LIFETIME_CHOICES).'"');
             }
             $sheet->getColumnDimension($letter)->setWidth(max(14, mb_strlen(Columns::header($column)) + 4));
         }

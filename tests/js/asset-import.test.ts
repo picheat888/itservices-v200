@@ -11,7 +11,9 @@ import {
     fillIssueWords,
     foldAt,
     importRunPayload,
+    issueLangKey,
     localIssues,
+    needsLifetimeChoice,
     normalizeDate,
     optionsFor,
     overlayFromRefusal,
@@ -690,7 +692,6 @@ test('examples worded per language come from the lang files; the rest read the s
     const worded = {
         warehouse: ['คลังกลาง สำนักงานใหญ่', 'Main Store, Head Office'],
         notes: ['ล็อตปี 2026', '2026 lot'],
-        warranty_lifetime: ['ใช่', 'yes'],
     };
     for (const [key, [thWords, enWords]] of Object.entries(worded)) {
         assert.ok(th.includes(`asset_import_example_${key}: '${thWords}'`), key);
@@ -719,4 +720,102 @@ test('the footer buttons look like the new-contract dialog: outline back with a 
     assert.match(run, /<Check className="h-4 w-4" aria-hidden="true" \/>\s*\{t\('asset_import_run'\)\}/);
     assert.match(read('lang/th/asset.ts'), /asset_import_running: 'กำลังนำเข้า…'/);
     assert.match(read('lang/en/asset.ts'), /asset_import_running: 'Importing…'/);
+});
+
+test('a missing warranty end names both fixes and opens the lifetime cell; picking lifetime clears it', () => {
+    const missing: Issue = { code: 'required', column: 'warranty_end' };
+    assert.equal(issueLangKey(missing), 'asset_import_issue_warranty_end_or_lifetime');
+    assert.equal(issueLangKey({ code: 'required', column: 'purchase_date' }), 'asset_import_issue_required');
+    assert.equal(issueLangKey({ code: 'bad_date', column: 'warranty_end' }), 'asset_import_issue_bad_date');
+
+    const rows = [row(2, { warranty_end: null }, [missing]), row(3)];
+    assert.equal(needsLifetimeChoice(rows[0]), true);
+    assert.equal(needsLifetimeChoice(rows[1]), false);
+    assert.equal(needsLifetimeChoice(row(4, {}, [{ code: 'bad_date', column: 'warranty_end', value: '31/02/2026' }])), false);
+
+    const picked = rowsWithEdits(rows, { 2: { warranty_lifetime: true } }, options, 'purchased', 'dmy_slash');
+    assert.deepEqual(picked[0].issues, []);
+    assert.equal(needsLifetimeChoice(picked[0]), false);
+    const unpicked = rowsWithEdits(rows, { 2: { warranty_lifetime: false } }, options, 'purchased', 'dmy_slash');
+    assert.equal(needsLifetimeChoice(unpicked[0]), true);
+
+    const table = read('modules/asset/components/import/import-check-table.tsx');
+    assert.match(table, /const pickable = column\.key === 'warranty_lifetime' && needsLifetimeChoice\(row\);/);
+    assert.match(table, /\{issues\.length > 0 \|\| edited \|\| pickable \? \(/);
+    assert.match(table, /fillIssueWords\(t\(issueLangKey\(issue\)\)/);
+    assert.match(read('lang/th/asset.ts'), /asset_import_issue_warranty_end_or_lifetime: 'กรอกสิ้นสุดวันรับประกัน หรือเลือก "ใช่" ที่ประกันตลอดชีพ'/);
+    assert.match(
+        read('lang/en/asset.ts'),
+        /asset_import_issue_warranty_end_or_lifetime: 'Pick the warranty end date, or "Yes" under Lifetime warranty'/,
+    );
+});
+
+test('a date picked in the check step is stored as the day the import sends', () => {
+    const rows = [row(2, { purchase_date: null }, [{ code: 'bad_date', column: 'purchase_date', value: '31/02/2026' }])];
+    for (const dateFormat of ['dmy_slash', 'ymd_dash'] as const) {
+        const edited = rowsWithEdits(rows, { 2: { purchase_date: '2026-02-28' } }, options, 'purchased', dateFormat);
+        assert.deepEqual(edited[0].issues, []);
+        assert.equal(importRunPayload('purchased', edited, null, dateFormat).rows[0].purchase_date, '2026-02-28');
+    }
+    // Unpicking a good date leaves the cell empty, which is required
+    const cleared = rowsWithEdits([row(3)], { 3: { purchase_date: '' } }, options, 'purchased', 'dmy_slash');
+    assert.deepEqual(cleared[0].issues, [{ code: 'required', column: 'purchase_date' }]);
+});
+
+test('date cells in the check step use the shared date picker and show the file text until a date is picked', () => {
+    const table = read('modules/asset/components/import/import-check-table.tsx');
+    assert.match(table, /column === 'purchase_date' \|\| column === 'warranty_end' \? \(\s*<DateCell/);
+    const cell = table.slice(table.indexOf('function DateCell'), table.indexOf('interface ListCellProps'));
+    assert.match(cell, /<DateInput/);
+    assert.match(cell, /const typed = edited \? '' : \(row\.cells\[column\] \?\? ''\)\.trim\(\)/);
+    assert.match(cell, /placeholder=\{typed \|\| undefined\}/);
+    assert.match(cell, /aria-label=\{`\$\{controlLabel\} /);
+    assert.match(cell, /onChange=\{\(next\) => onEdit\(row\.line, column, next\)\}/);
+    assert.match(read('shared/ui/date-input.tsx'), /aria-label=\{ariaLabel\}/);
+});
+
+test('the lifetime warranty help reads Yes or No, with Yes as the example', () => {
+    const lifetime = IMPORT_COLUMNS.purchased.find((c) => c.key === 'warranty_lifetime');
+    assert.equal(lifetime?.example, 'Yes');
+    assert.equal(lifetime?.required, false);
+    assert.match(read('lang/th/asset.ts'), /asset_import_how_warranty_lifetime: 'เลือก Yes หรือ No เว้นว่างได้'/);
+    assert.match(read('lang/en/asset.ts'), /asset_import_how_warranty_lifetime: 'Pick Yes or No, or leave empty'/);
+    assert.match(read('lang/th/asset.ts'), /asset_import_how_warranty_end: 'วันที่ ไม่ต้องกรอกถ้าประกันตลอดชีพเป็น Yes'/);
+});
+
+test('an InfoPopover inside a dialog portals its note into that dialog, passing over popovers', () => {
+    const note = read('shared/components/info-popover.tsx');
+    assert.match(note, /closest<HTMLElement>\('\[role="dialog"\]'\)/);
+    assert.match(note, /while \(box\?\.parentElement\?\.hasAttribute\('data-radix-popper-content-wrapper'\)\)/);
+    assert.match(note, /setContainer\(dialogAround\(element\)\)/);
+    assert.match(note, /<PopoverContent\s+ref=\{setNote\}\s+container=\{container\}/);
+    assert.equal((note.match(/ref=\{bindTrigger\}/g) ?? []).length, 3);
+    assert.doesNotMatch(note, /ref=\{trigger\}/);
+});
+
+test('the lifetime cell is the shared Select with yes and no, showing a word the file had until one is picked', () => {
+    const table = read('modules/asset/components/import/import-check-table.tsx');
+    assert.doesNotMatch(table, /<select/);
+    const cell = table.slice(table.indexOf('function LifetimeCell'), table.indexOf('interface DateCellProps'));
+    assert.match(cell, /<Select value=\{value\} onValueChange=\{\(next\) => onEdit\(row\.line, 'warranty_lifetime', next === 'yes'\)\}>/);
+    assert.match(cell, /const value = unresolved \? '' : row\.values\.warranty_lifetime \? 'yes' : 'no';/);
+    assert.match(cell, /<SelectValue placeholder=\{\(row\.cells\.warranty_lifetime \?\? ''\)\.trim\(\)\} \/>/);
+    assert.match(cell, /<SelectItem value="yes">\{t\('yes'\)\}<\/SelectItem>\s*<SelectItem value="no">\{t\('no'\)\}<\/SelectItem>/);
+    assert.match(cell, /className=\{cn\('data-\[placeholder\]:text-muted-foreground h-9', invalid && 'border-destructive'\)\}/);
+    assert.match(table, /from '@\/shared\/ui\/select'/);
+    // No empty choice any more, so the words name the two choices
+    assert.match(read('lang/th/asset.ts'), /asset_import_issue_not_yes_no: 'เลือก "ใช่" หรือ "ไม่ใช่"'/);
+    assert.match(read('lang/en/asset.ts'), /asset_import_issue_not_yes_no: 'Pick "Yes" or "No"'/);
+});
+
+test('picking yes or no settles a lifetime word the file had that was neither', () => {
+    const odd = row(6, { warranty_lifetime: false }, [{ code: 'not_yes_no', column: 'warranty_lifetime', value: 'maybe' }]);
+    for (const pick of [false, true]) {
+        const edited = rowsWithEdits([odd], { 6: { warranty_lifetime: pick } }, options, 'purchased', 'dmy_slash');
+        assert.deepEqual(edited[0].issues, [], String(pick));
+        assert.equal(edited[0].values.warranty_lifetime, pick);
+    }
+    // Other columns still keep the server's issue when set back to the value it checked
+    const taken = row(7, {}, [{ code: 'serial_taken', column: 'serial', asset_code: 'INK-1' }]);
+    assert.equal(rowsWithEdits([taken], { 7: { serial: 'SN7' } }, options, 'purchased', 'dmy_slash')[0].issues.length, 1);
 });

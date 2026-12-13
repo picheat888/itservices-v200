@@ -197,6 +197,23 @@ class AssetImportCheckTest extends TestCase
         $this->assertSame('not_yes_no', $this->issuesOf('purchased', $this->purchasedCells(['warranty_lifetime' => 'maybe']), 'warranty_lifetime')[0]['code']);
     }
 
+    /** The template's dropdown writes Yes or No; Thai words and any letter case read the same, and empty is No. */
+    public function test_lifetime_warranty_reads_yes_and_no_in_both_languages(): void
+    {
+        foreach (['Yes' => true, 'YES' => true, 'ใช่' => true, 'No' => false, 'no' => false, 'ไม่ใช่' => false, '' => false] as $typed => $lifetime) {
+            $checked = $this->check('purchased', [$this->purchasedCells(['warranty_lifetime' => $typed])])[0];
+            $this->assertSame($lifetime, $checked['values']['warranty_lifetime'], "'{$typed}'");
+            $this->assertSame([], $checked['issues'], "'{$typed}'");
+        }
+
+        // No and empty still need the end date; Yes does not
+        foreach (['No', ''] as $typed) {
+            $issues = $this->issuesOf('purchased', $this->purchasedCells(['warranty_end' => '', 'warranty_lifetime' => $typed]), 'warranty_end');
+            $this->assertSame('required', $issues[0]['code'], "'{$typed}'");
+        }
+        $this->assertSame([], $this->check('purchased', [$this->purchasedCells(['warranty_end' => '', 'warranty_lifetime' => 'Yes'])])[0]['issues']);
+    }
+
     public function test_dates_follow_the_date_format_setting_and_the_buddhist_era(): void
     {
         $date = fn (string $text): array => $this->check('purchased', [$this->purchasedCells(['purchase_date' => $text])])[0];

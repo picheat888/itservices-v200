@@ -107,7 +107,7 @@ class AssetImportTemplateTest extends TestCase
     {
         $this->actingAs($this->registrar ??= $this->userWith('assets.register'));
 
-        foreach (['rented' => 4, 'purchased' => 5] as $kind => $listColumns) {
+        foreach (['rented' => 4, 'purchased' => 6] as $kind => $listColumns) {
             $path = tempnam(sys_get_temp_dir(), 'xlsx');
             file_put_contents($path, $this->get("/api/assets/import-template?kind={$kind}")->assertOk()->streamedContent());
             $zip = new \ZipArchive;
@@ -146,6 +146,21 @@ class AssetImportTemplateTest extends TestCase
 
         $purchased = $this->template('purchased');
         $this->assertSame(DataValidation::TYPE_LIST, $purchased->getSheet(0)->getCell('I2')->getDataValidation()->getType());
+    }
+
+    /** Lifetime warranty is a Yes or No dropdown that may stay empty, and typing other text is not blocked. */
+    public function test_the_lifetime_warranty_column_is_a_yes_no_dropdown(): void
+    {
+        $sheet = $this->template('purchased')->getSheet(0);
+        $this->assertSame('ประกันตลอดชีพ (Lifetime warranty)', $sheet->getCell('L1')->getValue());
+
+        $validation = $sheet->getCell('L2')->getDataValidation();
+        $this->assertSame(DataValidation::TYPE_LIST, $validation->getType());
+        $this->assertSame('"Yes,No"', $validation->getFormula1());
+        $this->assertSame('L2:L501', $validation->getSqref());
+        $this->assertTrue($validation->getAllowBlank());
+        $this->assertFalse($validation->getShowErrorMessage());
+        $this->assertSame(DataValidation::TYPE_NONE, $sheet->getCell('K2')->getDataValidation()->getType());
     }
 
     /** The model dropdown lists only the models of the brand picked in the same row. */

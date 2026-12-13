@@ -221,8 +221,8 @@ export function rowsWithEdits(rows: CheckedRow[], edits: RowEdits, options: Impo
         if (!rowEdits) return row;
         let issues = row.issues;
         for (const column of Object.keys(rowEdits) as ImportColumnKey[]) {
-            // Back to the value the server checked: its issues for the column still stand
-            if (sameChecked(rows[index].values, row.values, column)) continue;
+            // Back to the value the server checked keeps its issues; a lifetime pick always settles the file's word
+            if (column !== 'warranty_lifetime' && sameChecked(rows[index].values, row.values, column)) continue;
             issues = issues.filter((issue) => issue.column !== column).concat(localIssues(row, column, valueOf(row.values, column), ctx));
         }
         // A new brand re-judges the model; a new lifetime flag re-judges the end date
@@ -345,6 +345,19 @@ export function importRunPayload(kind: ImportKind, rows: CheckedRow[], contractI
     };
     if (kind === 'rented' && contractId !== null) payload.contract_id = contractId;
     return payload;
+}
+
+/** A missing warranty end is not required when lifetime warranty is picked, so its words name both ways to fix it. */
+const isMissingWarrantyEnd = (issue: Issue) => issue.code === 'required' && issue.column === 'warranty_end';
+
+/** Lang key of an issue's words. */
+export function issueLangKey(issue: Issue): string {
+    return isMissingWarrantyEnd(issue) ? 'asset_import_issue_warranty_end_or_lifetime' : `asset_import_issue_${issue.code}`;
+}
+
+/** The row lacks a warranty end, so its lifetime cell is offered for picking too. */
+export function needsLifetimeChoice(row: CheckedRow): boolean {
+    return row.issues.some(isMissingWarrantyEnd);
 }
 
 /** One issue in words: the template's placeholders filled from the issue, the row and the list names (spaced by fillWords). */

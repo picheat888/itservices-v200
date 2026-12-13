@@ -377,11 +377,10 @@ export const asset: Dict = {
     asset_import_how_value: 'A number; thousands commas are allowed',
     asset_import_how_vendor: 'Pick from the list in the file',
     asset_import_how_purchase_date: 'An Excel date or dd/mm/yyyy',
-    asset_import_how_warranty_end: 'A date; leave empty for a lifetime warranty',
-    asset_import_how_warranty_lifetime: 'Type "yes" or "ใช่", or leave empty',
+    asset_import_how_warranty_end: 'A date; leave empty when Lifetime warranty is Yes',
+    asset_import_how_warranty_lifetime: 'Pick Yes or No, or leave empty',
     asset_import_how_notes: 'Free text',
     asset_import_example_warehouse: 'Main Store, Head Office',
-    asset_import_example_warranty_lifetime: 'yes',
     asset_import_example_notes: '2026 lot',
 
     // import-check-step.tsx, import-check-table.tsx — check-and-fix step of the asset import dialog
@@ -406,7 +405,8 @@ export const asset: Dict = {
     asset_import_issue_code_taken: 'Code {value} already exists in the system',
     asset_import_issue_not_a_number: 'Purchase price must be a number, such as 28500 or 28,500.00',
     asset_import_issue_bad_date: 'There is no date {value}, pick a new date',
-    asset_import_issue_not_yes_no: 'Type "ใช่" (yes) or leave empty',
+    asset_import_issue_not_yes_no: 'Pick "Yes" or "No"',
+    asset_import_issue_warranty_end_or_lifetime: 'Pick the warranty end date, or "Yes" under Lifetime warranty',
 
     // import-contract-step.tsx — contract step of the asset import dialog
     asset_import_contract_heading: 'Link all {count} assets to a contract?',

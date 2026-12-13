@@ -373,11 +373,10 @@ export const asset: Dict = {
     asset_import_how_value: 'ตัวเลข ใส่คอมมาหลักพันได้',
     asset_import_how_vendor: 'เลือกจากรายการในไฟล์',
     asset_import_how_purchase_date: 'วันที่ของ Excel หรือ วว/ดด/ปปปป',
-    asset_import_how_warranty_end: 'วันที่ ไม่ต้องกรอกถ้าประกันตลอดชีพ',
-    asset_import_how_warranty_lifetime: 'ใส่ "ใช่" หรือเว้นว่าง',
+    asset_import_how_warranty_end: 'วันที่ ไม่ต้องกรอกถ้าประกันตลอดชีพเป็น Yes',
+    asset_import_how_warranty_lifetime: 'เลือก Yes หรือ No เว้นว่างได้',
     asset_import_how_notes: 'ข้อความอิสระ',
     asset_import_example_warehouse: 'คลังกลาง สำนักงานใหญ่',
-    asset_import_example_warranty_lifetime: 'ใช่',
     asset_import_example_notes: 'ล็อตปี 2026',
 
     // import-check-step.tsx, import-check-table.tsx — check-and-fix step of the asset import dialog
@@ -402,7 +401,8 @@ export const asset: Dict = {
     asset_import_issue_code_taken: 'รหัส {value} มีในระบบแล้ว',
     asset_import_issue_not_a_number: 'ราคาซื้อต้องเป็นตัวเลข เช่น 28500 หรือ 28,500.00',
     asset_import_issue_bad_date: 'ไม่มีวันที่ {value} เลือกวันที่ใหม่',
-    asset_import_issue_not_yes_no: 'ใส่ "ใช่" หรือเว้นว่าง',
+    asset_import_issue_not_yes_no: 'เลือก "ใช่" หรือ "ไม่ใช่"',
+    asset_import_issue_warranty_end_or_lifetime: 'กรอกสิ้นสุดวันรับประกัน หรือเลือก "ใช่" ที่ประกันตลอดชีพ',
 
     // import-contract-step.tsx — contract step of the asset import dialog
     asset_import_contract_heading: 'ผูกสัญญาให้ทั้ง {count} รายการเลยไหม',
