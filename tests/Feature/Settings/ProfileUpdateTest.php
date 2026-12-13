@@ -83,15 +83,15 @@ class ProfileUpdateTest extends TestCase
 
     public function test_profile_phone_takes_the_app_formats_and_keeps_an_older_one(): void
     {
-        $employee = Employee::create(['first_name' => 'Old', 'last_name' => 'Name', 'phone' => '111']);
+        $employee = Employee::create(['first_name' => 'Old', 'last_name' => 'Name', 'phone' => '12345']);
         $user = User::factory()->create(['role' => 'super', 'employee_id' => $employee->id]);
         $body = ['first_name' => 'Old', 'last_name' => 'Name'];
 
-        $this->actingAs($user)->postJson('/api/profile', [...$body, 'phone' => '112'])
+        $this->actingAs($user)->postJson('/api/profile', [...$body, 'phone' => '12346'])
             ->assertStatus(422)
             ->assertJsonValidationErrors('phone');
-        $this->actingAs($user)->postJson('/api/profile', [...$body, 'phone' => '111'])->assertOk();
-        $this->assertSame('111', $employee->refresh()->phone);
+        $this->actingAs($user)->postJson('/api/profile', [...$body, 'phone' => '12345'])->assertOk();
+        $this->assertSame('12345', $employee->refresh()->phone);
         $this->actingAs($user)->postJson('/api/profile', [...$body, 'phone' => "081\u{00A0}234\u{00A0}5678"])->assertOk();
         $this->assertSame('081 234 5678', $employee->refresh()->phone);
     }

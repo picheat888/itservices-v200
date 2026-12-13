@@ -40,14 +40,23 @@ const ACCEPTED = [
     'ต่อ1305',
     'ext. 1305',
     'EXT 1305',
-    'ต่อ 12',
+    '1305',
+    '123',
+    '0123',
+    'ต่อ 123',
     '02-123-4567 ต่อ 1305',
     '02-123-4567ต่อ1305',
-    '+66 2 123 4567 ext. 12',
+    '+66 2 123 4567 ext. 123',
 ];
 
 const REFUSED = [
-    '1305',
+    '12',
+    '12345',
+    'ต่อ 12',
+    'ต่อ 12345',
+    '02-123-4567 1305',
+    '13 05',
+    'ต่อ',
     '81-234-5678',
     '02-123-45',
     '081-234-56789',
@@ -65,12 +74,13 @@ const REFUSED = [
 test('the form pattern is built from the same parts as the server pattern', () => {
     const php = read('app/Support/PhoneNumber.php');
     const part = (name: string) => php.match(new RegExp(`private const ${name} = '(.+)';`))?.[1];
-    const [thai, international, extension] = [part('THAI'), part('INTERNATIONAL'), part('EXTENSION')];
-    assert.ok(thai && international && extension);
-    assert.equal(PHONE_PATTERN.source, `^(?:(?:${thai}|${international})(?: *${extension})?|${extension})$`);
-    assert.match(
-        php,
-        /public const PATTERN = '\/\^\(\?:\(\?:'\.self::THAI\.'\|'\.self::INTERNATIONAL\.'\)\(\?: \*'\.self::EXTENSION\.'\)\?\|'\.self::EXTENSION\.'\)\$\/iuD';/,
+    const [thai, international, extension, word] = [part('THAI'), part('INTERNATIONAL'), part('EXTENSION'), part('EXTENSION_WORD')];
+    assert.ok(thai && international && extension && word);
+    assert.equal(PHONE_PATTERN.source, `^(?:(?:${thai}|${international})(?: *${word}${extension})?|(?:${word})?${extension})$`);
+    assert.ok(
+        php.includes(
+            "public const PATTERN = '/^(?:(?:'.self::THAI.'|'.self::INTERNATIONAL.')(?: *'.self::EXTENSION_WORD.self::EXTENSION.')?|(?:'.self::EXTENSION_WORD.')?'.self::EXTENSION.')$/iuD';",
+        ),
     );
 });
 
@@ -131,14 +141,15 @@ test('a number copied with unseen characters, other spaces or look-alike dashes 
 
 test('a blank box and the stored phone saved back unchanged show no error', () => {
     assert.equal(isPhoneRefused(`${ch(0x200b)}${ch(0xa0)}`), false);
-    assert.equal(isPhoneRefused('1305', `${ch(0x202a)}1305${ch(0x202c)}`), false);
-    assert.equal(isPhoneRefused(`${ch(0x202a)}1305${ch(0x202c)}`, '1305'), false);
+    assert.equal(isPhoneRefused('12345', `${ch(0x202a)}12345${ch(0x202c)}`), false);
+    assert.equal(isPhoneRefused(`${ch(0x202a)}12345${ch(0x202c)}`, '12345'), false);
     assert.equal(isPhoneRefused(''), false);
     assert.equal(isPhoneRefused('   '), false);
-    assert.equal(isPhoneRefused('1305', '1305'), false);
-    assert.equal(isPhoneRefused(' 1305 ', '1305'), false);
-    assert.equal(isPhoneRefused('1306', '1305'), true);
-    assert.equal(isPhoneRefused('1305'), true);
+    assert.equal(isPhoneRefused('12345', '12345'), false);
+    assert.equal(isPhoneRefused(' 12345 ', '12345'), false);
+    assert.equal(isPhoneRefused('12346', '12345'), true);
+    assert.equal(isPhoneRefused('12345'), true);
+    assert.equal(isPhoneRefused('1305'), false);
     assert.equal(isPhoneRefused('ต่อ 1305'), false);
 });
 

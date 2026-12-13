@@ -502,18 +502,18 @@ class EmployeeApiTest extends TestCase
     public function test_the_phone_takes_the_app_formats_and_an_older_stored_phone_stays_editable(): void
     {
         $this->actingAs($this->super());
-        $this->postJson('/api/employees', ['first_name' => 'New', 'last_name' => 'Hire', 'joined_at' => '2026-10-01', 'phone' => '1305'])
+        $this->postJson('/api/employees', ['first_name' => 'New', 'last_name' => 'Hire', 'joined_at' => '2026-10-01', 'phone' => '12345'])
             ->assertStatus(422)
             ->assertJsonValidationErrors('phone');
 
-        $employee = Employee::create(['first_name' => 'Old', 'last_name' => 'Phone', 'phone' => '1305']);
+        $employee = Employee::create(['first_name' => 'Old', 'last_name' => 'Phone', 'phone' => '12345']);
         $body = ['first_name' => 'Old', 'last_name' => 'Phone Renamed'];
-        $this->putJson("/api/employees/{$employee->id}", [...$body, 'phone' => '1305'])->assertOk();
-        $this->putJson("/api/employees/{$employee->id}", [...$body, 'phone' => '1306'])
+        $this->putJson("/api/employees/{$employee->id}", [...$body, 'phone' => '12345'])->assertOk();
+        $this->putJson("/api/employees/{$employee->id}", [...$body, 'phone' => '12346'])
             ->assertStatus(422)
             ->assertJsonValidationErrors('phone');
-        $this->putJson("/api/employees/{$employee->id}", [...$body, 'phone' => 'ต่อ 1306'])->assertOk();
-        $this->assertSame('ต่อ 1306', $employee->fresh()->phone);
+        $this->putJson("/api/employees/{$employee->id}", [...$body, 'phone' => '1306'])->assertOk();
+        $this->assertSame('1306', $employee->fresh()->phone);
     }
 
     public function test_a_copied_phone_is_saved_as_it_looks_and_an_edit_without_a_phone_keeps_it(): void

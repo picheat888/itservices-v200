@@ -12,14 +12,18 @@ final class PhoneNumber
     /** An international number: + and 8–15 digits, e.g. +66 81 234 5678. */
     private const INTERNATIONAL = '\+[0-9](?:[ -]?[0-9]){7,14}';
 
-    /** An internal extension of 2–6 digits, e.g. ต่อ 1305 or ext. 1305. */
-    private const EXTENSION = '(?:ต่อ|ext\.?) *[0-9]{2,6}';
+    /** An internal extension: 3–4 digits, e.g. 1305. */
+    private const EXTENSION = '[0-9]{3,4}';
+
+    /** The word before an extension: ต่อ, ext or ext. */
+    private const EXTENSION_WORD = '(?:ต่อ|ext\.?) *';
 
     /**
-     * A Thai or international number, optionally followed by an extension, or an extension alone.
+     * A Thai or international number, optionally followed by the word and an extension
+     * (02-123-4567 ต่อ 1305), or an extension alone, with or without the word (1305, ต่อ 1305).
      * Digits may be grouped with single spaces or hyphens. Mirrored in resources/js/shared/lib/phone.ts.
      */
-    public const PATTERN = '/^(?:(?:'.self::THAI.'|'.self::INTERNATIONAL.')(?: *'.self::EXTENSION.')?|'.self::EXTENSION.')$/iuD';
+    public const PATTERN = '/^(?:(?:'.self::THAI.'|'.self::INTERNATIONAL.')(?: *'.self::EXTENSION_WORD.self::EXTENSION.')?|(?:'.self::EXTENSION_WORD.')?'.self::EXTENSION.')$/iuD';
 
     /**
      * Characters a copied number brings along unseen: soft hyphen, zero-width characters, direction

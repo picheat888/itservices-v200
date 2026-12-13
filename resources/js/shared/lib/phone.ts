@@ -1,10 +1,14 @@
 // Phone formats for the employee forms, the profile and a ticket's callback phone, mirrored from App\Support\PhoneNumber.
 const THAI = '0(?:[ -]?[0-9]){8,9}';
 const INTERNATIONAL = '\\+[0-9](?:[ -]?[0-9]){7,14}';
-const EXTENSION = '(?:ต่อ|ext\\.?) *[0-9]{2,6}';
+const EXTENSION = '[0-9]{3,4}';
+const EXTENSION_WORD = '(?:ต่อ|ext\\.?) *';
 
-/** A Thai or international number, optionally followed by an extension, or an extension alone. */
-export const PHONE_PATTERN = new RegExp(`^(?:(?:${THAI}|${INTERNATIONAL})(?: *${EXTENSION})?|${EXTENSION})$`, 'i');
+/** A Thai or international number, optionally followed by the word and an extension, or an extension alone, with or without the word. */
+export const PHONE_PATTERN = new RegExp(
+    `^(?:(?:${THAI}|${INTERNATIONAL})(?: *${EXTENSION_WORD}${EXTENSION})?|(?:${EXTENSION_WORD})?${EXTENSION})$`,
+    'i',
+);
 
 /**
  * Characters a copied number brings along unseen (PhoneNumber::INVISIBLE). The combining marks sit

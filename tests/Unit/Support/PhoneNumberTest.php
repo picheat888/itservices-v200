@@ -24,10 +24,13 @@ class PhoneNumberTest extends TestCase
         yield 'thai extension without a space' => ['ต่อ1305'];
         yield 'english extension' => ['ext. 1305'];
         yield 'extension in capitals without a dot' => ['EXT 1305'];
-        yield 'two-digit extension' => ['ต่อ 12'];
+        yield 'bare four-digit extension' => ['1305'];
+        yield 'bare three-digit extension' => ['123'];
+        yield 'bare extension starting with zero' => ['0123'];
+        yield 'three-digit extension after the word' => ['ต่อ 123'];
         yield 'landline with a thai extension' => ['02-123-4567 ต่อ 1305'];
         yield 'landline with an extension, no spaces' => ['02-123-4567ต่อ1305'];
-        yield 'international with an extension' => ['+66 2 123 4567 ext. 12'];
+        yield 'international with an extension' => ['+66 2 123 4567 ext. 123'];
         yield 'copied from outlook, wrapped in direction marks' => ["\u{202A}+66 81 234 5678\u{202C}"];
         yield 'copied from a chat, trailing left-to-right mark' => ["0812345678\u{200E}"];
         yield 'zero-width space inside' => ["081-\u{200B}234-5678"];
@@ -41,7 +44,13 @@ class PhoneNumberTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function refusedPhones(): iterable
     {
-        yield 'bare extension digits' => ['1305'];
+        yield 'two digits' => ['12'];
+        yield 'five digits' => ['12345'];
+        yield 'two-digit extension after the word' => ['ต่อ 12'];
+        yield 'five-digit extension after the word' => ['ต่อ 12345'];
+        yield 'number and extension without the word' => ['02-123-4567 1305'];
+        yield 'grouped extension' => ['13 05'];
+        yield 'the word alone' => ['ต่อ'];
         yield 'no leading zero' => ['81-234-5678'];
         yield 'too few digits' => ['02-123-45'];
         yield 'too many digits' => ['081-234-56789'];
@@ -82,9 +91,9 @@ class PhoneNumberTest extends TestCase
 
     public function test_the_stored_phone_sent_back_unchanged_skips_the_format_rule(): void
     {
-        $this->assertSame([], PhoneNumber::formatRules('1305', '1305'));
-        $this->assertSame([], PhoneNumber::formatRules("\u{202A}1305\u{202C}", '1305'));
-        $this->assertSame(['regex:'.PhoneNumber::PATTERN], PhoneNumber::formatRules('1305', '1306'));
-        $this->assertSame(['regex:'.PhoneNumber::PATTERN], PhoneNumber::formatRules(null, '1305'));
+        $this->assertSame([], PhoneNumber::formatRules('12345', '12345'));
+        $this->assertSame([], PhoneNumber::formatRules("\u{202A}12345\u{202C}", '12345'));
+        $this->assertSame(['regex:'.PhoneNumber::PATTERN], PhoneNumber::formatRules('12345', '12346'));
+        $this->assertSame(['regex:'.PhoneNumber::PATTERN], PhoneNumber::formatRules(null, '12345'));
     }
 }
