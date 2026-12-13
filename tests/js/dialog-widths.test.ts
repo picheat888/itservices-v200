@@ -88,7 +88,6 @@ test('768 dialogs use the shared medium class instead of their own width', () =>
         'modules/employee/components/position-members-dialog.tsx',
         'modules/employee/components/section-members-dialog.tsx',
         'shared/components/attachment-preview.tsx',
-        'shared/components/import-dialog.tsx',
     ];
     for (const rel of MEDIUM) {
         const tags = openTags(read(rel), ['DialogContent']);
@@ -104,9 +103,10 @@ test('768 dialogs use the shared medium class instead of their own width', () =>
     assert.equal(counting.length, 1, 'new count is 768');
 });
 
-test('the import dialog keeps one width through every step', () => {
-    const tag = openTags(read('shared/components/import-dialog.tsx'), ['DialogContent'])[0];
-    assert.doesNotMatch(tag, /result \?|guide \?/, 'width no longer depends on the step');
+test('the employee import dialog keeps one width through every step', () => {
+    const tag = openTags(read('modules/employee/components/import/employee-import-dialog.tsx'), ['DialogContent'])[0];
+    assert.match(tag, /focusDialogContentClass/);
+    assert.doesNotMatch(tag, /result \?|step \?|guide \?/, 'width does not depend on the step');
 });
 
 test('the receive form and its receipt are the same width', () => {

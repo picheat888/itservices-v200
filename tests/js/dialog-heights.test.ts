@@ -51,7 +51,7 @@ test('the Resource form body grows with the frame', () => {
     assert.match(read('modules/access/components/resource-modal.tsx'), /'min-h-0 flex-1 overflow-y-auto px-6'/);
 });
 
-test('the import dialog scrolls as one body with room for focus rings', () => {
-    const body = classesWith('shared/components/import-dialog.tsx', 'flex min-h-0 flex-1 scroll-py-2');
-    for (const t of ['overflow-y-auto', 'scroll-py-2', 'border-t', 'px-6']) assert.ok(body.includes(t), `import body: ${t}`);
+test('the employee import dialog scrolls as one body with room for focus rings', () => {
+    const body = classesWith('modules/employee/components/import/employee-import-dialog.tsx', 'flex min-h-0 flex-1 scroll-py-2');
+    for (const t of ['overflow-y-auto', 'scroll-py-2', 'px-6']) assert.ok(body.includes(t), `import body: ${t}`);
 });

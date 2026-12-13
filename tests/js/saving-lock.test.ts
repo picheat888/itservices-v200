@@ -32,6 +32,7 @@ function tsxFiles(dir: string): string[] {
 const LOCKED_ELSEWHERE: Record<string, string> = {
     'modules/asset/components/import/asset-import-dialog.tsx': 'the import runs from ImportSummaryStep, which locks',
     'modules/auth/components/change-password-dialog.tsx': 'PasswordForm holds the fields and locks them',
+    'modules/employee/components/import/employee-import-dialog.tsx': 'the import runs from ImportSummaryStep, which locks',
     'modules/employee/components/manage-credentials-modal.tsx': "each save runs as the confirm alert's action, which covers the form until it ends",
 };
 

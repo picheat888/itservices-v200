@@ -123,14 +123,14 @@ test('the wording names the rule in both languages', () => {
     assert.equal(en.emp_id_help, `Up to ${EMPLOYEE_CODE_MAX} characters. Leave blank to auto-generate.`);
     assert.equal(th.emp_err_code_chars, 'ใช้ได้แค่ A-Z, a-z, 0-9 และ -');
     assert.equal(en.emp_err_code_chars, 'Use A-Z, a-z, 0-9 and - only');
-    assert.equal(th.import_err_code_chars, "{column} '{value}' ใช้ได้แค่ A-Z, a-z, 0-9 และ -");
-    assert.equal(en.import_err_code_chars, "{column} '{value}' may only use A-Z, a-z, 0-9 and -");
+    assert.equal(th.emp_import_issue_code_chars, '{column}ใช้ได้แค่ A-Z, a-z, 0-9 และ -');
+    assert.equal(en.emp_import_issue_code_chars, '{column} may only use A-Z, a-z, 0-9 and -');
     assert.equal(
-        th.import_col_help_code,
-        `เว้นว่าง = ระบบออกรหัสให้อัตโนมัติ ถ้ามีรหัสเดิม กรอกได้ไม่เกิน ${EMPLOYEE_CODE_MAX} ตัว ใช้ A-Z, a-z, 0-9 และ -`,
+        th.emp_import_how_employee_code,
+        `เว้นว่างได้ ระบบออกรหัสให้ ถ้ามีรหัสเดิม กรอกได้ไม่เกิน ${EMPLOYEE_CODE_MAX} ตัว ใช้ A-Z, a-z, 0-9 และ -`,
     );
     assert.equal(
-        en.import_col_help_code,
-        `Blank to get a code automatically. If you have an existing code, enter up to ${EMPLOYEE_CODE_MAX} characters: A-Z, a-z, 0-9 or -.`,
+        en.emp_import_how_employee_code,
+        `Leave blank to get a code automatically. An existing code may have up to ${EMPLOYEE_CODE_MAX} characters: A-Z, a-z, 0-9 or -.`,
     );
 });

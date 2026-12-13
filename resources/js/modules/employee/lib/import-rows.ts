@@ -379,7 +379,9 @@ export function importRunPayload(rows: CheckedEmployeeRow[], accountsAllowed: bo
 
 /** One issue in words: `emp_import_issue_<code>` filled from the issue, with column keys shown as their labels. */
 export function issueText(issue: EmployeeImportIssue, t: (key: string) => string): string {
-    const key = `emp_import_issue_${issue.code}`;
+    // A login with no employee has no code to name
+    const code = issue.code === 'username_taken' && issue.by === '-' ? 'username_taken_unlinked' : issue.code;
+    const key = `emp_import_issue_${code}`;
     if (t(key) === key) return `${issue.column}: ${issue.code}`;
     const label = (column: string) => {
         const labelKey = `emp_import_col_${column.trim()}`;

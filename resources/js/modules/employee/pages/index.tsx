@@ -77,7 +77,7 @@ import { DepartmentModal } from '../components/department-modal';
 import { EditEmployeeDialog } from '../components/edit-employee-dialog';
 import { EmployeeViewDrawer } from '../components/employee-view-drawer';
 import { HiresTrendCard } from '../components/hires-trend-card';
-import { ImportEmployeeDialog } from '../components/import-employee-dialog';
+import { EmployeeImportDialog, useEmployeeImportDialog } from '../components/import/employee-import-dialog';
 import { ManageCredentialsModal } from '../components/manage-credentials-modal';
 import { OrgChartTab } from '../components/org-chart/org-chart-tab';
 import { PositionMembersDialog } from '../components/position-members-dialog';
@@ -166,7 +166,6 @@ export default function EmployeesPage() {
     const newDepts = useNewRows({ scope: 'departments', rows: departments, rowKey: (d) => d.id, view: list.view() });
     const newPositions = useNewRows({ scope: 'positions', rows: positions, rowKey: (p) => p.id, view: list.view() });
 
-    const [importOpen, setImportOpen] = useState(false);
     const [editEmp, setEditEmp] = useState<Employee | null>(null);
     const [resignEmp, setResignEmp] = useState<Employee | null>(null);
     const [resetPwEmp, setResetPwEmp] = useState<Employee | null>(null);
@@ -269,6 +268,9 @@ export default function EmployeesPage() {
             ['view'],
         );
     };
+
+    // The import dialog lives in ?dialog=import
+    const importDialog = useEmployeeImportDialog();
 
     // The add-employee drawer is URL-driven (?add=1) so a reload / shared link reopens it.
     const adding = searchParams.get('add') != null;
@@ -578,7 +580,7 @@ export default function EmployeesPage() {
                 {(canAdd || canImport) && (
                     <div className="flex items-center gap-2">
                         {canImport && (
-                            <Button variant="outline" onClick={() => setImportOpen(true)}>
+                            <Button variant="outline" onClick={importDialog.openImport}>
                                 <Import className="h-4 w-4" />
                                 {t('import_employee')}
                             </Button>
@@ -732,7 +734,7 @@ export default function EmployeesPage() {
                 employee={editEmp}
                 fresh={editOpen ? (editSource ?? null) : null}
             />
-            <ImportEmployeeDialog open={importOpen} onClose={() => setImportOpen(false)} />
+            <EmployeeImportDialog open={canImport && importDialog.open} onClose={importDialog.closeImport} />
             {/* A dead ?view= link says so */}
             <RecordMissingDialog open={viewEmpMissing || editMissing} onClose={() => dialogs.close(['view', 'edit'])} />
             <EmployeeViewDrawer

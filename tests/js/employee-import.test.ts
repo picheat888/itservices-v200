@@ -1,6 +1,10 @@
 // Employee import dialog logic: typing checks, dropdown options, summary, payload, the accounts copy and .csv, the steps.
 import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { employee as en } from '../../resources/js/lang/en/employee.ts';
+import { employee as th } from '../../resources/js/lang/th/employee.ts';
 import type {
     CheckedEmployeeRow,
     CheckedEmployeeValues,
@@ -327,4 +331,131 @@ test('the table lists the 13 template columns in file order', () => {
     );
     assert.ok(EMPLOYEE_IMPORT_COLUMNS.every((column) => column.labelKey === `emp_import_col_${column.key}`));
     assert.ok(EMPLOYEE_IMPORT_COLUMNS.every((column) => /^min-w-/.test(column.widthClass)));
+});
+
+test('a username taken by an account with no employee says so without a code', () => {
+    const words = { ...dict, emp_import_issue_username_taken_unlinked: 'Another login already uses this username' };
+    assert.equal(
+        issueText({ code: 'username_taken', column: 'username', by: '-' }, (key) => words[key] ?? key),
+        'Another login already uses this username',
+    );
+});
+
+test('the column headers match the template the server builds', () => {
+    const php = readFileSync(join(import.meta.dirname, '../../app/Support/EmployeeImportColumns.php'), 'utf8');
+    for (const column of EMPLOYEE_IMPORT_COLUMNS) {
+        assert.ok(php.includes(`['key' => '${column.key}', 'header' => '${column.header}'`), column.key);
+    }
+});
+
+const root = join(import.meta.dirname, '../../resources/js');
+const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
+const DIALOG = 'modules/employee/components/import/employee-import-dialog.tsx';
+
+function sourceFiles(dir: string): string[] {
+    return readdirSync(join(root, dir)).flatMap((name) => {
+        const rel = `${dir}/${name}`;
+        if (statSync(join(root, rel)).isDirectory()) return sourceFiles(rel);
+        return /\.tsx?$/.test(name) ? [rel] : [];
+    });
+}
+
+test('the import button opens ?dialog=import in a focus dialog that guards a chosen file', () => {
+    const dialog = read(DIALOG);
+    assert.match(dialog, /useDialogParam\(\[\s*'import'\s*\]/);
+    assert.match(dialog, /focusDialogContentClass/);
+    assert.match(dialog, /useDiscardGuard\(open && /);
+    assert.match(dialog, /eyebrow=\{t\('employees'\)\}/);
+    assert.match(dialog, /<ImportStepper/);
+    const page = read('modules/employee/pages/index.tsx');
+    assert.match(page, /onClick=\{importDialog\.openImport\}/);
+    assert.match(page, /open=\{canImport && importDialog\.open\}/);
+    assert.doesNotMatch(page, /importOpen/);
+});
+
+test('the old CSV import dialog and its parts are gone', () => {
+    for (const rel of [
+        'shared/components/import-dialog.tsx',
+        'modules/employee/components/import-employee-dialog.tsx',
+        'modules/employee/components/import-preview-table.tsx',
+        'modules/employee/components/import-guide.tsx',
+        'modules/employee/lib/import-issue.ts',
+    ]) {
+        assert.equal(existsSync(join(root, rel)), false, rel);
+    }
+    for (const rel of sourceFiles('.')) assert.doesNotMatch(read(rel), /components\/import-dialog'|lib\/import-issue'/, rel);
+    const api = read('modules/employee/api/employeeApi.ts');
+    for (const gone of ['downloadImportTemplate', 'downloadImportReference', 'previewImport', 'import-reference'])
+        assert.ok(!api.includes(gone), gone);
+});
+
+test('the upload step takes one .xlsx and says the account rule', () => {
+    const upload = read('modules/employee/components/import/import-upload-step.tsx');
+    assert.match(upload, /accept=\{\['xlsx'\]\}/);
+    assert.match(upload, /accept="\.xlsx"/);
+    assert.match(upload, /<KeyRound/);
+    assert.match(upload, /emp_import_accounts_rule/);
+    assert.match(read('modules/employee/components/import/import-column-guide.tsx'), /<InfoPopover/);
+});
+
+test('a finished import pins at most 20 new rows and the result is never cached', () => {
+    const hook = read('modules/employee/hooks/use-employee-import.ts');
+    assert.match(hook, /gcTime: 0/);
+    assert.match(hook, /markNew\('employees', \[\.\.\.result\.ids\]\.sort\(\(a, b\) => b - a\)\.slice\(0, PIN_LIMIT\)\)/);
+    assert.match(hook, /const PIN_LIMIT = 20;/);
+});
+
+test('both languages carry the same employee import keys and no old CSV keys', () => {
+    const importKeys = (dict: Record<string, string>) =>
+        Object.keys(dict)
+            .filter((key) => key.startsWith('emp_import_') || key.startsWith('emp_refusal_import_'))
+            .sort();
+    assert.deepEqual(importKeys(th), importKeys(en));
+    for (const dict of [th, en]) {
+        assert.equal(Object.keys(dict).filter((key) => /^import_(err|col_help|guide|req|desc|hint)/.test(key)).length, 0);
+        for (const column of EMPLOYEE_IMPORT_COLUMNS) {
+            assert.ok(dict[column.labelKey], column.labelKey);
+            assert.ok(dict[`emp_import_how_${column.key}`], `emp_import_how_${column.key}`);
+        }
+        for (const code of [
+            'required',
+            'code_chars',
+            'exists',
+            'dup_in_file',
+            'email_invalid',
+            'email_taken_by_account',
+            'not_found',
+            'ambiguous',
+            'section_needs_department',
+            'section_not_in_department',
+            'report_to_self',
+            'report_to_not_found',
+            'report_to_resigned',
+            'report_to_loop',
+            'position_needs',
+            'date_format',
+            'too_long',
+            'phone_format',
+            'username_format',
+            'username_taken',
+            'username_taken_unlinked',
+            'accounts_over_limit',
+            'closest',
+        ]) {
+            assert.ok(dict[`emp_import_issue_${code}`], `emp_import_issue_${code}`);
+        }
+        for (const code of [
+            'unreadable',
+            'too_large',
+            'header_missing',
+            'wrong_template',
+            'missing_columns',
+            'too_many_rows',
+            'empty',
+            'rows_invalid',
+            'conflict',
+        ]) {
+            assert.ok(dict[`emp_refusal_import_${code}`], `emp_refusal_import_${code}`);
+        }
+    }
 });

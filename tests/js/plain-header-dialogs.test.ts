@@ -19,7 +19,7 @@ const WITH_FOOTER = [
     'modules/stock/components/count/count-review-dialog.tsx',
     'modules/stock/components/count/count-done-dialog.tsx',
     'modules/stock/pages/tabs/requests-tab.tsx',
-    'shared/components/import-dialog.tsx',
+    'modules/employee/components/import/employee-import-dialog.tsx',
 ];
 
 test('no dialog keeps the plain title header or the bar-less footer', () => {
@@ -53,7 +53,6 @@ test('the resign form still keeps its date calendar visible', () => {
     assert.doesNotMatch(tag, /overflow-hidden/);
 });
 
-test('the import dialog takes its eyebrow from the module that opens it', () => {
-    assert.match(read('shared/components/import-dialog.tsx'), /eyebrow: React\.ReactNode|eyebrow: ReactNode/);
-    assert.match(read('modules/employee/components/import-employee-dialog.tsx'), /eyebrow=\{t\('employees'\)\}/);
+test('the employee import dialog sits under employees', () => {
+    assert.match(read('modules/employee/components/import/employee-import-dialog.tsx'), /eyebrow=\{t\('employees'\)\}/);
 });

@@ -145,22 +145,9 @@ export const common: Dict = {
     attachment_zoom_reset: 'ขนาดเดิม',
     attachment_no_inline_preview: 'ไฟล์ชนิดนี้ดูตัวอย่างในหน้านี้ไม่ได้ - ดาวน์โหลดเพื่อเปิด',
 
-    // import-dialog.tsx — หน้าต่างนำเข้า CSV ที่ใช้ร่วมทุกโมดูล
-    import_download_template: 'ดาวน์โหลดเทมเพลต (CSV)',
-    import_run: 'นำเข้า',
-    import_running: 'กำลังนำเข้า…',
-    import_close: 'ปิด',
-    import_errors_found: 'พบข้อผิดพลาด',
-    import_row: 'แถว',
-    import_failed: 'นำเข้าไม่สำเร็จ',
+    // import/import-upload-step.tsx, import-check-step.tsx — คำที่การนำเข้าทรัพย์สินและพนักงานใช้ร่วมกัน
     import_template_failed: 'ดาวน์โหลดเทมเพลตไม่สำเร็จ',
     import_checking: 'กำลังตรวจสอบไฟล์…',
-    import_preview_title: 'ข้อมูลที่จะนำเข้า',
-    import_preview_total: 'ทั้งหมด',
-    import_preview_valid: 'พร้อมนำเข้า',
-    import_preview_invalid: 'มีข้อผิดพลาด',
-    import_preview_blocked: 'ถ้ายังมีแถวที่ผิดอยู่ ระบบจะไม่นำเข้าเลย แก้ไฟล์แล้วเลือกไฟล์ใหม่อีกครั้ง',
-    import_preview_truncated: 'แสดง {shown} จาก {total} แถว ตัวเลขด้านบนนับทั้งไฟล์',
     import_ignored_columns: 'คอลัมน์ที่ไม่มีช่องเก็บ (ระบบข้ามให้):',
     new_ticket: 'เปิด Ticket',
     submit_ticket: 'ส่งคำขอ',

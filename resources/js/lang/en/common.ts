@@ -145,22 +145,9 @@ export const common: Dict = {
     attachment_zoom_reset: 'Reset zoom',
     attachment_no_inline_preview: "This file type can't be previewed here - download it to open.",
 
-    // import-dialog.tsx — the shared bulk-CSV import
-    import_download_template: 'Download CSV template',
-    import_run: 'Import',
-    import_running: 'Importing…',
-    import_close: 'Close',
-    import_errors_found: 'Errors found',
-    import_row: 'Row',
-    import_failed: 'Import failed',
+    // import/import-upload-step.tsx, import-check-step.tsx — shared words of the asset and employee imports
     import_template_failed: 'Could not download the template',
     import_checking: 'Checking the file…',
-    import_preview_title: 'What will be imported',
-    import_preview_total: 'Rows',
-    import_preview_valid: 'Ready',
-    import_preview_invalid: 'With errors',
-    import_preview_blocked: 'Nothing is imported while a row still has an error. Fix the file and choose it again.',
-    import_preview_truncated: 'Showing {shown} of {total} rows. The counts above cover the whole file.',
     import_ignored_columns: 'Columns with no field to save them into (ignored):',
     new_ticket: 'Open ticket',
     submit_ticket: 'Submit',

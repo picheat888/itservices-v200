@@ -1,4 +1,3 @@
-import type { ImportIssue, ImportRowError } from '@/shared/components/import-dialog';
 import type { BarUnit, MonthBar } from '@/shared/components/month-bar-chart';
 import { overviewPeriodParams, type OverviewPeriod } from '@/shared/components/overview-period';
 import { ensureCsrf, http } from '@/shared/lib/http';
@@ -72,40 +71,6 @@ export interface EmployeeServiceRequest {
     origin: ServiceRequestOrigin;
     status: ServiceRequestStatus;
     created_at: string | null;
-}
-
-/**
- * One row of an import dry-run: the master data the free-text columns resolved to,
- * plus the errors that row would raise. `errors` empty = the row is ready to save.
- */
-export interface ImportPreviewRow {
-    row: number;
-    employee_code: string | null;
-    name: string;
-    name_th: string | null;
-    email: string | null;
-    phone: string | null;
-    department: string | null;
-    section: string | null;
-    position: string | null;
-    joined_at: string | null;
-    report_to: string | null;
-    errors: ImportIssue[];
-}
-
-/** POST /employees/import/preview — the whole file checked, nothing written. */
-export interface ImportPreview {
-    data: ImportPreviewRow[];
-    errors: ImportRowError[];
-    meta: {
-        total: number;
-        valid: number;
-        invalid: number;
-        /** How many of `total` the listing carries — the rest are counted, not sent. */
-        shown: number;
-        /** Columns in the file the import has no field for — ignored, but worth saying so. */
-        ignored_columns: string[];
-    };
 }
 
 export interface EmployeePageMeta {
@@ -317,24 +282,6 @@ export const employeeApi = {
     setCredentials: async (id: number, payload: { username: string; password: string; password_confirmation: string; force_change: boolean }) => {
         await ensureCsrf();
         const { data } = await http.post<ApiEnvelope<{ message: string }>>(`/employees/${id}/credentials`, payload);
-        return data;
-    },
-    downloadImportTemplate: () => http.get('/employees/import-template', { responseType: 'blob' }).then((r) => r.data as Blob),
-    /** The spellings the department / section / position columns accept, as their own CSV. */
-    downloadImportReference: () => http.get('/employees/import-reference', { responseType: 'blob' }).then((r) => r.data as Blob),
-    /** Dry-run: validates and resolves the file with the real import rules, writing nothing. */
-    previewImport: async (file: File) => {
-        await ensureCsrf();
-        const fd = new FormData();
-        fd.append('file', file);
-        const { data } = await http.post<ImportPreview>('/employees/import/preview', fd);
-        return data;
-    },
-    import: async (file: File) => {
-        await ensureCsrf();
-        const fd = new FormData();
-        fd.append('file', file);
-        const { data } = await http.post<{ message: string; imported: number }>('/employees/import', fd);
         return data;
     },
 };

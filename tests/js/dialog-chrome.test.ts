@@ -119,10 +119,10 @@ const classesWith = (rel: string, token: string): string[] => {
 
 test('scroll areas inside dialogs leave room for the 4px focus ring', () => {
     // The import body scrolls as a whole; its 24px side padding leaves room for the full-width buttons' rings
-    const guide = classesWith('shared/components/import-dialog.tsx', 'flex min-h-0 flex-1');
+    const guide = classesWith('modules/employee/components/import/employee-import-dialog.tsx', 'flex min-h-0 flex-1');
     for (const t of ['px-6', 'scroll-py-2', 'overflow-y-auto']) assert.ok(guide.includes(t), `import body: ${t}`);
-    const units = classesWith('modules/employee/components/import-guide.tsx', 'max-h-56');
-    for (const t of ['scroll-py-2', 'pt-0.5']) assert.ok(units.includes(t), `import guide unit list: ${t}`);
+    const columns = classesWith('modules/employee/components/import/import-column-guide.tsx', 'max-h-[50dvh]');
+    for (const t of ['scroll-py-2', 'overflow-auto']) assert.ok(columns.includes(t), `import column guide: ${t}`);
     // Checkbox list in a new stock count: keyboard focus scrolls an item in with room for its ring
     const requestBody = classesWith('modules/request/components/request-detail-dialog.tsx', 'content-start gap-8 overflow-y-auto');
     assert.ok(requestBody.includes('scroll-py-2'), 'request detail body: scroll-py-2');
