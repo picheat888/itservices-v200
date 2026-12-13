@@ -30,7 +30,6 @@ use App\Support\RequestSchemas;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class EmployeeController extends Controller
 {
@@ -114,41 +113,6 @@ class EmployeeController extends Controller
         $summary['recent_resignations'] = EmployeeResource::collection($summary['recent_resignations']);
 
         return response()->json($summary);
-    }
-
-    /** CSV template (UTF-8 BOM for Excel) with one example row from the real master data. */
-    public function importTemplate(Request $request): StreamedResponse
-    {
-        $this->guard->canImport($request->user())->authorize();
-
-        $headers = EmployeeImportService::COLUMNS;
-        $sample = $this->importService->sampleRow();
-
-        return response()->streamDownload(function () use ($headers, $sample) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM
-            fputcsv($out, $headers);
-            fputcsv($out, $sample);
-            fclose($out);
-        }, 'employee-import-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
-    }
-
-    /** Every spelling the import accepts for department, section and position, as a CSV to open beside the template. */
-    public function importReference(Request $request): StreamedResponse
-    {
-        $this->guard->canImport($request->user())->authorize();
-
-        $rows = $this->importService->referenceRows();
-
-        return response()->streamDownload(function () use ($rows) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM, so Excel reads the Thai names
-            fputcsv($out, ['column', 'value', 'in_department', 'also_accepted']);
-            foreach ($rows as $row) {
-                fputcsv($out, $row);
-            }
-            fclose($out);
-        }, 'employee-valid-values.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /** Dry-runs an uploaded CSV with the import's rules; a file full of errors is still a 200 report. */

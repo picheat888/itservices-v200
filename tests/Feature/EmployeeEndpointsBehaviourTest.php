@@ -52,6 +52,7 @@ class EmployeeEndpointsBehaviourTest extends TestCase
 
     public function test_the_reference_csv_header_and_bom(): void
     {
+        $this->markTestSkipped('Reference CSV removed: the .xlsx template carries the lists (EmployeeImportTemplateTest). Delete once approved.');
         $this->actingAs($this->super());
         Department::create(['name' => 'Information Technology', 'tag' => 'IT']);
 

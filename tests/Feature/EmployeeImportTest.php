@@ -497,6 +497,7 @@ class EmployeeImportTest extends TestCase
 
     public function test_the_template_ships_the_section_and_reporting_columns(): void
     {
+        $this->markTestSkipped('CSV template replaced by .xlsx: EmployeeImportTemplateTest. Delete once approved.');
         $response = $this->actingAs($this->importer())->get('/api/employees/import-template');
 
         $response->assertOk();
@@ -516,6 +517,7 @@ class EmployeeImportTest extends TestCase
      */
     public function test_the_reference_file_lists_the_spellings_the_import_accepts(): void
     {
+        $this->markTestSkipped('Reference CSV removed: the .xlsx template carries the lists (EmployeeImportTemplateTest). Delete once approved.');
         $response = $this->actingAs($this->importer())->get('/api/employees/import-reference');
 
         $response->assertOk();

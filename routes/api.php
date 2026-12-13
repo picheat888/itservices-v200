@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\Email\EmailLogController;
 use App\Http\Controllers\Api\Email\EmailTemplateController;
 use App\Http\Controllers\Api\Employee\DepartmentController;
 use App\Http\Controllers\Api\Employee\EmployeeController;
+use App\Http\Controllers\Api\Employee\EmployeeImportController;
 use App\Http\Controllers\Api\Employee\MyOrgChartController;
 use App\Http\Controllers\Api\Employee\PositionController;
 use App\Http\Controllers\Api\Employee\SectionController;
@@ -268,10 +269,7 @@ Route::middleware(['auth:sanctum', CheckSessionTimeout::class, TrackDevice::clas
     // Employee module
     Route::get('employees/summary', [EmployeeController::class, 'summary'])->name('api.employees.summary');
     Route::get('employees/options', [EmployeeController::class, 'options'])->name('api.employees.options');
-    Route::get('employees/import-template', [EmployeeController::class, 'importTemplate'])->name('api.employees.import-template');
-    // The spellings the template's department / section / position columns accept —
-    // downloaded beside it, so the list is open while the sheet is being typed.
-    Route::get('employees/import-reference', [EmployeeController::class, 'importReference'])->name('api.employees.import-reference');
+    Route::get('employees/import-template', [EmployeeImportController::class, 'template'])->name('api.employees.import-template');
     Route::post('employees/import/preview', [EmployeeController::class, 'importPreview'])->name('api.employees.import.preview');
     Route::post('employees/import', [EmployeeController::class, 'import'])->name('api.employees.import');
     // Asked from Step 3 of the Add Employee form, before the employee exists — can the
