@@ -184,21 +184,20 @@ export default function EmployeesPage() {
 
     /** Erase a record typed in by mistake; the confirm names the login account that goes with it. */
     const askDeleteEmployee = async (e: Employee) => {
-        await confirm({
+        const ok = await confirm({
             variant: 'danger',
             title: t('emp_delete_title'),
             entity: { name: e.name, sub: e.code },
             description: t(e.has_account ? 'emp_delete_confirm_account' : 'emp_delete_confirm'),
             confirmText: t('delete'),
-            action: async () => {
-                await employeeMut.remove.mutateAsync(e.id);
-                closeEmp();
-            },
+            action: () => employeeMut.remove.mutateAsync(e.id),
             errorMessage: (err) => {
                 const refusal = accountDeleteRefusal(err);
                 return refusal ? t(`emp_del_block_${refusal}`) : undefined;
             },
         });
+        // Closes after the confirm's tick, so both leave together
+        if (ok) closeEmp();
     };
     // A cancel-resign refused on a Super admin account says why
     const cancelResignError = (err: unknown) => (accountDeleteRefusal(err) === 'super_account' ? t('cancel_resign_err_super_account') : undefined);

@@ -132,32 +132,28 @@ export function AssetDetailDrawer({
     // Undo a write-off or a return to the lessor: the asset goes back to the Ready pool
     const askCancelWriteoff = async (target: Asset) => {
         const returned = !!target.returned_to_vendor_at;
-        await confirm({
+        const ok = await confirm({
             variant: 'edit',
             title: t(returned ? 'asset_cancel_return_vendor' : 'asset_cancel_writeoff'),
             entity: { name: target.model, sub: target.asset_code },
             description: t(returned ? 'asset_cancel_return_vendor_confirm' : 'asset_cancel_writeoff_confirm'),
             confirmText: t(returned ? 'asset_cancel_return_vendor' : 'asset_cancel_writeoff'),
-            action: async () => {
-                await cancelWriteoff.mutateAsync(target.id);
-                onClose();
-            },
+            action: () => cancelWriteoff.mutateAsync(target.id),
             errorMessage: (e) => serverMessage(e, t, 'asset_refusal_'),
         });
+        // Closes after the confirm's tick, so both leave together
+        if (ok) onClose();
     };
 
     // Permanent delete: Ready and not contract-linked only (as AssetController@destroy); a refusal keeps the dialog open with its reason
     const askDelete = async (target: Asset) => {
-        await confirm({
+        const ok = await confirm({
             variant: 'danger',
             title: t('asset_delete_title'),
             entity: { name: target.model, sub: target.asset_code },
             description: t('asset_delete_confirm'),
             confirmText: t('asset_delete'),
-            action: async () => {
-                await remove.mutateAsync(target.id);
-                onClose();
-            },
+            action: () => remove.mutateAsync(target.id),
             errorMessage: (e) => {
                 const refusal = refusalReason(e);
                 if (refusal?.reason === 'has_history')
@@ -167,6 +163,7 @@ export function AssetDetailDrawer({
                 return serverMessage(e, t, 'asset_refusal_');
             },
         });
+        if (ok) onClose();
     };
 
     // Linked-contract peek via GET /assets/{id}/contract, gated by assets.view (no contracts.view needed)

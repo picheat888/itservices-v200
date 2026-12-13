@@ -47,46 +47,44 @@ export function useContractActions(onDone: () => void = () => undefined) {
     // Expired = permanent admin close-out
     const startExpire = async (c: Contract) => {
         if (!(await assertAssetsClear(c))) return;
-        await confirm({
+        const ok = await confirm({
             variant: 'danger',
             title: t('contract_expire'),
             entity: { name: c.name, sub: c.code },
             description: t('contract_expire_permanent_note'),
             confirmText: t('contract_expire'),
+            busyText: t('saving'),
+            doneText: t('saved'),
             errorMessage: (e) => reasonWords(e, t, 'contract_refusal_'),
-            action: async () => {
-                await expire.mutateAsync(c.id);
-                onDone();
-            },
+            action: () => expire.mutateAsync(c.id),
         });
+        if (ok) onDone();
     };
 
-    const startReactivate = (c: Contract) =>
-        confirm({
+    const startReactivate = async (c: Contract) => {
+        const ok = await confirm({
             variant: 'edit',
             title: t('contract_reactivate_confirm_title'),
             entity: { name: c.name, sub: c.code },
             confirmText: t('contract_reactivate'),
             errorMessage: (e) => reasonWords(e, t, 'contract_refusal_'),
-            action: async () => {
-                await reactivate.mutateAsync(c.id);
-                onDone();
-            },
+            action: () => reactivate.mutateAsync(c.id),
         });
+        if (ok) onDone();
+    };
 
-    const startDelete = (c: Contract) =>
-        confirm({
+    const startDelete = async (c: Contract) => {
+        const ok = await confirm({
             variant: 'danger',
             title: t('contract_delete_confirm'),
             entity: { name: c.name, sub: c.code },
             description: t('contract_delete_note'),
             confirmText: t('contract_delete'),
             errorMessage: (e) => reasonWords(e, t, 'contract_refusal_'),
-            action: async () => {
-                await remove.mutateAsync(c.id);
-                onDone();
-            },
+            action: () => remove.mutateAsync(c.id),
         });
+        if (ok) onDone();
+    };
 
     const cancelDialog = (
         <ContractCancelDialog

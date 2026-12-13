@@ -142,7 +142,12 @@ export const useEmployeeDirectory = (params: { page: number; per_page: number; s
 
 export function useEmployeeMutations() {
     const qc = useQueryClient();
-    const invalidate = () => {
+    /**
+     * Refresh everything an employee change can touch.
+     * `goneId` is an employee just deleted: that person's own reads are left alone, as their drawer
+     * stays open under the confirm's tick and a read now answers 404, which shows "not found" over it.
+     */
+    const refresh = (goneId?: number) => {
         qc.invalidateQueries({ queryKey: EMP });
         qc.invalidateQueries({ queryKey: DEPT });
         qc.invalidateQueries({ queryKey: ['positions'] });
@@ -150,17 +155,15 @@ export function useEmployeeMutations() {
         qc.invalidateQueries({ queryKey: ['employees-directory'] });
         qc.invalidateQueries({ queryKey: ['employees-summary'] });
         qc.invalidateQueries({ queryKey: SIDEBAR_BADGES_KEY });
-        // Single-employee detail + org/access views so an open dialog reflects changes live.
-        qc.invalidateQueries({ queryKey: ['employee'] });
         qc.invalidateQueries({ queryKey: ['org-chart'] });
-        qc.invalidateQueries({ queryKey: ['employee-access'] });
-        qc.invalidateQueries({ queryKey: ['employee-assets'] });
-        qc.invalidateQueries({ queryKey: ['employee-tickets'] });
-        qc.invalidateQueries({ queryKey: ['employee-requests'] });
-        qc.invalidateQueries({ queryKey: ['approval-chain'] });
+        // Single-employee detail and its tabs, so an open dialog reflects changes live
+        for (const key of ['employee', 'employee-access', 'employee-assets', 'employee-tickets', 'employee-requests', 'approval-chain']) {
+            qc.invalidateQueries({ queryKey: [key], predicate: (query) => goneId === undefined || query.queryKey[1] !== goneId });
+        }
         // Own record too, so the topbar and profile drawer show the new name
         qc.invalidateQueries({ queryKey: ME_KEY });
     };
+    const invalidate = () => refresh();
     return {
         create: useMutation({
             mutationFn: (p: EmployeePayload) => employeeApi.create(p),
@@ -181,7 +184,7 @@ export function useEmployeeMutations() {
             mutationFn: (id: number) => employeeApi.remove(id),
             onSuccess: (_, id) => {
                 dropNew('employees', id);
-                return invalidate();
+                return refresh(id);
             },
         }),
         cancelResign: useMutation({

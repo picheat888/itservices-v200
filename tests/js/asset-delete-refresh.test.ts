@@ -18,6 +18,6 @@ test('a delete refreshes every asset read except the deleted one, which its open
     assert.match(hooks, /const invalidate = \(\) => refresh\(\);/);
 });
 
-test('the drawer still waits for the refresh before it closes, so the deleted row is gone as the confirm closes', () => {
-    assert.match(drawer, /await remove\.mutateAsync\(target\.id\);\s*onClose\(\);/);
+test('the confirm waits for the refresh before its tick, so the deleted row is gone as the drawer closes', () => {
+    assert.match(drawer, /action: \(\) => remove\.mutateAsync\(target\.id\),/);
 });

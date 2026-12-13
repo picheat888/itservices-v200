@@ -38,10 +38,15 @@ export const useContract = (id: number | null) =>
 
 export function useContractMutations() {
     const qc = useQueryClient();
-    const invalidate = () => {
+    /**
+     * Refresh everything a contract change can touch.
+     * `goneId` is a contract just deleted: its own read is left alone, as its drawer stays open under
+     * the confirm's tick and a read now answers 404, which shows "not found" over the drawer.
+     */
+    const refresh = (goneId?: number) => {
         qc.invalidateQueries({ queryKey: CONTRACTS });
         qc.invalidateQueries({ queryKey: ['contracts-list'] });
-        qc.invalidateQueries({ queryKey: ['contract'] });
+        qc.invalidateQueries({ queryKey: ['contract'], predicate: (query) => goneId === undefined || query.queryKey[1] !== goneId });
         qc.invalidateQueries({ queryKey: SUMMARY });
         qc.invalidateQueries({ queryKey: SIDEBAR_BADGES_KEY });
         // Saving links or unlinks assets, and an asset shows its contract and status
@@ -49,6 +54,7 @@ export function useContractMutations() {
             qc.invalidateQueries({ queryKey: [key] });
         }
     };
+    const invalidate = () => refresh();
     return {
         create: useMutation({
             mutationFn: (p: ContractPayload) => contractApi.create(p),
@@ -68,7 +74,7 @@ export function useContractMutations() {
             mutationFn: (id: number) => contractApi.remove(id),
             onSuccess: (_, id) => {
                 dropNew('contracts', id);
-                invalidate();
+                refresh(id);
             },
         }),
         uploadAttachments: useMutation({
