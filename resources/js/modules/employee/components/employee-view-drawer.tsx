@@ -46,6 +46,7 @@ import {
     useEmployeeRequests,
     useEmployeeTickets,
     useOrgChart,
+    usePrefetchLoginReadiness,
 } from '../hooks/use-employees';
 import { accountDeleteBlockers } from '../lib/delete-account';
 import { AccessPane, AssetsPane, IdChip, RAIL_HEADING, RailRow, RequestsPane, TicketsPane } from './employee-panes';
@@ -135,6 +136,12 @@ export function EmployeeViewDrawer({
     // Live copy so mutations (e.g. set credentials) show without a reload
     const liveQuery = useEmployee(current?.id ?? null, open);
     useRefetchOnOpen(open, liveQuery, chainQuery, orgQuery, accessQuery, assetsQuery, ticketsQuery, requestsQuery);
+    // The no-account strip's button opens the create-login dialog: its question is asked while the strip is read
+    const prefetchLoginReadiness = usePrefetchLoginReadiness();
+    const loginOfferedFor = open && current && canSetCredentials && !current.has_account && current.status !== 'resigned' ? current.id : null;
+    useEffect(() => {
+        if (loginOfferedFor !== null) prefetchLoginReadiness(loginOfferedFor);
+    }, [loginOfferedFor, prefetchLoginReadiness]);
     const marks = useTabFreshness(tab, {
         overview: [liveQuery, chainQuery, orgQuery],
         org: [orgQuery],

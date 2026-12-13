@@ -86,7 +86,7 @@ import { ResignModal } from '../components/resign-modal';
 import { SectionsTab } from '../components/sections-tab';
 import { SetCredentialsModal } from '../components/set-credentials-modal';
 import { useDepartmentMutations, useDepartments } from '../hooks/use-departments';
-import { useEmployee, useEmployeeDirectory, useEmployeeMutations, useEmployeeSummary } from '../hooks/use-employees';
+import { useEmployee, useEmployeeDirectory, useEmployeeMutations, useEmployeeSummary, usePrefetchLoginReadiness } from '../hooks/use-employees';
 import { usePositionMutations, usePositions } from '../hooks/use-positions';
 import { accountDeleteRefusal } from '../lib/delete-account';
 import { blockedMembersLine, memberWords } from '../lib/member-counts';
@@ -853,6 +853,12 @@ function DirectoryTab({
     const handleStatus = (v: string) => list.setFilter('status', v === 'all' ? '' : v);
     const activeFilterCount = (deptFilter !== 'all' ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0);
     const clearFilters = () => list.setParams({ dept: null, status: null, page: null });
+    const offersLogin = (e: Employee) => canSetCredentials && !e.has_account && e.status !== 'resigned';
+    // Opening a row menu that offers a login asks the create-login question ahead of its dialog
+    const prefetchLoginReadiness = usePrefetchLoginReadiness();
+    const onRowMenu = (e: Employee) => (open: boolean) => {
+        if (open && offersLogin(e)) prefetchLoginReadiness(e.id);
+    };
 
     const deptFieldId = useId();
     const statusFieldId = useId();
@@ -934,7 +940,7 @@ function DirectoryTab({
             align: 'right',
             render: (e) => (
                 <div onClick={(ev) => ev.stopPropagation()} className="flex justify-end">
-                    <DropdownMenu>
+                    <DropdownMenu onOpenChange={onRowMenu(e)}>
                         <DropdownMenuTrigger asChild>
                             <button type="button" aria-label={`${t('actions')} ${localName(e, lang)}`} className={cn('touch-hit relative', ICON_BTN)}>
                                 <MoreVertical aria-hidden className="h-4 w-4" />
@@ -961,7 +967,7 @@ function DirectoryTab({
                                         {t('edit')}
                                     </DropdownMenuItem>
                                 ))}
-                            {canSetCredentials && !e.has_account && e.status !== 'resigned' && (
+                            {offersLogin(e) && (
                                 <DropdownMenuItem onClick={() => onSetCredentials(e)}>
                                     <ShieldCheck className="h-4 w-4" />
                                     {t('emp_set_credentials')}

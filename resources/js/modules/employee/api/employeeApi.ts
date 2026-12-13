@@ -312,6 +312,8 @@ export const employeeApi = {
         const { data } = await http.put<{ message: string; new_password?: string }>(`/employees/${id}/credentials`, payload);
         return data;
     },
+    /** Whether a login account can be made for this employee now: their own Role Group or the default group gives it a role. */
+    loginReadiness: (id: number) => http.get<ApiEnvelope<{ can_create: boolean }>>(`/employees/${id}/credentials`).then((r) => r.data.data),
     setCredentials: async (id: number, payload: { username: string; password: string; password_confirmation: string; force_change: boolean }) => {
         await ensureCsrf();
         const { data } = await http.post<ApiEnvelope<{ message: string }>>(`/employees/${id}/credentials`, payload);

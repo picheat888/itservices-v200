@@ -1,10 +1,10 @@
 import { useT } from '@/lang';
-import { useSettings } from '@/modules/settings';
 import { FocusDialogHeader } from '@/shared/components/dialog-header';
 import { Field, FormErrorBanner } from '@/shared/components/field';
 import { PasswordChecklist } from '@/shared/components/password-checklist';
 import { PasswordInput } from '@/shared/components/password-input';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
+import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
 import { localName } from '@/shared/lib/local-name';
 import { isValidPassword, randomPassword } from '@/shared/lib/password-policy';
 import { cn, focusFirstError } from '@/shared/lib/utils';
@@ -16,7 +16,7 @@ import { Switch } from '@/shared/ui/switch';
 import { useUiStore } from '@/stores/ui';
 import { AlertTriangle, Check, CheckCircle2, Copy, Loader2, ShieldCheck, Wand2 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
-import { useEmployeeMutations } from '../hooks/use-employees';
+import { useEmployeeMutations, useLoginReadiness } from '../hooks/use-employees';
 import { isValidUsername } from '../lib/credentials';
 
 /** Create a login (username + password) for an employee who has none yet; needs employees.set_credentials. */
@@ -24,9 +24,6 @@ export function SetCredentialsModal({ employee, onClose }: { employee: Employee 
     const t = useT();
     const lang = useUiStore((s) => s.lang);
     const { setCredentials } = useEmployeeMutations();
-    const { data: settings } = useSettings();
-    // Null = no default Role Group and no seeded Staff role
-    const noDefaultRole = !!settings && settings.default_employee_role_label === null;
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [confirm, setConfirm] = useState('');
@@ -51,6 +48,14 @@ export function SetCredentialsModal({ employee, onClose }: { employee: Employee 
     useEffect(() => {
         if (employee) setShown(employee);
     }, [employee]);
+
+    // Keyed to the employee on screen, so the answer stays through the close animation; asked again on each opening
+    const open = !!employee;
+    const current = employee ?? shown;
+    const readiness = useLoginReadiness(current?.id ?? null, open);
+    useRefetchOnOpen(open, readiness);
+    // Neither the employee's own group nor the default group gives the account a role
+    const noRoleForAccount = readiness.data?.can_create === false;
 
     // Same retention for the stacked reveal dialog
     const [shownCreds, setShownCreds] = useState(savedCreds);
@@ -195,9 +200,9 @@ export function SetCredentialsModal({ employee, onClose }: { employee: Employee 
                         <DialogBody locked={setCredentials.isPending} held={saved}>
                             <FormErrorBanner message={formError} shakeKey={formErrorCount} />
 
-                            {/* Install has no default role: no account can be created */}
-                            {noDefaultRole && (
-                                <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
+                            {/* No Role Group answers for this employee: no account can be created */}
+                            {noRoleForAccount && (
+                                <div className="motion-content-in flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
                                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                                     <div className="text-muted-foreground text-xs">{t('cred_err_no_role')}</div>
                                 </div>

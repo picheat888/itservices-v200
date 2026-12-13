@@ -71,7 +71,7 @@ class SettingsService
         $logoPath = AppSetting::get('logo_path');
         $values['logo_url'] = $logoPath ? Storage::disk('public')->url($logoPath) : null;
 
-        // The role a new employee really gets (default Role Group); null when none is set, read by SetCredentialsModal
+        // The role a new employee really gets (default Role Group); null when none is set
         $values['default_employee_role_label'] = $this->employees->defaultRoleForNewEmployee()?->name;
 
         // Saved asset colours merged over the defaults

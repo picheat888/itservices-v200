@@ -31,8 +31,7 @@ export interface SettingsData {
     ticket_sla_hours: TicketSlaHours;
     /**
      * Name of the role a new employee ends up with, via the default Role Group set on the
-     * Permission page. Null when no default group is set — the install has no role to give,
-     * and SetCredentialsModal says so instead of letting an account be created without one.
+     * Permission page. Null when no default group is set: the install has no role to give.
      */
     default_employee_role_label: string | null;
     /** System-wide bell sound key (signed-in only). */

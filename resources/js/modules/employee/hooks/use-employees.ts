@@ -88,6 +88,32 @@ export function useApprovalChain(id: number | null, enabled = true) {
     });
 }
 
+/** Whether a login account can be made for this employee (the create-login dialog's warning). */
+export const useLoginReadiness = (id: number | null, enabled = true) =>
+    useQuery({
+        queryKey: ['employee-login-readiness', id],
+        queryFn: () => employeeApi.loginReadiness(id as number),
+        enabled: id != null && enabled,
+        // Only a heads-up: a failed check leaves the save to report the problem
+        meta: { quietServerError: true },
+        ...FRESH_VIEW,
+    });
+
+/** Asks the create-login question before its dialog opens, so the warning is there on the dialog's first frame. */
+export function usePrefetchLoginReadiness(): (id: number) => void {
+    const qc = useQueryClient();
+    return useCallback(
+        (id: number) =>
+            void qc.prefetchQuery({
+                queryKey: ['employee-login-readiness', id],
+                queryFn: () => employeeApi.loginReadiness(id),
+                staleTime: FRESH_MS,
+                meta: { quietServerError: true },
+            }),
+        [qc],
+    );
+}
+
 /** Fetches the full org chart tree (all employees with manager relationships). */
 export function useOrgChart(enabled = true) {
     return useQuery({ queryKey: ['org-chart'], queryFn: employeeApi.orgChart, enabled, ...FRESH_VIEW });

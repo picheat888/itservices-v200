@@ -390,14 +390,24 @@ class EmployeeService
     }
 
     /**
-     * The role_id for this employee's login account: their own Role Group's role, else the default's.
+     * The role_id a new login account for this employee would get: their own Role Group's role,
+     * else the default group's; null when neither answers. The create-login dialog asks this before
+     * anything is typed, so it must stay the same answer the save acts on.
+     */
+    public function loginRoleIdFor(Employee $employee): ?int
+    {
+        return $employee->groupRoles()->first()?->role_id
+            ?? $this->defaultGroupForNewEmployee()?->role_id;
+    }
+
+    /**
+     * The role_id for this employee's login account.
      *
      * @throws ValidationException when no Role Group answers for this employee
      */
     private function resolveGroupRole(Employee $employee): int
     {
-        $roleId = $employee->groupRoles()->first()?->role_id
-            ?? $this->defaultGroupForNewEmployee()?->role_id;
+        $roleId = $this->loginRoleIdFor($employee);
 
         if ($roleId === null) {
             // Code first for the SPA, English sentence second

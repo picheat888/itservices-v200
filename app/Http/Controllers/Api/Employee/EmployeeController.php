@@ -370,6 +370,17 @@ class EmployeeController extends Controller
         return response()->json(array_filter(['message' => 'success', 'new_password' => $newPassword]));
     }
 
+    /** Whether a login account can be provisioned for this employee now (employees.set_credentials). */
+    public function loginReadiness(Request $request, Employee $employee): JsonResponse
+    {
+        $this->guard->canCreateLogin($request->user(), $employee)->authorize();
+
+        return response()->json([
+            'data' => ['can_create' => $this->service->loginRoleIdFor($employee) !== null],
+            'message' => 'success',
+        ]);
+    }
+
     /** Provisions a login account for an employee who has none yet (employees.set_credentials). */
     public function credentials(StoreEmployeeCredentialsRequest $request, Employee $employee): JsonResponse
     {
