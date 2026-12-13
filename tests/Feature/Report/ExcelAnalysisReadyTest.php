@@ -5,8 +5,8 @@
 
 namespace Tests\Feature\Report;
 
-use App\Exports\Report\TabularGlossarySheet;
 use App\Exports\Report\TabularSectionSheet;
+use App\Exports\Report\TabularSummarySheet;
 use App\Models\Asset\Asset;
 use App\Models\Employee\Department;
 use App\Models\Employee\Employee;
@@ -24,6 +24,7 @@ use App\Services\Report\Tabular\TabularReportExporter;
 use App\Support\ReportCatalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Excel as ExcelWriter;
 use Maatwebsite\Excel\Facades\Excel;
@@ -77,26 +78,26 @@ class ExcelAnalysisReadyTest extends TestCase
         $this->fail("No row [{$label}] on sheet {$sheet->getTitle()}");
     }
 
-    public function test_every_workbook_names_its_data_sheet_raw_data_and_ends_with_the_glossary(): void
+    public function test_every_workbook_opens_on_summary_and_ends_with_the_data_sheet(): void
     {
         $titles = $this->workbook()->getSheetNames();
 
-        $this->assertSame('สรุป', $titles[0]);
-        $this->assertSame(['ข้อมูลดิบ', 'คำอธิบายคอลัมน์'], array_slice($titles, -2));
+        $this->assertSame('Summary', $titles[0]);
+        $this->assertSame('Data', end($titles));
     }
 
     public function test_a_zero_stays_zero_in_the_data_and_summary_sheets(): void
     {
         $book = $this->workbook();
 
-        $this->assertSame(0, (int) $this->firstRow($book->getSheetByName('ข้อมูลดิบ'))['มูลค่า']);
-        $this->assertNotNull($this->firstRow($book->getSheetByName('ข้อมูลดิบ'))['มูลค่า']);
-        $this->assertSame(0, $this->labelValue($book->getSheetByName('สรุป'), 'รอรับคืน'));
+        $this->assertSame(0, (int) $this->firstRow($book->getSheetByName('Data'))['มูลค่า']);
+        $this->assertNotNull($this->firstRow($book->getSheetByName('Data'))['มูลค่า']);
+        $this->assertSame(0, $this->labelValue($book->getSheetByName('Summary'), 'รอรับคืน'));
     }
 
     public function test_dates_are_real_excel_dates_shown_as_iso_whatever_the_date_setting(): void
     {
-        $sheet = $this->workbook()->getSheetByName('ข้อมูลดิบ');
+        $sheet = $this->workbook()->getSheetByName('Data');
         $headings = $sheet->toArray(null, false, false)[0];
         $cell = $sheet->getCell([array_search('วันที่ซื้อ', $headings, true) + 1, 2]);
 
@@ -107,7 +108,7 @@ class ExcelAnalysisReadyTest extends TestCase
 
     public function test_the_data_sheet_is_a_filterable_table_with_a_frozen_bold_heading(): void
     {
-        $sheet = $this->workbook()->getSheetByName('ข้อมูลดิบ');
+        $sheet = $this->workbook()->getSheetByName('Data');
 
         $this->assertSame('A2', $sheet->getFreezePane());
         $this->assertSame('A1:'.$sheet->getHighestDataColumn().'2', $sheet->getAutoFilter()->getRange());
@@ -117,18 +118,18 @@ class ExcelAnalysisReadyTest extends TestCase
     public function test_the_summary_says_who_exported_from_which_system_and_how_many_rows(): void
     {
         AppSetting::put('brand_name', 'IT Service Desk V2.0');
-        $summary = $this->workbook(['asset_code', 'status'])->getSheetByName('สรุป');
+        $summary = $this->workbook(['asset_code', 'status'])->getSheetByName('Summary');
 
         $this->assertSame('Audit Reader', $this->labelValue($summary, 'ส่งออกโดย'));
         $this->assertSame('IT Service Desk V2.0', $this->labelValue($summary, 'ระบบ'));
-        $this->assertSame(1, $this->labelValue($summary, 'จำนวนแถวในชีต "ข้อมูลดิบ"'));
+        $this->assertSame(1, $this->labelValue($summary, 'จำนวนแถวในชีต "Data"'));
     }
 
     public function test_excel_keeps_every_column_whatever_the_column_picker_hides(): void
     {
-        $picked = $this->workbook(['asset_code', 'status'])->getSheetByName('ข้อมูลดิบ')->toArray(null, false, false)[0];
+        $picked = $this->workbook(['asset_code', 'status'])->getSheetByName('Data')->toArray(null, false, false)[0];
 
-        $this->assertSame($this->workbook()->getSheetByName('ข้อมูลดิบ')->toArray(null, false, false)[0], $picked);
+        $this->assertSame($this->workbook()->getSheetByName('Data')->toArray(null, false, false)[0], $picked);
         $this->assertContains('หมวดหมู่', $picked);
     }
 
@@ -143,16 +144,23 @@ class ExcelAnalysisReadyTest extends TestCase
         $this->assertSame('assets.overview', $properties->getSubject());
     }
 
-    public function test_the_glossary_lists_every_data_column_with_its_kind_of_data(): void
+    public function test_the_summary_ends_with_every_data_column_and_its_kind_of_data(): void
     {
         $book = $this->workbook();
-        $headings = $book->getSheetByName('ข้อมูลดิบ')->toArray(null, false, false)[0];
-        $glossary = collect($book->getSheetByName('คำอธิบายคอลัมน์')->toArray(null, false, false))->slice(1)->keyBy(1);
+        $headings = $book->getSheetByName('Data')->toArray(null, false, false)[0];
+        $summary = $book->getSheetByName('Summary');
+        $lines = $summary->toArray(null, false, false);
+        $start = array_search(['คอลัมน์ในชีต "Data"', 'ความหมาย'], $lines, true);
+        $this->assertIsInt($start);
+        $columns = collect(array_slice($lines, $start + 1))->filter(fn (array $cells) => $cells[0] !== null)->keyBy(0);
 
-        $this->assertSame($headings, $glossary->keys()->all());
-        $this->assertSame('วันที่ (ปี ค.ศ. yyyy-mm-dd)', $glossary['วันที่ซื้อ'][2]);
-        $this->assertSame('จำนวนเงิน (บาท)', $glossary['มูลค่า'][2]);
-        $this->assertStringStartsWith('ค่าใดค่าหนึ่งใน: ', $glossary['สถานะ'][2]);
+        $this->assertSame($headings, $columns->keys()->all());
+        $this->assertSame('วันที่ (ปี ค.ศ. yyyy-mm-dd)', Str::afterLast($columns['วันที่ซื้อ'][1], "\n"));
+        $this->assertSame('จำนวนเงิน (บาท)', Str::afterLast($columns['มูลค่า'][1], "\n"));
+        $this->assertStringStartsWith('ค่าใดค่าหนึ่งใน: ', Str::afterLast($columns['สถานะ'][1], "\n"));
+        // The meanings wrap in column B, and a headline value still sits beside its label
+        $this->assertTrue($summary->getStyle('B'.($start + 2))->getAlignment()->getWrapText());
+        $this->assertSame('left', $summary->getStyle('B2')->getAlignment()->getHorizontal());
     }
 
     public function test_codes_sit_beside_names_and_nobody_is_an_empty_cell_not_a_dash(): void
@@ -162,7 +170,7 @@ class ExcelAnalysisReadyTest extends TestCase
         Asset::query()->update(['owner_employee_id' => null, 'owner' => null]);
         Asset::factory()->create(['status' => 'deployed', 'owner_employee_id' => $employee->id, 'owner' => null]);
 
-        $rows = collect($this->workbook()->getSheetByName('ข้อมูลดิบ')->toArray(null, false, false));
+        $rows = collect($this->workbook()->getSheetByName('Data')->toArray(null, false, false));
         $headings = $rows->first();
         $byHolderCode = $rows->slice(1)->map(fn (array $row) => array_combine($headings, $row))->keyBy(fn (array $row) => $row['รหัสพนักงานผู้ถือ'] ?? 'none');
 
@@ -175,7 +183,7 @@ class ExcelAnalysisReadyTest extends TestCase
     public function test_master_data_names_carry_their_record_id_as_the_code_beside_them(): void
     {
         $asset = Asset::query()->sole();
-        $rows = $this->workbook()->getSheetByName('ข้อมูลดิบ')->toArray(null, false, false);
+        $rows = $this->workbook()->getSheetByName('Data')->toArray(null, false, false);
         $headings = $rows[0];
         $row = array_combine($headings, $rows[1]);
 
@@ -232,9 +240,9 @@ class ExcelAnalysisReadyTest extends TestCase
             }
         }
 
-        $glossary = collect((new TabularGlossarySheet(app(AssetWriteoffReport::class)))->array())->keyBy(1);
-        $this->assertStringContainsString('30.44', $glossary['ประกันเหลือ (เดือน)'][3]);
-        $this->assertStringNotContainsString('—', $glossary['ประกันตอนตัดจำหน่าย'][2]);
+        $columns = collect((new TabularSummarySheet(app(AssetWriteoffReport::class), []))->columnList())->keyBy(0);
+        $this->assertStringContainsString('30.44', $columns['ประกันเหลือ (เดือน)'][1]);
+        $this->assertStringNotContainsString('—', Str::afterLast($columns['ประกันตอนตัดจำหน่าย'][1], "\n"));
     }
 
     public function test_a_section_sheet_writes_dates_as_dates_and_keeps_zeros(): void

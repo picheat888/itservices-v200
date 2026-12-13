@@ -135,7 +135,7 @@ class TicketManualSlaReport extends TabularReport
             ReportColumn::enum('close_sla', 'ปิดทัน SLA', fn (Ticket $t) => self::closeState($t), self::SLA_KEYS, self::SLA_TH)
                 ->withNote(fn (Ticket $t) => self::closeState($t) === null ? null : TicketSlaTargetText::closeValue($t), fn (Ticket $t) => self::closeState($t) === null ? null : TicketSlaTargetText::close($t)),
             ReportColumn::number('fix_hours', 'เวลาปิดเคส (ชม.)', fn (Ticket $t) => $t->status === TicketStatus::Completed ? TicketMetrics::resolveHours($t) : null, 1),
-            // The Excel sheet only ("ข้อมูลดิบ") — every field for working the cases over in a spreadsheet.
+            // The Excel sheet only ("Data") — every field for working the cases over in a spreadsheet.
             ReportColumn::text('description', 'รายละเอียด', fn (Ticket $t) => $t->description === null ? null : trim($t->description))->sheetOnly(),
             ReportColumn::enum('work_class', 'ลักษณะงาน', fn (Ticket $t) => $t->work_class, [], self::workClassTh())->sheetOnly(),
             // "2026-09" — a column to pivot the cases by month.

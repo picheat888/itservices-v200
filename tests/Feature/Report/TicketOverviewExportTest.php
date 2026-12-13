@@ -3,7 +3,6 @@
 namespace Tests\Feature\Report;
 
 use App\Exports\Report\TicketOverviewExport;
-use App\Exports\Report\TicketOverviewGlossarySheet;
 use App\Exports\Report\TicketOverviewHistorySheet;
 use App\Exports\Report\TicketOverviewRawSheet;
 use App\Exports\Report\TicketOverviewRowsSheet;
@@ -20,7 +19,10 @@ use App\Models\User;
 use App\Services\Report\TicketHistory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\View;
+use Maatwebsite\Excel\Excel as ExcelWriter;
 use Maatwebsite\Excel\Facades\Excel;
+use Maatwebsite\Excel\Writer;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\Concerns\ExportsReports;
 use Tests\Concerns\GrantsReports;
 use Tests\TestCase;
@@ -90,7 +92,7 @@ class TicketOverviewExportTest extends TestCase
         });
     }
 
-    /** The "สรุป" sheet carries the page's department-by-category and staff cards in full. */
+    /** The "Summary" sheet carries the page's department-by-category and staff cards in full. */
     public function test_the_summary_sheet_lists_departments_by_category_and_every_staff_member(): void
     {
         Excel::fake();
@@ -184,7 +186,7 @@ class TicketOverviewExportTest extends TestCase
         $this->actingAs($user)->exportReport('/api/reports/tickets/overview/export?'.self::QUERY.'&format=xlsx')->assertForbidden();
     }
 
-    /** The "ข้อมูลดิบ" sheet carries every field of the ticket, in words rather than codes. */
+    /** The "Data" sheet carries every field of the ticket, in words rather than codes. */
     public function test_the_raw_sheet_carries_every_ticket_field_in_words(): void
     {
         Excel::fake();
@@ -328,19 +330,52 @@ class TicketOverviewExportTest extends TestCase
         $this->assertEqualsCanonicalizing(['รับเคส', 'ลบไฟล์แนบ', 'ปิดเคส'], $events->pluck('event')->reject(fn ($e) => $e === 'เปิด Ticket')->values()->all());
     }
 
-    /** Every raw and history column is explained on the "คำอธิบายคอลัมน์" sheet. */
-    public function test_the_glossary_explains_every_raw_and_history_column(): void
+    /** Every raw and history column is explained at the end of the "Summary" sheet. */
+    public function test_the_summary_explains_every_raw_and_history_column(): void
     {
-        $explained = collect((new TicketOverviewGlossarySheet)->array())
-            ->filter(fn (array $row) => $row[2] !== '')
-            ->map(fn (array $row) => "{$row[0]}/{$row[1]}")
-            ->all();
+        $explained = [];
+        $sheet = null;
+        foreach (TicketOverviewSummarySheet::columnList() as $row) {
+            if (preg_match('/^คอลัมน์ในชีต "(.+)"$/u', $row[0] ?? '', $match)) {
+                $sheet = $match[1];
+            } elseif ($sheet !== null && ($row[1] ?? '') !== '') {
+                $explained[] = "{$sheet}/{$row[0]}";
+            }
+        }
 
         foreach ([TicketOverviewRawSheet::TITLE => TicketOverviewRawSheet::columns(), TicketOverviewHistorySheet::TITLE => TicketOverviewHistorySheet::columns()] as $sheet => $columns) {
             foreach ($columns as $column) {
                 $this->assertContains("{$sheet}/{$column['heading']}", $explained);
             }
         }
+    }
+
+    /** The tabs read Summary, Tickets, Data, History; the column list sits under the tables without widening their columns. */
+    public function test_the_workbook_tabs_are_english_and_the_column_list_leaves_the_tables_narrow(): void
+    {
+        Excel::fake();
+        $user = $this->deskMember();
+        Ticket::factory()->create(['category' => 'hardware', 'status' => 'completed', 'assignee_id' => User::factory()->create(['name' => 'Tech One'])->id,
+            'created_at' => '2026-09-05 08:00', 'resolved_at' => '2026-09-05 10:00']);
+
+        $this->actingAs($user)->exportReport('/api/reports/tickets/overview/export?'.self::QUERY.'&format=xlsx')->assertAccepted();
+
+        $captured = null;
+        $this->assertExportStored('TicketReport_2026-09-01_2026-09-30_2026-09-25.xlsx', function (TicketOverviewExport $export) use (&$captured) {
+            $captured = $export;
+
+            return true;
+        });
+        $book = IOFactory::load(app(Writer::class)->export($captured, ExcelWriter::XLSX)->getLocalPath());
+
+        $this->assertSame(['Summary', 'Tickets', 'Data', 'History'], $book->getSheetNames());
+        $summary = $book->getSheetByName('Summary');
+        $lines = $summary->toArray(null, false, false);
+        $this->assertContains(['คอลัมน์ในชีต "Data"', 'ความหมาย'], array_map(fn (array $cells) => array_slice($cells, 0, 2), $lines));
+        $this->assertContains(['คอลัมน์ในชีต "History"', 'ความหมาย'], array_map(fn (array $cells) => array_slice($cells, 0, 2), $lines));
+        // Column B holds counts in the tables; a long meaning in it would stretch it past 100
+        $this->assertLessThan(30, $summary->getColumnDimension('B')->getWidth());
+        $this->assertSame('#,##0', $summary->getStyle('B'.(array_search(['Ticket ทั้งหมด', 1], array_map(fn (array $cells) => array_slice($cells, 0, 2), $lines), true) + 1))->getNumberFormat()->getFormatCode());
     }
 
     /** The data each render of a PDF view received, so the test can render it to HTML. */

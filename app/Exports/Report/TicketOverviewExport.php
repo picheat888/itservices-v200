@@ -8,9 +8,9 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Concerns\WithProperties;
 
 /**
- * Excel workbook of the "Ticket & SLA overview" report: the summary, the short ticket list,
- * then the raw data — every field of every ticket, what happened on each, and a sheet saying
- * what each raw column means. Public properties so tests can inspect what went into the file.
+ * Excel workbook of the "Ticket & SLA overview" report: the summary (ending with what each data and
+ * history column means), the short ticket list, then the raw data — every field of every ticket and
+ * what happened on each. Public properties so tests can inspect what went into the file.
  */
 class TicketOverviewExport implements WithMultipleSheets, WithProperties
 {
@@ -31,7 +31,6 @@ class TicketOverviewExport implements WithMultipleSheets, WithProperties
             new TicketOverviewRowsSheet($this->rows),
             new TicketOverviewRawSheet($this->rows),
             new TicketOverviewHistorySheet($this->history ?? collect()),
-            new TicketOverviewGlossarySheet,
         ];
     }
 

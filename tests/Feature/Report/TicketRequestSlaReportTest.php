@@ -284,7 +284,7 @@ class TicketRequestSlaReportTest extends TestCase
 
         $this->assertExportStored('Report_tickets-request_sla_2026-09-25.xlsx', function (TabularReportExport $export) {
             $sheets = $export->sheets();
-            $this->assertCount(4, $sheets);
+            $this->assertCount(3, $sheets);
             $this->assertSame('สรุปผล SLA ของ Ticket จากคำขอ', $sheets[0]->array()[0][0]);
             $this->assertInstanceOf(TabularSectionSheet::class, $sheets[1]);
             $this->assertSame('ตามประเภทคำขอ', $sheets[1]->title());
@@ -317,7 +317,7 @@ class TicketRequestSlaReportTest extends TestCase
 
         $this->assertExportStored('Report_tickets-request_sla_2026-09-25.xlsx', function (TabularReportExport $export) {
             $sheet = $this->rowsSheet($export);
-            $this->assertSame('ข้อมูลดิบ', $sheet->title());
+            $this->assertSame('Data', $sheet->title());
             $headings = $sheet->headings();
             $this->assertSame([
                 'เลขที่ Ticket', 'เลขที่คำขอ', 'ประเภทคำขอ', 'เรื่อง', 'รายละเอียด', 'หมวด', 'ลักษณะงาน', 'ความสำคัญ',

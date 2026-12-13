@@ -18,7 +18,7 @@ use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 
 /**
- * "ข้อมูลดิบ" sheet of any tabular report workbook: one line per row, columns straight from the
+ * "Data" sheet of any tabular report workbook: one line per row, columns straight from the
  * report's own column definitions so the sheet can never drift from the on-screen table — plus
  * any sheet-only columns, in the report's sheet order (TabularReport::sheetColumns()).
  */

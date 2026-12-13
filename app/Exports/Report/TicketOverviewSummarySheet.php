@@ -13,22 +13,27 @@ use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
 
 /**
- * "สรุป" sheet of the ticket report workbook: headline numbers and the breakdowns, down to
- * every department by category and every IT staff member, as the page shows them.
+ * "Summary" sheet of the ticket report workbook: headline numbers and the breakdowns, down to
+ * every department by category and every IT staff member, as the page shows them, then what each
+ * column of the "Data" and "History" sheets means.
  */
 class TicketOverviewSummarySheet implements FromArray, ShouldAutoSize, WithEvents, WithStrictNullComparison, WithTitle
 {
+    public const TITLE = 'Summary';
+
     /** @param array<string, mixed> $summary */
     /** @param list<list<string|int>> $fileFacts SheetLayout::fileFacts() */
     public function __construct(private array $summary, private array $fileFacts = []) {}
 
     public function title(): string
     {
-        return 'สรุป';
+        return self::TITLE;
     }
 
     /**
      * Whole-number cells (counts) group thousands; averages and rates keep their own look. Cells stay numeric.
+     * Column widths are fixed to fit the tables before the column list goes in below them, so a long
+     * meaning runs on over the empty cells beside it instead of widening a table column.
      *
      * @return array<class-string, callable>
      */
@@ -48,7 +53,38 @@ class TicketOverviewSummarySheet implements FromArray, ShouldAutoSize, WithEvent
                     }
                 }
             }
+
+            $sheet = $event->sheet->getDelegate();
+            $sheet->calculateColumnWidths();
+            foreach ($sheet->getColumnDimensions() as $dimension) {
+                $dimension->setAutoSize(false);
+            }
+            $sheet->fromArray(self::columnList(), null, 'A'.($sheet->getHighestDataRow() + 2));
         }];
+    }
+
+    /**
+     * What each column of the "Data" and "History" sheets means, read from those sheets' columns() so a
+     * column added there is explained here too, then how the hour and date figures are written.
+     *
+     * @return list<list<string>>
+     */
+    public static function columnList(): array
+    {
+        $rows = [];
+        foreach ([TicketOverviewRawSheet::TITLE => TicketOverviewRawSheet::columns(), TicketOverviewHistorySheet::TITLE => TicketOverviewHistorySheet::columns()] as $sheet => $columns) {
+            $rows[] = ["คอลัมน์ในชีต \"{$sheet}\"", 'ความหมาย'];
+            foreach ($columns as $column) {
+                $rows[] = [$column['heading'], $column['meaning']];
+            }
+            $rows[] = [];
+        }
+
+        $rows[] = ['หมายเหตุ', 'ความหมาย'];
+        $rows[] = ['ชั่วโมง (ชม.)', 'นับเป็นชั่วโมงตามปฏิทิน (รวมนอกเวลาทำการและวันหยุด) ส่วนกำหนดเวลา SLA คำนวณตามกติกา SLA ที่ตั้งไว้ในหน้า "ตั้งค่า"'];
+        $rows[] = ['วันที่และวันเวลา', 'เซลล์วันที่ของ Excel ปี ค.ศ. แบบ yyyy-mm-dd hh:mm กรอง เรียง และนำเข้าโปรแกรมอื่นได้ทันที'];
+
+        return $rows;
     }
 
     /**

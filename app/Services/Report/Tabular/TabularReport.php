@@ -117,14 +117,14 @@ abstract class TabularReport
         return $withCodes;
     }
 
-    /** What a column holds, for the glossary sheet: its own describe(), else the report's meanings(). */
+    /** What a column holds, for the column list on the Summary sheet: its own describe(), else the report's meanings(). */
     public function columnMeaning(ReportColumn $column): string
     {
         return $column->meaning() ?? $this->meanings()[$column->key] ?? '';
     }
 
     /**
-     * Column key → what it holds and how it is counted, for the glossary sheet.
+     * Column key → what it holds and how it is counted, for the column list on the Summary sheet.
      *
      * @return array<string, string>
      */
@@ -142,7 +142,7 @@ abstract class TabularReport
     /** The Excel rows sheet's tab name, the same in every workbook so Power BI finds the table by name. */
     public function sheetTitle(): string
     {
-        return 'ข้อมูลดิบ';
+        return 'Data';
     }
 
     /**

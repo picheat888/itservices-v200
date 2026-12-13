@@ -354,7 +354,7 @@ class ContractRenewalsReportTest extends TestCase
 
             return $export->rows->count() === 3
                 && in_array('สิ่งที่ต้องทำ', $rows->headings(), true)
-                && count($sheets) === 6;
+                && count($sheets) === 5;
         });
     }
 

@@ -303,7 +303,7 @@ final class ReportColumn
         };
     }
 
-    /** What the column holds, for the workbook's "คำอธิบายคอลัมน์" sheet. */
+    /** What the column holds, for the column list on the workbook's Summary sheet. */
     public function describe(string $meaning): self
     {
         $this->meaning = $meaning;

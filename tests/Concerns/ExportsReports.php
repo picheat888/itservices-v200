@@ -52,7 +52,7 @@ trait ExportsReports
         return $cell === null ? null : ExcelDate::excelToDateTimeObject($cell)->format($format);
     }
 
-    /** The workbook's rows sheet ("ข้อมูลดิบ"), wherever it sits among the sheets. */
+    /** The workbook's rows sheet ("Data"), wherever it sits among the sheets. */
     protected function rowsSheet(TabularReportExport $export): TabularRowsSheet
     {
         return collect($export->sheets())->first(fn (object $sheet) => $sheet instanceof TabularRowsSheet);

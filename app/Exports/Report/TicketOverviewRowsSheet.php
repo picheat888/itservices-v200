@@ -18,7 +18,7 @@ use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
 
 /**
- * "รายการ Ticket" sheet: one line per ticket in the report population.
+ * "Tickets" sheet: one line per ticket in the report population.
  */
 class TicketOverviewRowsSheet implements FromCollection, ShouldAutoSize, WithColumnFormatting, WithEvents, WithHeadings, WithMapping, WithStrictNullComparison, WithTitle
 {
@@ -29,7 +29,7 @@ class TicketOverviewRowsSheet implements FromCollection, ShouldAutoSize, WithCol
 
     public function title(): string
     {
-        return 'รายการ Ticket';
+        return 'Tickets';
     }
 
     public function collection(): Collection

@@ -10,8 +10,8 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Concerns\WithProperties;
 
 /**
- * Excel workbook of any tabular report: a summary sheet, one sheet per extra section the report
- * gives (TabularReport::exportSections), every row ("ข้อมูลดิบ"), then what each column means.
+ * Excel workbook of any tabular report: the Summary sheet (headline numbers, then what each data column
+ * means), one sheet per extra section the report gives (TabularReport::exportSections), then every row ("Data").
  * Public properties so tests can inspect what went into the file (Excel::assertDownloaded).
  */
 class TabularReportExport implements WithMultipleSheets, WithProperties
@@ -36,7 +36,6 @@ class TabularReportExport implements WithMultipleSheets, WithProperties
             // A section the PDF replaces with an "empty" line has no table to give a sheet.
             ...array_map(fn (array $section) => new TabularSectionSheet($section), array_filter($this->sections, fn (array $section) => empty($section['empty']))),
             new TabularRowsSheet($this->report, $this->rows),
-            new TabularGlossarySheet($this->report),
         ];
     }
 

@@ -24,16 +24,16 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * "ข้อมูลดิบ" sheet: everything the system keeps on each ticket, one line per ticket, in words
+ * "Data" sheet: everything the system keeps on each ticket, one line per ticket, in words
  * rather than codes ("งานซ่อม (ช่างภายนอก)", not "repair_vendor"). Each column is declared once
- * in columns() — heading, meaning and value together — and TicketOverviewGlossarySheet reads
- * the same list, so the explanation can never drift from the column it explains.
+ * in columns() — heading, meaning and value together — and the column list on the Summary sheet
+ * reads the same list, so the explanation can never drift from the column it explains.
  * Expects the rows loaded by TicketOverviewExporter (relations + updates/attachments counts).
  * Strict null comparison, so a count of 0 prints as 0 rather than an empty cell.
  */
 class TicketOverviewRawSheet implements FromCollection, ShouldAutoSize, WithColumnFormatting, WithColumnWidths, WithEvents, WithHeadings, WithMapping, WithStrictNullComparison, WithStyles, WithTitle
 {
-    public const TITLE = 'ข้อมูลดิบ';
+    public const TITLE = 'Data';
 
     /** @var list<array{heading: string, meaning: string, wrap?: bool, value: Closure(Ticket): (string|int|float|null)}> */
     private array $columns;
@@ -54,7 +54,7 @@ class TicketOverviewRawSheet implements FromCollection, ShouldAutoSize, WithColu
         $now = now();
 
         return [
-            ['heading' => 'เลขที่ Ticket', 'meaning' => 'เลขอ้างอิงของ Ticket ใช้เทียบกับชีต "ประวัติ"', 'value' => fn (Ticket $t) => $t->ticket_no],
+            ['heading' => 'เลขที่ Ticket', 'meaning' => 'เลขอ้างอิงของ Ticket ใช้เทียบกับชีต "'.TicketOverviewHistorySheet::TITLE.'"', 'value' => fn (Ticket $t) => $t->ticket_no],
             ['heading' => 'เรื่อง', 'meaning' => 'หัวข้อปัญหาที่ผู้แจ้งตั้ง', 'value' => fn (Ticket $t) => $t->subject],
             ['heading' => 'รายละเอียดปัญหา', 'meaning' => 'ข้อความอธิบายปัญหาที่ผู้แจ้งเขียนตอนเปิด Ticket', 'wrap' => true, 'value' => fn (Ticket $t) => $t->description],
             ['heading' => 'หมวด', 'meaning' => 'ประเภทของปัญหา เช่น ฮาร์ดแวร์ ซอฟต์แวร์ เครือข่าย', 'value' => fn (Ticket $t) => TicketLabels::category($t->category?->value)],
@@ -85,7 +85,7 @@ class TicketOverviewRawSheet implements FromCollection, ShouldAutoSize, WithColu
             ['heading' => 'ปิดทัน SLA', 'meaning' => 'ทัน SLA = ปิดเสร็จก่อนกำหนด, เกิน SLA = ปิดช้า หรือยังเปิดอยู่ทั้งที่เลยกำหนดแล้ว, ว่าง = ยังไม่ถึงกำหนด ไม่มีกำหนด หรือยกเลิก', 'value' => fn (Ticket $t) => TicketLabels::sla(TicketMetrics::resolveSlaState($t, $now))],
             ['heading' => 'บันทึกตอนรับเคส', 'meaning' => 'ข้อความที่เจ้าหน้าที่เขียนตอนกดรับเคส', 'wrap' => true, 'value' => fn (Ticket $t) => $t->take_note],
             ['heading' => 'ผลการดำเนินงาน', 'meaning' => 'ข้อความที่เจ้าหน้าที่เขียนตอนปิดเคส: วิธีแก้ไข หรือเหตุผลที่ยกเลิก', 'wrap' => true, 'value' => fn (Ticket $t) => $t->resolution],
-            ['heading' => 'จำนวนบันทึกความคืบหน้า', 'meaning' => 'จำนวนบันทึกความคืบหน้าและการส่งต่องาน (ดูข้อความได้ที่ชีต "ประวัติ")', 'value' => fn (Ticket $t) => (int) $t->updates_count],
+            ['heading' => 'จำนวนบันทึกความคืบหน้า', 'meaning' => 'จำนวนบันทึกความคืบหน้าและการส่งต่องาน (ดูข้อความได้ที่ชีต "'.TicketOverviewHistorySheet::TITLE.'")', 'value' => fn (Ticket $t) => (int) $t->updates_count],
             ['heading' => 'จำนวนไฟล์แนบ', 'meaning' => 'จำนวนรูปหรือไฟล์ที่แนบกับ Ticket', 'value' => fn (Ticket $t) => (int) $t->attachments_count],
             ['heading' => 'แก้ไขล่าสุดเมื่อ', 'meaning' => 'วันเวลาล่าสุดที่ข้อมูล Ticket มีการเปลี่ยนแปลง', 'format' => CellDate::DATETIME_FORMAT, 'value' => fn (Ticket $t) => CellDate::dateTime($t->updated_at)],
         ];

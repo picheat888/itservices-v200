@@ -261,7 +261,7 @@ class EmployeeDirectoryReportTest extends TestCase
             $sheet = $this->rowsSheet($export);
             $row = $sheet->map($export->rows->first());
 
-            return array_map(fn (object $s) => $s->title(), $export->sheets()) === ['สรุป', 'ข้อมูลดิบ', 'คำอธิบายคอลัมน์']
+            return array_map(fn (object $s) => $s->title(), $export->sheets()) === ['Summary', 'Data']
                 && $sheet->headings() === self::SHEET_HEADINGS
                 && $row[0] === '007120'
                 && $row[1] === null && $row[2] === null

@@ -405,7 +405,7 @@ class RequestOverviewReportTest extends TestCase
             $cell = fn (ServiceRequest $r, string $heading) => $rows->map($byReference[$r->reference])[array_search($heading, $headings, true)];
             $cancel = fn (ServiceRequest $r) => [$cell($r, 'ผู้ยกเลิก'), $cell($r, 'เหตุผลที่ยกเลิก')];
 
-            return count($sheets) === 8
+            return count($sheets) === 7
                 && in_array('คอมพิวเตอร์', $rows->map($byReference[$this->r['done']->reference]), true)
                 && $cancel($this->r['cancel_reason']) === ['Somchai', 'ไม่ต้องใช้แล้ว']
                 && $cancel($this->r['cancel_plain']) === [null, null]

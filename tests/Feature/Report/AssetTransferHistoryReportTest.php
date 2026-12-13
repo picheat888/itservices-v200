@@ -336,7 +336,7 @@ class AssetTransferHistoryReportTest extends TestCase
 
             $move = $moves->array()[0];
 
-            return count($sheets) === 10
+            return count($sheets) === 9
                 && $this->excelDate($move[0]) === '2026-07-15 09:00'
                 && array_slice($move, 1) === ['A6', $brand, 'Latitude 5440', 'Floor 1', 'Floor 2', null, 'IT Team']
                 && $moves->headings() === ['วันที่', 'รหัสทรัพย์สิน', 'ยี่ห้อ', 'รุ่น', 'จาก', 'ไปยัง', 'เหตุผล', 'ผู้ดำเนินการ']

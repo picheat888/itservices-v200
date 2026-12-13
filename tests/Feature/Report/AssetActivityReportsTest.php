@@ -265,7 +265,7 @@ class AssetActivityReportsTest extends TestCase
             return $titles === ['ตามแผนก', 'ทรัพย์สินในคลัง (พร้อมส่งมอบ)', 'ทรัพย์สินในส่วนกลาง', 'ตัดจำหน่าย']
                 && $warehouseRows === [['Main store', 1, 1, 0]]
                 && $export->sheets()[4]->array()[0][5] === 'Broken'
-                && count($export->sheets()) === 7;
+                && count($export->sheets()) === 6;
         });
     }
 

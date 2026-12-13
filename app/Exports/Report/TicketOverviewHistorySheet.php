@@ -19,14 +19,14 @@ use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * "ประวัติ" sheet: one line per thing that happened on a ticket (opened, taken, noted, handed
+ * "History" sheet: one line per thing that happened on a ticket (opened, taken, noted, handed
  * over, closed …), grouped by ticket in the workbook's order and oldest first within each —
  * built by App\Services\Report\TicketHistory. Columns are declared once in columns(), which
- * TicketOverviewGlossarySheet also reads.
+ * the column list on the Summary sheet also reads.
  */
 class TicketOverviewHistorySheet implements FromCollection, ShouldAutoSize, WithColumnFormatting, WithColumnWidths, WithEvents, WithHeadings, WithMapping, WithStyles, WithTitle
 {
-    public const TITLE = 'ประวัติ';
+    public const TITLE = 'History';
 
     /** @param Collection<int, array{ticket_no: string, at: ?CarbonInterface, event: string, actor: ?string, detail: ?string}> $events */
     public function __construct(private Collection $events) {}
@@ -37,7 +37,7 @@ class TicketOverviewHistorySheet implements FromCollection, ShouldAutoSize, With
     public static function columns(): array
     {
         return [
-            ['heading' => 'เลขที่ Ticket', 'meaning' => 'Ticket ที่เหตุการณ์นี้เกิดขึ้น ตรงกับคอลัมน์เดียวกันในชีต "ข้อมูลดิบ"', 'value' => fn (array $e) => $e['ticket_no']],
+            ['heading' => 'เลขที่ Ticket', 'meaning' => 'Ticket ที่เหตุการณ์นี้เกิดขึ้น ตรงกับคอลัมน์เดียวกันในชีต "'.TicketOverviewRawSheet::TITLE.'"', 'value' => fn (array $e) => $e['ticket_no']],
             ['heading' => 'วันเวลา', 'meaning' => 'เวลาที่เกิดเหตุการณ์', 'format' => CellDate::DATETIME_FORMAT, 'value' => fn (array $e) => CellDate::dateTime($e['at'])],
             ['heading' => 'เหตุการณ์', 'meaning' => 'สิ่งที่เกิดขึ้น: เปิด Ticket, รับเคส, มอบหมายงาน, บันทึกความคืบหน้า, ส่งต่องาน, เปลี่ยนลักษณะงาน, แก้ไขข้อมูล, แนบ/ลบไฟล์, ปิดเคส, ยกเลิกเคส', 'value' => fn (array $e) => $e['event']],
             ['heading' => 'ผู้ทำรายการ', 'meaning' => 'ผู้ที่ทำเหตุการณ์นี้ ("ระบบ" = ระบบทำให้อัตโนมัติ)', 'value' => fn (array $e) => $e['actor']],

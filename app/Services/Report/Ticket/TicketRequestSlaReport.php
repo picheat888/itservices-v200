@@ -118,7 +118,7 @@ class TicketRequestSlaReport extends TabularReport
             ReportColumn::enum('close_sla', 'ปิดทัน SLA', fn (Ticket $t) => self::closeState($t), self::SLA_KEYS, self::SLA_TH)
                 ->withNote(fn (Ticket $t) => self::closeState($t) === null ? null : TicketSlaTargetText::closeValue($t), fn (Ticket $t) => self::closeState($t) === null ? null : TicketSlaTargetText::close($t)),
             ReportColumn::number('fix_hours', 'เวลาปิดเคส (ชม.)', fn (Ticket $t) => $t->status === TicketStatus::Completed ? TicketMetrics::resolveHours($t) : null, 1),
-            // The Excel sheet only ("ข้อมูลดิบ") — every field for working the cases over in a spreadsheet.
+            // The Excel sheet only ("Data") — every field for working the cases over in a spreadsheet.
             ReportColumn::text('subject', 'เรื่อง', fn (Ticket $t) => $t->subject)->sheetOnly(),
             ReportColumn::text('description', 'รายละเอียด', fn (Ticket $t) => $t->description === null ? null : trim($t->description))->sheetOnly(),
             ReportColumn::enum('category', 'หมวด', fn (Ticket $t) => $t->category, [], self::categoryTh())->sheetOnly(),
