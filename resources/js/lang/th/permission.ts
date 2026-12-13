@@ -319,7 +319,7 @@ export const permission: Dict = {
     'perm_act_stock.fulfill': 'จ่ายของ',
     'perm_act_employees.view': 'พนักงาน',
     'perm_act_employees.add': 'เพิ่มพนักงาน',
-    'perm_act_employees.import': 'นำเข้าข้อมูลพนักงาน (CSV)',
+    'perm_act_employees.import': 'นำเข้าข้อมูลพนักงาน (Excel)',
     'perm_act_employees.edit': 'แก้ไขข้อมูลพนักงาน',
     'perm_act_employees.reset_password': 'รีเซ็ตรหัสผ่าน',
     'perm_act_employees.resign': 'บันทึกการลาออก',

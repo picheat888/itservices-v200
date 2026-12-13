@@ -247,6 +247,21 @@ function withDuplicateFlags(rows: CheckedEmployeeRow[], accountsAllowed: boolean
  * Rows with the user's edits applied. An edited cell drops the issues the server gave it and gets the page-side check
  * instead; a cell typed back to the value the server checked keeps them. The input rows are not changed.
  */
+/** Manager problems the server judges across rows; they hold only while every row's code and manager are as judged. */
+const CROSS_ROW_REPORTING = ['report_to_loop', 'report_to_not_found'];
+
+/** Every row's code and manager in one string, to tell whether the file's reporting lines moved. */
+function reportingPicture(rows: CheckedEmployeeRow[]): string {
+    return rows
+        .map((row) => `${row.line}:${(row.values.employee_code ?? '').toUpperCase()}>${(row.values.report_to_employee_code ?? '').toUpperCase()}`)
+        .join('|');
+}
+
+function withoutCrossRowReporting(row: CheckedEmployeeRow): CheckedEmployeeRow {
+    if (!row.issues.some((issue) => CROSS_ROW_REPORTING.includes(issue.code))) return row;
+    return { ...row, issues: row.issues.filter((issue) => !CROSS_ROW_REPORTING.includes(issue.code)) };
+}
+
 export function rowsWithEdits(
     rows: CheckedEmployeeRow[],
     edits: RowEdits,
@@ -281,23 +296,27 @@ export function rowsWithEdits(
         }
         return { ...row, issues };
     });
-    return withDuplicateFlags(judged, accountsAllowed);
+    // A moved code or manager anywhere drops the loop and missing-manager flags; the import re-checks them
+    const settled = reportingPicture(rows) === reportingPicture(applied) ? judged : judged.map(withoutCrossRowReporting);
+    return withDuplicateFlags(settled, accountsAllowed);
 }
 
-/** What the server refused per sheet line: its issues and the values that were sent when it refused. */
-export type ServerIssueOverlay = Record<number, { issues: EmployeeImportIssue[]; sent: CheckedEmployeeValues }>;
+/** What the server refused per sheet line: its issues, the values that were sent, and every row's code and manager then. */
+export type ServerIssueOverlay = Record<number, { issues: EmployeeImportIssue[]; sent: CheckedEmployeeValues; reporting: string }>;
 
 /**
  * Rows with the server's issues laid over them. An issue stays on its cell until that cell's value differs from the
- * one sent, because the page-side checks cannot produce username_taken, exists or report_to_loop. A row the overlay
- * does not change keeps its identity.
+ * one sent, because the page-side checks cannot produce username_taken, exists or report_to_loop; a loop or missing
+ * manager also goes once any code or manager in the file moves. A row the overlay does not change keeps its identity.
  */
 export function withServerIssues(rows: CheckedEmployeeRow[], overlay: ServerIssueOverlay): CheckedEmployeeRow[] {
+    let picture: string | undefined;
     return rows.map((row) => {
         const refused = overlay[row.line];
         if (!refused) return row;
         const kept = refused.issues.filter((issue) => {
             const column = issue.column as EmployeeImportColumnKey;
+            if (CROSS_ROW_REPORTING.includes(issue.code) && (picture ??= reportingPicture(rows)) !== refused.reporting) return false;
             return (
                 valueOf(row.values, column) === valueOf(refused.sent, column) &&
                 !row.issues.some((own) => own.code === issue.code && own.column === issue.column)
@@ -310,9 +329,10 @@ export function withServerIssues(rows: CheckedEmployeeRow[], overlay: ServerIssu
 /** The overlay for a refused import: the server's issues per sheet line with the values sent for that line. Lines no longer in the rows are dropped. */
 export function overlayFromRefusal(lines: { row: number; issues: EmployeeImportIssue[] }[], rows: CheckedEmployeeRow[]): ServerIssueOverlay {
     const overlay: ServerIssueOverlay = {};
+    const reporting = reportingPicture(rows);
     for (const { row: line, issues } of lines) {
         const sent = rows.find((r) => r.line === line)?.values;
-        if (sent) overlay[line] = { issues, sent };
+        if (sent) overlay[line] = { issues, sent, reporting };
     }
     return overlay;
 }

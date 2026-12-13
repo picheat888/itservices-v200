@@ -38,12 +38,15 @@ async function askOnce(guard: NavigationGuard, onDiscard: () => void) {
     if (discard) onDiscard();
 }
 
-/** While `active`, leaving the page (or changing one of `watchParams`) asks with the discard words first; `title` replaces their title. */
-export function useNavigationGuard(active: boolean, watchParams: readonly string[] = [], title?: string) {
+/**
+ * While `active`, leaving the page (or changing one of `watchParams`) asks with the discard words first; `title` replaces their title.
+ * `ask` replaces the whole prompt: it resolves true to let the move go on.
+ */
+export function useNavigationGuard(active: boolean, watchParams: readonly string[] = [], title?: string, ask?: () => Promise<boolean>) {
     const confirm = useConfirm();
     const t = useT();
     const askRef = useRef(() => confirm(discardConfirmOptions(t, title)));
-    askRef.current = () => confirm(discardConfirmOptions(t, title));
+    askRef.current = ask ?? (() => confirm(discardConfirmOptions(t, title)));
     const watchKey = watchParams.join('&');
 
     useEffect(() => {

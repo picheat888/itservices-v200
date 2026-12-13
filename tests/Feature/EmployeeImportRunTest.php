@@ -7,6 +7,8 @@ namespace Tests\Feature;
 use App\Enums\Employee\EmployeeStatus;
 use App\Models\AuditLog;
 use App\Models\Employee\Employee;
+use App\Models\Permission\GroupRole;
+use App\Models\Settings\AppSetting;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -198,6 +200,24 @@ class EmployeeImportRunTest extends TestCase
         foreach ($response->json('data.accounts') as $account) {
             $this->assertStringNotContainsString($account['password'], $logged);
         }
+    }
+
+    public function test_a_legacy_super_default_group_gets_no_one_and_no_login(): void
+    {
+        $superGroup = GroupRole::create(['name' => 'Administrators', 'role' => 'super']);
+        AppSetting::put('default_employee_group_id', (string) $superGroup->id);
+        $importer = $this->importer('employees.set_credentials');
+
+        $preview = $this->previewOf($importer, $this->row(['username' => 'cora_c']))->assertOk();
+        $this->assertSame('no_default_group', $preview->json('data.meta.accounts.refusal'));
+        $payload = $this->payloadFrom($preview);
+        $payload[0]['username'] = 'cora_c';
+        $response = $this->actingAs($importer)->postJson('/api/employees/import', ['rows' => $payload])->assertOk();
+
+        $this->assertSame(1, $response->json('data.imported'));
+        $this->assertSame([], $response->json('data.accounts'));
+        $this->assertSame(0, $superGroup->employees()->count());
+        $this->assertFalse(User::where('username', 'cora_c')->exists());
     }
 
     public function test_without_set_credentials_usernames_are_ignored_even_when_sent(): void

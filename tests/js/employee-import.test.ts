@@ -4,7 +4,9 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { employee as en } from '../../resources/js/lang/en/employee.ts';
+import { permission as enPermission } from '../../resources/js/lang/en/permission.ts';
 import { employee as th } from '../../resources/js/lang/th/employee.ts';
+import { permission as thPermission } from '../../resources/js/lang/th/permission.ts';
 import type {
     CheckedEmployeeRow,
     CheckedEmployeeValues,
@@ -537,7 +539,8 @@ test('the done screen copies a row, copies all, and downloads a .csv; its table 
 
 test('closing with passwords not yet copied or downloaded asks first', () => {
     const dialog = read(DIALOG);
-    assert.match(dialog, /confirm\(\{\s*variant: 'warn',\s*title: t\('emp_import_close_title'\)/);
+    assert.match(dialog, /variant: 'warn',\s*title: t\('emp_import_close_title'\)/);
+    assert.match(dialog, /await confirm\(closeOptions\(unsaved\)\)/);
     assert.match(dialog, /onShowImported=\{\(\) => leave\(onShowImported\)\}/);
     assert.match(dialog, /!next && !run\.isPending && requestClose\(\)/);
 });
@@ -604,4 +607,66 @@ test('summary, done and close words exist in both languages', () => {
     for (const dict of [th, en]) {
         for (const key of keys) assert.ok(dict[key], key);
     }
+});
+
+test('a reporting loop or missing manager the server found clears once any code or manager in the file changes', () => {
+    const loop = (column: 'report_to_employee_code', value: string) => [{ code: 'report_to_loop', column, value }];
+    const rows = [
+        row(2, { employee_code: 'A1', report_to_employee_code: 'B1' }, loop('report_to_employee_code', 'B1')),
+        row(3, { employee_code: 'B1', report_to_employee_code: 'A1' }, loop('report_to_employee_code', 'A1')),
+    ];
+    const untouched = rowsWithEdits(rows, { 2: { first_name: 'Anan' } }, options, false);
+    assert.deepEqual(codes(untouched[1].issues), ['report_to_loop:report_to_employee_code']);
+
+    const repointed = rowsWithEdits(rows, { 2: { report_to_employee_code: 'EMP-1005' } }, options, false);
+    assert.deepEqual(codes(repointed[0].issues), []);
+    assert.deepEqual(codes(repointed[1].issues), []);
+
+    const missing = [
+        row(2, { report_to_employee_code: 'C9' }, [{ code: 'report_to_not_found', column: 'report_to_employee_code', value: 'C9' }]),
+        row(3, { employee_code: 'C8' }),
+    ];
+    const recoded = rowsWithEdits(missing, { 3: { employee_code: 'C9' } }, options, false);
+    assert.deepEqual(codes(recoded[0].issues), []);
+});
+
+test('a reporting loop from a refused import clears on every row once a manager changes', () => {
+    const rows = [row(2, { employee_code: 'A1', report_to_employee_code: 'B1' }), row(3, { employee_code: 'B1', report_to_employee_code: 'A1' })];
+    const overlay = overlayFromRefusal(
+        [
+            { row: 2, issues: [{ code: 'report_to_loop', column: 'report_to_employee_code', value: 'B1' }] },
+            { row: 3, issues: [{ code: 'report_to_loop', column: 'report_to_employee_code', value: 'A1' }] },
+        ],
+        rows,
+    );
+    assert.deepEqual(codes(withServerIssues(rows, overlay)[1].issues), ['report_to_loop:report_to_employee_code']);
+
+    const fixed = withServerIssues(rowsWithEdits(rows, { 2: { report_to_employee_code: 'EMP-1005' } }, options, false), overlay);
+    assert.deepEqual(codes(fixed[0].issues), []);
+    assert.deepEqual(codes(fixed[1].issues), []);
+});
+
+test('back, swipe-back, a link or reload asks before the passwords are lost, and waits while the import runs', () => {
+    const dialog = read(DIALOG);
+    assert.match(
+        dialog,
+        /useNavigationGuard\(open && \(run\.isPending \|\| unsaved > 0\), \['dialog'\], undefined, run\.isPending \? waitForImport : askClose\)/,
+    );
+    assert.match(dialog, /addEventListener\('beforeunload', warn\)/);
+    assert.match(dialog, /hideCancel: true/);
+    assert.match(dialog, /useDiscardGuard\(open && state\.file !== null && state\.result === null && !run\.isPending\)/);
+    assert.match(dialog, /resetRun\(\);/);
+    const guard = read('shared/hooks/use-navigation-guard.ts');
+    assert.match(
+        guard,
+        /export function useNavigationGuard\(active: boolean, watchParams: readonly string\[\] = \[\], title\?: string, ask\?: \(\) => Promise<boolean>\)/,
+    );
+    for (const dict of [th, en]) {
+        for (const key of ['emp_import_wait_title', 'emp_import_wait_desc', 'emp_import_wait_ok']) assert.ok(dict[key], key);
+    }
+});
+
+test('no screen still says the employee import takes CSV', () => {
+    for (const dict of [th, en]) assert.doesNotMatch(dict.emp_empty_directory_hint, /CSV/);
+    for (const dict of [thPermission, enPermission]) assert.doesNotMatch(dict['perm_act_employees.import'], /CSV/);
 });

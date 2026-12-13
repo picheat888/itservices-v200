@@ -23,8 +23,8 @@ test('both guards pass the title on, the close guard to its Back/link guard too'
     assert.match(close, /useNavigationGuard\(isDirty, \[\.\.\.MODAL_PARAMS, \.\.\.extraWatch\], title\);/);
     assert.match(close, /confirm\(discardConfirmOptions\(t, title\)\)/);
     const nav = read('shared/hooks/use-navigation-guard.ts');
-    assert.match(nav, /export function useNavigationGuard\(active: boolean, watchParams: readonly string\[\] = \[\], title\?: string\)/);
-    assert.match(nav, /askRef\.current = \(\) => confirm\(discardConfirmOptions\(t, title\)\);/);
+    assert.match(nav, /export function useNavigationGuard\(active: boolean, watchParams: readonly string\[\] = \[\], title\?: string, ask\?: \(\) => Promise<boolean>\)/);
+    assert.match(nav, /askRef\.current = ask \?\? \(\(\) => confirm\(discardConfirmOptions\(t, title\)\)\);/);
 });
 
 test('the permissions page asks with its own title on a role switch, a tab switch and a page leave', () => {

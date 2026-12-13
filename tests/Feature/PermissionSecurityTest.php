@@ -228,6 +228,7 @@ class PermissionSecurityTest extends TestCase
 
     public function test_csv_import_ignores_a_legacy_super_default_group(): void
     {
+        $this->markTestSkipped('CSV import removed: moved to EmployeeImportRunTest::test_a_legacy_super_default_group_gets_no_one_and_no_login (.xlsx). Delete once approved.');
         $superGroup = GroupRole::create(['name' => 'Administrators', 'role' => 'super']);
         AppSetting::put('default_employee_group_id', (string) $superGroup->id);
         $department = Department::create(['code' => 'DEP-0003', 'tag' => 'IT', 'name' => 'Information Technology']);

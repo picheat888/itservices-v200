@@ -324,7 +324,7 @@ export const permission: Dict = {
     'perm_act_stock.fulfill': 'Fulfill',
     'perm_act_employees.view': 'Employee',
     'perm_act_employees.add': 'Add employee',
-    'perm_act_employees.import': 'Import employees (CSV)',
+    'perm_act_employees.import': 'Import employees (Excel)',
     'perm_act_employees.edit': 'Edit employee',
     'perm_act_employees.reset_password': 'Reset password',
     'perm_act_employees.resign': 'Record resignation',

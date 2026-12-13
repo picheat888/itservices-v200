@@ -6,13 +6,14 @@ import { FormErrorBanner } from '@/shared/components/field';
 import { ImportStepper } from '@/shared/components/import-stepper';
 import { useDialogParam } from '@/shared/hooks/use-dialog-param';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
+import { useNavigationGuard } from '@/shared/hooks/use-navigation-guard';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { serverFailureText, serverMessage } from '@/shared/lib/api-errors';
 import { fillWords } from '@/shared/lib/fill-words';
 import { httpStatus, isServerFailure } from '@/shared/lib/http-errors';
 import { reasonWords } from '@/shared/lib/reason-words';
 import { Button } from '@/shared/ui/button';
-import { useConfirm } from '@/shared/ui/confirm-dialog';
+import { useConfirm, type ConfirmOptions } from '@/shared/ui/confirm-dialog';
 import { Dialog, DialogContent, DialogFooterBar, focusDialogContentClass } from '@/shared/ui/dialog';
 import { ChevronLeft, ChevronRight, Import } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -114,6 +115,7 @@ export function EmployeeImportDialog({ open, onClose, onShowImported }: DialogPr
     const confirm = useConfirm();
     const { preview: previewFile, run, downloadTemplate } = useEmployeeImport();
     const resetPreview = previewFile.reset;
+    const resetRun = run.reset;
     const [state, dispatch] = useReducer(reducer, INITIAL);
     const [refusal, setRefusal] = useState<string | null>(null);
     const [runRefusal, setRunRefusal] = useState<{ message: string; key: number } | null>(null);
@@ -132,7 +134,8 @@ export function EmployeeImportDialog({ open, onClose, onShowImported }: DialogPr
         pickToken.current += 1;
         justOpened.current = true;
         resetPreview();
-    }, [open, resetPreview]);
+        resetRun();
+    }, [open, resetPreview, resetRun]);
 
     const { step } = state;
     const accountsAllowed = state.preview?.meta.accounts.refusal === null;
@@ -146,7 +149,39 @@ export function EmployeeImportDialog({ open, onClose, onShowImported }: DialogPr
     const wizard: WizardState = { file: state.file, rows };
     const busy = previewFile.isPending || run.isPending;
     const hasEdits = Object.keys(state.edits).length > 0;
-    const guardClose = useDiscardGuard(open && state.file !== null && state.result === null);
+    const guardClose = useDiscardGuard(open && state.file !== null && state.result === null && !run.isPending);
+    // Accounts on the done screen whose passwords were not yet copied all or downloaded
+    const unsaved = state.result !== null && !state.saved ? state.result.accounts.length : 0;
+
+    const closeOptions = (count: number): ConfirmOptions => ({
+        variant: 'warn',
+        title: t('emp_import_close_title'),
+        description: fillWords(t('emp_import_close_desc'), { accounts: fmtN(count) }),
+        confirmText: t('emp_import_close_confirm'),
+        cancelText: t('emp_import_close_back'),
+    });
+    const askClose = () => confirm(closeOptions(unsaved));
+    // While the import runs, Back or a link only says to wait; the passwords arrive with the answer
+    const waitForImport = async () => {
+        await confirm({
+            variant: 'warn',
+            title: t('emp_import_wait_title'),
+            description: t('emp_import_wait_desc'),
+            confirmText: t('emp_import_wait_ok'),
+            hideCancel: true,
+        });
+        return false;
+    };
+    useNavigationGuard(open && (run.isPending || unsaved > 0), ['dialog'], undefined, run.isPending ? waitForImport : askClose);
+
+    // Reload or closing the tab gets the browser's own prompt too
+    const holdPage = open && (run.isPending || unsaved > 0);
+    useEffect(() => {
+        if (!holdPage) return;
+        const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+        window.addEventListener('beforeunload', warn);
+        return () => window.removeEventListener('beforeunload', warn);
+    }, [holdPage]);
 
     // Asks before edits from the check step are thrown away
     const confirmLoseEdits = async () =>
@@ -236,17 +271,7 @@ export function EmployeeImportDialog({ open, onClose, onShowImported }: DialogPr
 
     // Leaves the done screen; passwords not yet copied or downloaded are asked about first
     const leave = async (then?: () => void) => {
-        const unsaved = state.result !== null && state.result.accounts.length > 0 && !state.saved ? state.result.accounts.length : 0;
-        if (unsaved > 0) {
-            const sure = await confirm({
-                variant: 'warn',
-                title: t('emp_import_close_title'),
-                description: fillWords(t('emp_import_close_desc'), { accounts: fmtN(unsaved) }),
-                confirmText: t('emp_import_close_confirm'),
-                cancelText: t('emp_import_close_back'),
-            });
-            if (!sure) return;
-        }
+        if (unsaved > 0 && !(await confirm(closeOptions(unsaved)))) return;
         onClose();
         then?.();
     };
