@@ -26,6 +26,7 @@ use App\Services\Request\RequestNotificationService;
 use App\Support\DateDisplay;
 use App\Support\SearchTerms;
 use App\Support\SuperAdmins;
+use App\Support\TemporaryPassword;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -157,7 +158,7 @@ class EmployeeService
     /** Sets a new password (generated when none is given), signs the login out everywhere, returns it. */
     public function resetPassword(Employee $employee, ?string $password, bool $mustChangePassword): string
     {
-        $password = filled($password) ? $password : $this->generatePassword();
+        $password = filled($password) ? $password : TemporaryPassword::generate();
         $user = $employee->user;
         $user->forceFill([
             'password' => Hash::make($password),
@@ -169,21 +170,6 @@ class EmployeeService
         $user->signOutEverywhere();
 
         return $password;
-    }
-
-    /** A temporary password that meets the policy, without 0/O and 1/l/I. */
-    private function generatePassword(int $length = 14): string
-    {
-        $pools = ['abcdefghijkmnopqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!@#$%&*?'];
-        $combined = implode('', $pools);
-
-        $chars = array_map(fn (string $pool) => $pool[random_int(0, strlen($pool) - 1)], $pools);
-        while (count($chars) < $length) {
-            $chars[] = $combined[random_int(0, strlen($combined) - 1)];
-        }
-        shuffle($chars);
-
-        return implode('', $chars);
     }
 
     /**
