@@ -104,13 +104,15 @@ export function useAssetMutations() {
     /**
      * Refresh everything an asset change can touch. Returns the combined promise so a caller
      * that needs to stay busy until the screen agrees with the server can await it; callers
-     * that pass it as `onSuccess: invalidate` simply ignore the return value as before.
+     * that pass it as `onSuccess: invalidate` ignore the return value.
+     * `goneId` is an asset just deleted: its own read is left alone, as its drawer stays open under
+     * the confirm's tick and a read now answers 404, which shows "not found" over the drawer.
      */
-    const invalidate = () =>
+    const refresh = (goneId?: number) =>
         Promise.all([
             qc.invalidateQueries({ queryKey: ASSETS }),
             qc.invalidateQueries({ queryKey: ['assets-list'] }),
-            qc.invalidateQueries({ queryKey: ['asset'] }),
+            qc.invalidateQueries({ queryKey: ['asset'], predicate: (query) => goneId === undefined || query.queryKey[1] !== goneId }),
             qc.invalidateQueries({ queryKey: ['asset-contract'] }),
             qc.invalidateQueries({ queryKey: ['assets-mine'] }),
             qc.invalidateQueries({ queryKey: ['asset-transfers'] }),
@@ -119,6 +121,7 @@ export function useAssetMutations() {
             qc.invalidateQueries({ queryKey: ['dashboard-summary'] }),
             qc.invalidateQueries({ queryKey: SIDEBAR_BADGES_KEY }),
         ]);
+    const invalidate = () => refresh();
     return {
         create: useMutation({
             mutationFn: (p: AssetPayload) => assetApi.create(p),
@@ -135,7 +138,7 @@ export function useAssetMutations() {
             mutationFn: (id: number) => assetApi.remove(id),
             onSuccess: (_, id) => {
                 dropNew('assets', id);
-                return invalidate();
+                return refresh(id);
             },
         }),
         transfer: useMutation({
