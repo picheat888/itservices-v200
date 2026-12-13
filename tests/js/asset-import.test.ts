@@ -300,7 +300,11 @@ test('the dialog guards a chosen file and the stepper marks the current step', (
     const dialog = read('modules/asset/components/import/asset-import-dialog.tsx');
     assert.match(dialog, /useDiscardGuard\(/);
     assert.match(dialog, /focusDialogContentClass/);
-    assert.match(read('modules/asset/components/import/import-stepper.tsx'), /aria-current=\{[^}]*'step'[^}]*\}/);
+    const stepper = read('shared/components/import-stepper.tsx');
+    assert.match(stepper, /aria-current=\{[^}]*'step'[^}]*\}/);
+    assert.doesNotMatch(stepper, /@\/modules\//, 'shared code never reaches into a module');
+    assert.match(dialog, /from '@\/shared\/components\/import-stepper'/);
+    assert.match(dialog, /<ImportStepper[\s\S]*?label=\{t\('asset_import_title'\)\}/);
 });
 
 test('the kind step uses real radios in a fieldset', () => {

@@ -1,30 +1,33 @@
-// Stepper of the asset import dialog: finished steps go back with a click, the next ones wait, the current one is marked.
+// Stepper of the import dialogs (assets, employees): finished steps go back with a click, the next ones wait, the current one is marked.
 // After the import every step is ticked in green and none can be clicked.
-import { useT } from '@/lang';
 import { cn } from '@/shared/lib/utils';
 import { Check } from 'lucide-react';
-import type { StepId } from '../../lib/import-wizard';
 
-interface Props {
-    steps: StepId[];
-    current: StepId;
+export interface ImportStep<Id extends string> {
+    id: Id;
+    label: string;
+}
+
+interface Props<Id extends string> {
+    steps: ImportStep<Id>[];
+    current: Id;
     locked: boolean;
     /** The import ran: every step is ticked and none is clickable. */
     finished?: boolean;
-    onGo: (step: StepId) => void;
+    onGo: (step: Id) => void;
+    /** Accessible name of the step list, usually the dialog title. */
+    label: string;
 }
 
-export function ImportStepper({ steps, current, locked, finished = false, onGo }: Props) {
-    const t = useT();
-    const at = finished ? steps.length : steps.indexOf(current);
+export function ImportStepper<Id extends string>({ steps, current, locked, finished = false, onGo, label: listLabel }: Props<Id>) {
+    const at = finished ? steps.length : steps.findIndex((step) => step.id === current);
 
     return (
-        <nav aria-label={t('asset_import_title')} className="border-border/60 flex items-start border-b px-6 pb-4">
+        <nav aria-label={listLabel} className="border-border/60 flex items-start border-b px-6 pb-4">
             <ol className="flex w-full items-start">
-                {steps.map((step, i) => {
+                {steps.map(({ id: step, label }, i) => {
                     const active = i === at;
                     const done = i < at;
-                    const label = t(`asset_import_step_${step}`);
                     const mark = (
                         <>
                             <span

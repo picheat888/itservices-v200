@@ -3,6 +3,7 @@
 import { useT } from '@/lang';
 import { FocusDialogHeader } from '@/shared/components/dialog-header';
 import { FormErrorBanner } from '@/shared/components/field';
+import { ImportStepper } from '@/shared/components/import-stepper';
 import type { SearchOption } from '@/shared/components/searchable-select';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useDialogParam } from '@/shared/hooks/use-dialog-param';
@@ -38,7 +39,6 @@ import { ImportCheckStep, NEXT_BLOCKED_ID } from './import-check-step';
 import { ImportContractStep } from './import-contract-step';
 import { ImportDone } from './import-done';
 import { ImportKindStep } from './import-kind-step';
-import { ImportStepper } from './import-stepper';
 import { ImportRunButton, ImportSummaryStep } from './import-summary-step';
 import { ImportUploadStep } from './import-upload-step';
 
@@ -321,7 +321,14 @@ export function AssetImportDialog({ open, onClose, onShowAwaiting, onShowImporte
                 />
 
                 {/* Stepper */}
-                <ImportStepper steps={steps} current={step} locked={busy || state.result !== null} finished={state.result !== null} onGo={goTo} />
+                <ImportStepper
+                    steps={steps.map((id) => ({ id, label: t(`asset_import_step_${id}`) }))}
+                    current={step}
+                    locked={busy || state.result !== null}
+                    finished={state.result !== null}
+                    onGo={goTo}
+                    label={t('asset_import_title')}
+                />
 
                 {/* Body, top-aligned */}
                 <div ref={body} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-6">
