@@ -1,12 +1,14 @@
 // Employee import dialog: holds the wizard state and shows one step at a time (upload, check and fix, review and import).
-// Open state lives in the URL as ?dialog=import; a chosen file is guarded against an accidental close.
+// Open state lives in the URL as ?dialog=import; a chosen file, and passwords not yet saved, are guarded against an accidental close.
 import { useT } from '@/lang';
 import { FocusDialogHeader } from '@/shared/components/dialog-header';
+import { FormErrorBanner } from '@/shared/components/field';
 import { ImportStepper } from '@/shared/components/import-stepper';
 import { useDialogParam } from '@/shared/hooks/use-dialog-param';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
-import { serverMessage } from '@/shared/lib/api-errors';
+import { serverFailureText, serverMessage } from '@/shared/lib/api-errors';
+import { fillWords } from '@/shared/lib/fill-words';
 import { httpStatus, isServerFailure } from '@/shared/lib/http-errors';
 import { reasonWords } from '@/shared/lib/reason-words';
 import { Button } from '@/shared/ui/button';
@@ -14,12 +16,22 @@ import { useConfirm } from '@/shared/ui/confirm-dialog';
 import { Dialog, DialogContent, DialogFooterBar, focusDialogContentClass } from '@/shared/ui/dialog';
 import { ChevronLeft, ChevronRight, Import } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import type { EmployeeImportPreview } from '../../api/employeeImportApi';
+import type { EmployeeImportIssue, EmployeeImportPreview, EmployeeImportResult } from '../../api/employeeImportApi';
 import { useEmployeeImport } from '../../hooks/use-employee-import';
 import type { EmployeeImportColumnKey } from '../../lib/import-columns';
-import { rowsWithEdits, withServerIssues, type CellEdit, type RowEdits, type ServerIssueOverlay } from '../../lib/import-rows';
-import { canLeaveStep, IMPORT_STEPS, type StepId, type WizardState } from '../../lib/import-wizard';
+import {
+    importRunPayload,
+    overlayFromRefusal,
+    rowsWithEdits,
+    withServerIssues,
+    type CellEdit,
+    type RowEdits,
+    type ServerIssueOverlay,
+} from '../../lib/import-rows';
+import { canLeaveStep, IMPORT_STEPS, stepAfterRefusal, type StepId, type WizardState } from '../../lib/import-wizard';
 import { ImportCheckStep, NEXT_BLOCKED_ID } from './import-check-step';
+import { ImportDone } from './import-done';
+import { ImportRunButton, ImportSummaryStep } from './import-summary-step';
 import { ImportUploadStep } from './import-upload-step';
 
 interface State {
@@ -30,6 +42,10 @@ interface State {
     edits: RowEdits;
     /** What the server refused per line; shown on the cells until they change. */
     serverIssues: ServerIssueOverlay;
+    /** The finished import with the new logins' temporary passwords; held here only, until the dialog has closed. */
+    result: EmployeeImportResult | null;
+    /** The passwords were copied all at once or downloaded. */
+    saved: boolean;
 }
 
 type Action =
@@ -38,12 +54,15 @@ type Action =
     | { type: 'clearFile' }
     | { type: 'previewed'; preview: EmployeeImportPreview }
     | { type: 'edit'; line: number; column: EmployeeImportColumnKey; value: CellEdit }
+    | { type: 'refused'; step: StepId; overlay: ServerIssueOverlay | null }
+    | { type: 'done'; result: EmployeeImportResult }
+    | { type: 'saved' }
     | { type: 'go'; step: StepId };
 
 /** Same limit as the server: a bigger file is refused without sending it. */
 const MAX_FILE_BYTES = 5120 * 1024;
 
-const INITIAL: State = { step: 'upload', file: null, preview: null, edits: {}, serverIssues: {} };
+const INITIAL: State = { step: 'upload', file: null, preview: null, edits: {}, serverIssues: {}, result: null, saved: false };
 
 function reducer(state: State, action: Action): State {
     switch (action.type) {
@@ -58,6 +77,12 @@ function reducer(state: State, action: Action): State {
         // Only the edited row gets a new object, so the other rows keep their place
         case 'edit':
             return { ...state, edits: { ...state.edits, [action.line]: { ...state.edits[action.line], [action.column]: action.value } } };
+        case 'refused':
+            return { ...state, step: action.step, serverIssues: action.overlay ?? state.serverIssues };
+        case 'done':
+            return { ...state, result: action.result };
+        case 'saved':
+            return { ...state, saved: true };
         case 'go':
             return { ...state, step: action.step };
     }
@@ -72,16 +97,26 @@ export function useEmployeeImportDialog() {
 interface DialogProps {
     open: boolean;
     onClose: () => void;
+    /** After the dialog has closed: list the new rows on top. */
+    onShowImported: () => void;
 }
 
-export function EmployeeImportDialog({ open, onClose }: DialogProps) {
+// The refusal code and, for import_rows_invalid, the problems per line
+function refusalBody(error: unknown): { code: string; lines: { row: number; issues: EmployeeImportIssue[] }[] } {
+    const data = (error as { response?: { data?: { message?: unknown; errors?: unknown } } })?.response?.data;
+    const lines = Array.isArray(data?.errors) ? (data.errors as { row: number; issues: EmployeeImportIssue[] }[]) : [];
+    return { code: typeof data?.message === 'string' ? data.message : '', lines };
+}
+
+export function EmployeeImportDialog({ open, onClose, onShowImported }: DialogProps) {
     const t = useT();
     const fmtN = useNumberFormat();
     const confirm = useConfirm();
-    const { preview: previewFile, downloadTemplate } = useEmployeeImport();
+    const { preview: previewFile, run, downloadTemplate } = useEmployeeImport();
     const resetPreview = previewFile.reset;
     const [state, dispatch] = useReducer(reducer, INITIAL);
     const [refusal, setRefusal] = useState<string | null>(null);
+    const [runRefusal, setRunRefusal] = useState<{ message: string; key: number } | null>(null);
     const body = useRef<HTMLDivElement>(null);
     // Answers of a file that was replaced or removed meanwhile are dropped
     const pickToken = useRef(0);
@@ -93,6 +128,7 @@ export function EmployeeImportDialog({ open, onClose }: DialogProps) {
         if (!open) return;
         dispatch({ type: 'reset' });
         setRefusal(null);
+        setRunRefusal(null);
         pickToken.current += 1;
         justOpened.current = true;
         resetPreview();
@@ -108,9 +144,9 @@ export function EmployeeImportDialog({ open, onClose }: DialogProps) {
         [state.preview, state.edits, state.serverIssues, accountsAllowed],
     );
     const wizard: WizardState = { file: state.file, rows };
-    const busy = previewFile.isPending;
+    const busy = previewFile.isPending || run.isPending;
     const hasEdits = Object.keys(state.edits).length > 0;
-    const guardClose = useDiscardGuard(open && state.file !== null);
+    const guardClose = useDiscardGuard(open && state.file !== null && state.result === null);
 
     // Asks before edits from the check step are thrown away
     const confirmLoseEdits = async () =>
@@ -161,13 +197,17 @@ export function EmployeeImportDialog({ open, onClose }: DialogProps) {
             return;
         }
         body.current?.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true });
-    }, [step]);
+    }, [step, state.result]);
 
     const editCell = useCallback((line: number, column: EmployeeImportColumnKey, value: CellEdit) => {
+        setRunRefusal(null);
         dispatch({ type: 'edit', line, column, value });
     }, []);
 
-    const goTo = (target: StepId) => dispatch({ type: 'go', step: target });
+    const goTo = (target: StepId) => {
+        setRunRefusal(null);
+        dispatch({ type: 'go', step: target });
+    };
     const goNext = () => {
         const next = IMPORT_STEPS[IMPORT_STEPS.indexOf(step) + 1];
         if (next) goTo(next);
@@ -177,10 +217,53 @@ export function EmployeeImportDialog({ open, onClose }: DialogProps) {
         if (before) goTo(before);
     };
 
+    // Runs the import; a refusal moves to the step that can fix it and says why above that step
+    const runImport = () => {
+        if (run.isPending) return;
+        setRunRefusal(null);
+        run.mutate(importRunPayload(rows, accountsAllowed), {
+            onSuccess: (result) => dispatch({ type: 'done', result }),
+            onError: (error) => {
+                const { code, lines } = refusalBody(error);
+                const overlay = code === 'import_rows_invalid' ? overlayFromRefusal(lines, rows) : null;
+                const message =
+                    httpStatus(error) === 403 ? t('emp_import_forbidden') : (serverMessage(error, t, 'emp_refusal_') ?? serverFailureText(error));
+                setRunRefusal({ message, key: Date.now() });
+                dispatch({ type: 'refused', step: stepAfterRefusal(code), overlay });
+            },
+        });
+    };
+
+    // Leaves the done screen; passwords not yet copied or downloaded are asked about first
+    const leave = async (then?: () => void) => {
+        const unsaved = state.result !== null && state.result.accounts.length > 0 && !state.saved ? state.result.accounts.length : 0;
+        if (unsaved > 0) {
+            const sure = await confirm({
+                variant: 'warn',
+                title: t('emp_import_close_title'),
+                description: fillWords(t('emp_import_close_desc'), { accounts: fmtN(unsaved) }),
+                confirmText: t('emp_import_close_confirm'),
+                cancelText: t('emp_import_close_back'),
+            });
+            if (!sure) return;
+        }
+        onClose();
+        then?.();
+    };
+
+    const requestClose = () => (state.result !== null ? void leave() : guardClose(onClose));
+
+    // Once the dialog has finished closing, the passwords leave memory
+    const forgetResult = () => {
+        dispatch({ type: 'reset' });
+        run.reset();
+    };
+
     return (
-        <Dialog open={open} onOpenChange={(next) => !next && guardClose(onClose)}>
+        <Dialog open={open} onOpenChange={(next) => !next && !run.isPending && requestClose()}>
             <DialogContent
                 className={focusDialogContentClass}
+                onCloseAutoFocus={forgetResult}
                 onOpenAutoFocus={(event) => {
                     event.preventDefault();
                     (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
@@ -199,19 +282,31 @@ export function EmployeeImportDialog({ open, onClose }: DialogProps) {
                 <ImportStepper
                     steps={IMPORT_STEPS.map((id) => ({ id, label: t(`emp_import_step_${id}`) }))}
                     current={step}
-                    locked={busy}
+                    locked={busy || state.result !== null}
+                    finished={state.result !== null}
                     onGo={goTo}
                     label={t('emp_import_title')}
                 />
 
                 {/* Body, top-aligned */}
                 <div ref={body} className="flex min-h-0 flex-1 scroll-py-2 flex-col overflow-y-auto px-6 py-6">
+                    {runRefusal && (
+                        <FormErrorBanner
+                            message={runRefusal.message}
+                            shakeKey={runRefusal.key}
+                            className="mx-auto mb-4 w-full max-w-[760px] shrink-0"
+                        />
+                    )}
                     {renderStep()}
                 </div>
 
                 {/* Footer nav */}
-                <DialogFooterBar className="justify-between">
-                    {step === 'upload' ? (
+                <DialogFooterBar className={state.result ? 'justify-end' : 'justify-between'}>
+                    {state.result ? (
+                        <Button type="button" onClick={() => void leave()}>
+                            {t('emp_import_done_close')}
+                        </Button>
+                    ) : step === 'upload' ? (
                         <Button type="button" variant="outline" onClick={() => guardClose(onClose)}>
                             {t('cancel')}
                         </Button>
@@ -221,17 +316,20 @@ export function EmployeeImportDialog({ open, onClose }: DialogProps) {
                             {t('emp_import_back')}
                         </Button>
                     )}
-                    {step !== 'summary' && (
-                        <Button
-                            type="button"
-                            disabled={busy || !canLeaveStep(step, wizard)}
-                            aria-describedby={step === 'check' && !canLeaveStep(step, wizard) ? NEXT_BLOCKED_ID : undefined}
-                            onClick={goNext}
-                        >
-                            {step === 'upload' ? t('emp_import_check_files') : t('emp_import_next')}
-                            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                        </Button>
-                    )}
+                    {!state.result &&
+                        (step === 'summary' ? (
+                            <ImportRunButton running={run.isPending} onRun={runImport} />
+                        ) : (
+                            <Button
+                                type="button"
+                                disabled={busy || !canLeaveStep(step, wizard)}
+                                aria-describedby={step === 'check' && !canLeaveStep(step, wizard) ? NEXT_BLOCKED_ID : undefined}
+                                onClick={goNext}
+                            >
+                                {step === 'upload' ? t('emp_import_check_files') : t('emp_import_next')}
+                                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                            </Button>
+                        ))}
                 </DialogFooterBar>
             </DialogContent>
         </Dialog>
@@ -239,6 +337,8 @@ export function EmployeeImportDialog({ open, onClose }: DialogProps) {
 
     // Step switch
     function renderStep() {
+        if (state.result !== null)
+            return <ImportDone result={state.result} onSaved={() => dispatch({ type: 'saved' })} onShowImported={() => leave(onShowImported)} />;
         switch (step) {
             case 'upload':
                 return (
@@ -264,8 +364,17 @@ export function EmployeeImportDialog({ open, onClose }: DialogProps) {
                         onEdit={editCell}
                     />
                 );
-            default:
-                return null;
+            case 'summary':
+                return state.preview === null ? null : (
+                    <ImportSummaryStep
+                        fileName={state.file?.name ?? ''}
+                        rows={rows}
+                        options={state.preview.options}
+                        accountsRefusal={state.preview.meta.accounts.refusal}
+                        groupName={state.preview.meta.accounts.group}
+                        running={run.isPending}
+                    />
+                );
         }
     }
 }

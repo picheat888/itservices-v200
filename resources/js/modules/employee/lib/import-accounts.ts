@@ -20,3 +20,9 @@ export function accountsCsv(accounts: ImportedAccount[], headers: string[]): str
     const lines = [headers.map(csvCell).join(','), ...accounts.map((account) => FIELDS.map((field) => csvCell(account[field])).join(','))];
     return `\uFEFF${lines.join('\r\n')}`;
 }
+
+/** Name of the downloaded accounts file, dated by the user's own day. */
+export function accountsFileName(day: Date): string {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `employee-accounts-${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}.csv`;
+}

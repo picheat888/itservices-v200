@@ -11,7 +11,7 @@ import type {
     EmployeeImportIssue,
     EmployeeImportOptions,
 } from '../../resources/js/modules/employee/api/employeeImportApi.ts';
-import { accountsCsv, accountsTsv } from '../../resources/js/modules/employee/lib/import-accounts.ts';
+import { accountsCsv, accountsFileName, accountsTsv } from '../../resources/js/modules/employee/lib/import-accounts.ts';
 import { EMPLOYEE_IMPORT_COLUMNS } from '../../resources/js/modules/employee/lib/import-columns.ts';
 import {
     badRowCount,
@@ -501,4 +501,107 @@ test('the check step says why no login is made and offers both row filters', () 
     assert.match(dialog, /<ImportCheckStep/);
     assert.match(dialog, /aria-describedby=\{step === 'check' && !canLeaveStep\(step, wizard\) \? NEXT_BLOCKED_ID : undefined\}/);
     assert.match(dialog, /rowsWithEdits\(state\.preview\.rows, state\.edits, state\.preview\.options, accountsAllowed\)/);
+});
+
+test('the accounts file is named after the local day', () => {
+    assert.equal(accountsFileName(new Date(2026, 11, 3, 23, 59)), 'employee-accounts-2026-12-03.csv');
+    assert.equal(accountsFileName(new Date(2027, 0, 15, 0, 1)), 'employee-accounts-2027-01-15.csv');
+});
+
+test('the temporary passwords live only in the dialog and are forgotten once it has closed', () => {
+    const files = [
+        DIALOG,
+        'modules/employee/components/import/import-done.tsx',
+        'modules/employee/components/import/import-summary-step.tsx',
+        'modules/employee/hooks/use-employee-import.ts',
+    ];
+    for (const file of files) {
+        const source = read(file);
+        assert.doesNotMatch(source, /localStorage|sessionStorage|setQueryData/, file);
+    }
+    const dialog = read(DIALOG);
+    assert.match(dialog, /onCloseAutoFocus=\{forgetResult\}/);
+    assert.match(dialog, /const forgetResult = \(\) => \{[\s\S]*?dispatch\(\{ type: 'reset' \}\);[\s\S]*?run\.reset\(\);/);
+});
+
+test('the done screen copies a row, copies all, and downloads a .csv; its table scrolls inside', () => {
+    const done = read('modules/employee/components/import/import-done.tsx');
+    assert.match(done, /`Username: \$\{account\.username\}\\nPassword: \$\{account\.password\}`/);
+    assert.match(done, /aria-live="polite"/);
+    assert.match(done, /accountsTsv\(/);
+    assert.match(done, /downloadBlob\(new Blob\(\[accountsCsv\(/);
+    assert.match(done, /accountsFileName\(new Date\(\)\)/);
+    assert.match(done, /min-h-0 flex-1 overflow-auto/);
+    assert.match(done, /onClick=\{onShowImported\}/);
+});
+
+test('closing with passwords not yet copied or downloaded asks first', () => {
+    const dialog = read(DIALOG);
+    assert.match(dialog, /confirm\(\{\s*variant: 'warn',\s*title: t\('emp_import_close_title'\)/);
+    assert.match(dialog, /onShowImported=\{\(\) => leave\(onShowImported\)\}/);
+    assert.match(dialog, /!next && !run\.isPending && requestClose\(\)/);
+});
+
+test('a refused import goes back to the step that can fix it with the server problems on the cells', () => {
+    const dialog = read(DIALOG);
+    assert.match(dialog, /code === 'import_rows_invalid' \? overlayFromRefusal\(lines, rows\) : null/);
+    assert.match(dialog, /step: stepAfterRefusal\(code\)/);
+    assert.match(dialog, /importRunPayload\(rows, accountsAllowed\)/);
+});
+
+test('the import button locks the summary while it runs', () => {
+    const summary = read('modules/employee/components/import/import-summary-step.tsx');
+    assert.match(summary, /useSavingLock\(running\)/);
+    assert.match(summary, /loadingLabel=\{t\('emp_import_running'\)\}/);
+});
+
+test('show imported waits for the dialog to close, then lists the directory unfiltered in one URL write', () => {
+    const page = read('modules/employee/pages/index.tsx');
+    assert.match(page, /onShowImported=\{\(\) => setShowImportedNext\(true\)\}/);
+    assert.match(page, /if \(!showImportedNext \|\| importDialog\.open\) return;/);
+    assert.match(page, /clearListKeys\(next\);\s*next\.set\('tab', 'directory'\);/);
+});
+
+test('summary, done and close words exist in both languages', () => {
+    const keys = [
+        'emp_import_summary_heading',
+        'emp_import_summary_lead',
+        'emp_import_summary_status',
+        'emp_import_summary_minted',
+        'emp_import_summary_from_file',
+        'emp_import_summary_all_from_file',
+        'emp_import_summary_accounts',
+        'emp_import_summary_password_note',
+        'emp_import_summary_no_username',
+        'emp_import_summary_no_accounts',
+        'emp_import_summary_unset',
+        'emp_import_by_department',
+        'emp_import_by_position',
+        'emp_import_count',
+        'emp_import_total',
+        'emp_import_more',
+        'emp_import_run',
+        'emp_import_running',
+        'emp_import_done_title',
+        'emp_import_done_codes',
+        'emp_import_done_accounts',
+        'emp_import_copy_all',
+        'emp_import_copied',
+        'emp_import_copy_row',
+        'emp_import_download_csv',
+        'emp_import_done_once_note',
+        'emp_import_done_col_password',
+        'emp_import_done_no_username',
+        'emp_import_done_none_title',
+        'emp_import_done_none_sub',
+        'emp_import_done_show_imported',
+        'emp_import_done_close',
+        'emp_import_close_title',
+        'emp_import_close_desc',
+        'emp_import_close_back',
+        'emp_import_close_confirm',
+    ];
+    for (const dict of [th, en]) {
+        for (const key of keys) assert.ok(dict[key], key);
+    }
 });

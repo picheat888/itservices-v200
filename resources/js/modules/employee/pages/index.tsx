@@ -271,6 +271,19 @@ export default function EmployeesPage() {
 
     // The import dialog lives in ?dialog=import
     const importDialog = useEmployeeImportDialog();
+    // The import's done screen closes the dialog first (an async history pop), so listing the new rows waits until ?dialog= is gone
+    const [showImportedNext, setShowImportedNext] = useState(false);
+    useEffect(() => {
+        if (!showImportedNext || importDialog.open) return;
+        setShowImportedNext(false);
+        // The directory with no search or filter the new rows might not match, in one URL write
+        setSearchParams((sp) => {
+            const next = new URLSearchParams(sp);
+            clearListKeys(next);
+            next.set('tab', 'directory');
+            return next;
+        });
+    }, [showImportedNext, importDialog.open, setSearchParams]);
 
     // The add-employee drawer is URL-driven (?add=1) so a reload / shared link reopens it.
     const adding = searchParams.get('add') != null;
@@ -734,7 +747,11 @@ export default function EmployeesPage() {
                 employee={editEmp}
                 fresh={editOpen ? (editSource ?? null) : null}
             />
-            <EmployeeImportDialog open={canImport && importDialog.open} onClose={importDialog.closeImport} />
+            <EmployeeImportDialog
+                open={canImport && importDialog.open}
+                onClose={importDialog.closeImport}
+                onShowImported={() => setShowImportedNext(true)}
+            />
             {/* A dead ?view= link says so */}
             <RecordMissingDialog open={viewEmpMissing || editMissing} onClose={() => dialogs.close(['view', 'edit'])} />
             <EmployeeViewDrawer
