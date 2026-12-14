@@ -1,5 +1,5 @@
-// Table of the employee import's check step: one row per sheet row. Only cells with a problem and cells the user already
-// edited are inputs; the result column names the column to fix and jumps to it. Own table because DataTable has no row headers.
+// Table of the employee import's check step: one row per sheet row. Cells with a problem, cells the user already edited
+// and every start date are inputs; the result column names the column to fix and jumps to it. Own table because DataTable has no row headers.
 import { useT } from '@/lang';
 import { SearchableSelect, type SearchOption } from '@/shared/components/searchable-select';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
@@ -144,7 +144,8 @@ const CheckRow = memo(function CheckRow({ row, rowEdits, columns, allRows, optio
                 const edited = rowEdits !== undefined && column.key in rowEdits;
                 return (
                     <td key={column.key} className="px-3 py-2 align-top">
-                        {issues.length > 0 || edited ? (
+                        {/* The start date is always a calendar; other cells turn into inputs once they have a problem or an edit */}
+                        {issues.length > 0 || edited || column.editor === 'date' ? (
                             <EditableCell
                                 row={row}
                                 column={column}

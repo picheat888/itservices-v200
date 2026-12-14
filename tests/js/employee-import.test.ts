@@ -457,11 +457,11 @@ test('both languages carry the same employee import keys and no old CSV keys', (
     }
 });
 
-test('the check table pins the row and result columns and edits only cells with a problem or an edit', () => {
+test('the check table pins the row and result columns and turns cells with a problem or an edit into inputs', () => {
     const table = read('modules/employee/components/import/import-check-table.tsx');
     assert.match(table, /sticky left-0/);
     assert.match(table, /sticky left-16/);
-    assert.match(table, /issues\.length > 0 \|\| edited \?/);
+    assert.match(table, /issues\.length > 0 \|\| edited \|\|/);
     assert.match(table, /<Input\b/);
     assert.match(table, /<SearchableSelect\b/);
     assert.match(table, /<DateInput\b/);
@@ -683,4 +683,9 @@ test('every row needs a position, and a normal position needs its manager on the
 
 test('the column guide marks the position as always required', () => {
     assert.match(read('modules/employee/components/import/import-column-guide.tsx'), /position: 'always',/);
+});
+
+test('the start date is a calendar on every row, so a blank or right date can be set or changed too', () => {
+    const table = read('modules/employee/components/import/import-check-table.tsx');
+    assert.match(table, /issues\.length > 0 \|\| edited \|\| column\.editor === 'date' \?/);
 });
