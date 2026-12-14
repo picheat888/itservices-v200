@@ -158,7 +158,7 @@ class AssetImportTemplate
         $sheet->freezePane('A2');
         $protection = $sheet->getProtection();
         $protection->setSheet(true);
-        foreach (['setInsertRows', 'setDeleteRows', 'setSort', 'setAutoFilter', 'setFormatCells'] as $allow) {
+        foreach (['setInsertRows', 'setDeleteRows', 'setSort', 'setAutoFilter', 'setFormatCells', 'setFormatColumns', 'setFormatRows'] as $allow) {
             $protection->{$allow}(false);
         }
     }

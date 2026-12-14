@@ -148,6 +148,9 @@ class EmployeeImportTemplateTest extends TestCase
 
         $this->assertSame('A2', $sheet->getFreezePane());
         $this->assertTrue($sheet->getProtection()->getSheet());
+        $this->assertFalse($sheet->getProtection()->getFormatColumns(), 'column widths can be changed');
+        $this->assertFalse($sheet->getProtection()->getFormatRows(), 'row heights can be changed');
+        $this->assertNotFalse($sheet->getProtection()->getInsertColumns(), 'columns cannot be added');
         $this->assertSame('protected', $sheet->getStyle('A1')->getProtection()->getLocked());
         $this->assertSame('unprotected', $book->getCellXfByIndex($sheet->getColumnDimension('B')->getXfIndex())->getProtection()->getLocked());
     }

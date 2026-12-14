@@ -93,6 +93,9 @@ class AssetImportTemplateTest extends TestCase
         $this->assertFalse($protection->getSort());
         $this->assertFalse($protection->getAutoFilter());
         $this->assertFalse($protection->getFormatCells());
+        $this->assertFalse($protection->getFormatColumns(), 'column widths can be changed');
+        $this->assertFalse($protection->getFormatRows(), 'row heights can be changed');
+        $this->assertNotFalse($protection->getInsertColumns(), 'columns cannot be added');
         $this->assertSame('protected', $sheet->getStyle('A1')->getProtection()->getLocked());
         // Rows 2 and below take the column style, which is unlocked for every data column
         $book = $sheet->getParent();
