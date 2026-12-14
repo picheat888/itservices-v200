@@ -320,8 +320,8 @@ class EmployeeImportChecker
     }
 
     /**
-     * Rules that need the whole file or the database: required names, codes, emails, managers, the org chart a position
-     * needs, limits, phone format, usernames, the account limit and reporting loops.
+     * Rules that need the whole file or the database: required names and position, codes, emails, managers, the org
+     * chart a position needs, limits, phone format, usernames, the account limit and reporting loops.
      *
      * @param  list<array<string, mixed>>  $entries
      * @return list<array<string, mixed>>
@@ -350,7 +350,7 @@ class EmployeeImportChecker
             $this->codeRules($values['employee_code'], $known, $seen, $issues);
             $this->emailRules($values['email'], $known, $seen, $issues);
             $this->reportToRules($values, $known, $codesInFile, $issues);
-            $this->positionNeeds($values, $issues);
+            $this->orgChartRules($values, $issues);
             $this->limitRules($values, $issues);
             if ($accountsAllowed && $values['username'] !== null) {
                 $this->usernameRules($values['username'], $known, $seen, $issues);
@@ -515,32 +515,31 @@ class EmployeeImportChecker
     }
 
     /**
-     * As in the employee form, only a special position may skip department, section and manager.
-     * A column that already has an issue (a name not found) is not also reported missing.
+     * Every row needs a position. As in the employee form, only a special position may skip department, section and
+     * manager; each one missing is flagged on its own cell so it can be filled in the check step. A column that already
+     * has an issue (a name not found) is not also reported missing.
      *
      * @param  array<string, mixed>  $values
      * @param  list<array<string, mixed>>  $issues
      */
-    private function positionNeeds(array $values, array &$issues): void
+    private function orgChartRules(array $values, array &$issues): void
     {
-        $position = $values['position_id'] !== null ? $this->positions->get($values['position_id']) : null;
-        if ($position === null || $position->allow_special_position) {
+        $flagged = array_column($issues, 'column');
+        if ($values['position_id'] === null) {
+            if (! in_array('position', $flagged, true)) {
+                $issues[] = self::issue('required', 'position');
+            }
+
             return;
         }
 
-        $flagged = array_column($issues, 'column');
-        $missing = [];
-        if ($values['department_id'] === null && ! in_array('department', $flagged, true)) {
-            $missing[] = 'department';
+        if ($this->positions->get($values['position_id'])?->allow_special_position ?? true) {
+            return;
         }
-        if ($values['section_id'] === null && ! in_array('section', $flagged, true)) {
-            $missing[] = 'section';
-        }
-        if ($values['report_to_employee_code'] === null) {
-            $missing[] = 'report_to_employee_code';
-        }
-        if ($missing !== []) {
-            $issues[] = self::issue('position_needs', 'position', null, ['position' => $position->title, 'fields' => implode(', ', $missing)]);
+        foreach (['department' => 'department_id', 'section' => 'section_id', 'report_to_employee_code' => 'report_to_employee_code'] as $column => $field) {
+            if ($values[$field] === null && ! in_array($column, $flagged, true)) {
+                $issues[] = self::issue('required', $column);
+            }
         }
     }
 

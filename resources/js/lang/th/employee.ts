@@ -264,7 +264,6 @@ export const employee: Dict = {
     emp_import_issue_report_to_not_found: 'ไม่พบรหัสหัวหน้า {value} ในระบบหรือในไฟล์',
     emp_import_issue_report_to_resigned: 'หัวหน้า {value} ลาออกแล้ว เลือกคนที่ทำงานอยู่',
     emp_import_issue_report_to_loop: 'สายบังคับบัญชาวนกลับมาที่แถวนี้',
-    emp_import_issue_position_needs: 'ตำแหน่ง {position} ต้องมี{fields}',
     emp_import_issue_date_format: 'ไม่มีวันที่ {value} เลือกวันที่ใหม่',
     emp_import_issue_too_long: '{column}ยาวเกิน {max} ตัวอักษร',
     emp_import_issue_phone_format: 'เบอร์โทรไม่ถูกรูปแบบ ใช้แบบ 081-234-5678, +66 81 234 5678 หรือ 1305',

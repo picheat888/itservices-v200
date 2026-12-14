@@ -99,8 +99,7 @@ test('a section of another department and a normal position without a department
     assert.equal(edited[1].issues[0].department, 'Quality Control');
 
     const noDepartment = rowsWithEdits(rows, { 2: { department: null, section: null } }, options, true);
-    assert.deepEqual(codes(noDepartment[0].issues), ['position_needs:position']);
-    assert.equal(noDepartment[0].issues[0].fields, 'department, section');
+    assert.deepEqual(codes(noDepartment[0].issues), ['required:department', 'required:section']);
 
     const special = rowsWithEdits(rows, { 2: { department: null, section: null, position: 8, report_to_employee_code: '' } }, options, true);
     assert.deepEqual(special[0].issues, [], 'a special position may leave the org chart blank');
@@ -110,7 +109,7 @@ test('a new department drops the section that is not in it', () => {
     const edited = rowsWithEdits([row(2)], { 2: { department: 2 } }, options, true);
 
     assert.equal(edited[0].values.section_id, null);
-    assert.deepEqual(codes(edited[0].issues), ['position_needs:position']);
+    assert.deepEqual(codes(edited[0].issues), ['required:section']);
 });
 
 test('clearing a taken username drops its issue and the bad-row count follows', () => {
@@ -283,11 +282,11 @@ const dict: Record<string, string> = {
     emp_import_col_first_name: 'First name',
     emp_import_col_department: 'Department',
     emp_import_col_section: 'Section',
+    emp_import_col_position: 'Position',
     emp_import_issue_required: '{column} is empty',
     emp_import_issue_too_long: '{column} is longer than {max} characters',
     emp_import_issue_not_found: "{column} '{value}' was not found",
     emp_import_issue_closest: " (closest: '{closest}')",
-    emp_import_issue_position_needs: "Position '{position}' needs {fields}",
     emp_import_issue_username_taken: '{by} already uses this username',
 };
 const t = (key: string) => dict[key] ?? key;
@@ -296,10 +295,7 @@ test('an issue is worded with its column label, value and figures', () => {
     assert.equal(issueText({ code: 'required', column: 'first_name' }, t), 'First name is empty');
     assert.equal(issueText({ code: 'too_long', column: 'first_name', max: 255 }, t), 'First name is longer than 255 characters');
     assert.equal(issueText({ code: 'username_taken', column: 'username', by: 'EMP-1001' }, t), 'EMP-1001 already uses this username');
-    assert.equal(
-        issueText({ code: 'position_needs', column: 'position', position: 'Staff', fields: 'department, section' }, t),
-        "Position 'Staff' needs Department, Section",
-    );
+    assert.equal(issueText({ code: 'required', column: 'position' }, t), 'Position is empty');
 });
 
 test('a near miss names the closest real value', () => {
@@ -434,7 +430,6 @@ test('both languages carry the same employee import keys and no old CSV keys', (
             'report_to_not_found',
             'report_to_resigned',
             'report_to_loop',
-            'position_needs',
             'date_format',
             'too_long',
             'phone_format',
@@ -669,4 +664,23 @@ test('back, swipe-back, a link or reload asks before the passwords are lost, and
 test('no screen still says the employee import takes CSV', () => {
     for (const dict of [th, en]) assert.doesNotMatch(dict.emp_empty_directory_hint, /CSV/);
     for (const dict of [thPermission, enPermission]) assert.doesNotMatch(dict['perm_act_employees.import'], /CSV/);
+});
+
+test('every row needs a position, and a normal position needs its manager on the manager cell', () => {
+    const rows = [row(2), row(3, { report_to_employee_code: null, department_id: null, section_id: null, position_id: 8 })];
+    const noPosition = rowsWithEdits(rows, { 2: { position: null } }, options, true);
+    assert.deepEqual(codes(noPosition[0].issues), ['required:position']);
+
+    const noManager = rowsWithEdits(rows, { 2: { report_to_employee_code: '' } }, options, true);
+    assert.deepEqual(codes(noManager[0].issues), ['required:report_to_employee_code']);
+
+    const normal = rowsWithEdits(rows, { 3: { position: 7 } }, options, true);
+    assert.deepEqual(codes(normal[1].issues), ['required:department', 'required:section', 'required:report_to_employee_code']);
+
+    const backToSpecial = rowsWithEdits(normal, { 3: { position: 8 } }, options, true);
+    assert.deepEqual(backToSpecial[1].issues, [], 'a special position may leave the org chart blank');
+});
+
+test('the column guide marks the position as always required', () => {
+    assert.match(read('modules/employee/components/import/import-column-guide.tsx'), /position: 'always',/);
 });

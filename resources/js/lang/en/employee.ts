@@ -267,7 +267,6 @@ export const employee: Dict = {
     emp_import_issue_report_to_not_found: 'Manager code {value} is not in the system or this file',
     emp_import_issue_report_to_resigned: 'Manager {value} has resigned. Pick someone who still works here.',
     emp_import_issue_report_to_loop: 'The reporting line loops back to this row',
-    emp_import_issue_position_needs: 'Position {position} needs {fields}',
     emp_import_issue_date_format: 'There is no date {value}. Pick another date.',
     emp_import_issue_too_long: '{column} is longer than {max} characters',
     emp_import_issue_phone_format: 'Phone format not valid. Use 081-234-5678, +66 81 234 5678 or 1305',

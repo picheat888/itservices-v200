@@ -12,6 +12,7 @@ type Need = 'always' | 'org' | null;
 const NEED: Partial<Record<EmployeeImportColumnKey, Need>> = {
     first_name: 'always',
     last_name: 'always',
+    position: 'always',
     department: 'org',
     section: 'org',
     report_to_employee_code: 'org',

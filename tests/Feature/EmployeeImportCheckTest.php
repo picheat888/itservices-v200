@@ -162,7 +162,7 @@ class EmployeeImportCheckTest extends TestCase
         );
 
         $this->assertSame(['not_found:position:Chief Happiness Officer'], $this->issuesAt($response, 0));
-        $this->assertSame(['ambiguous:department:Sales', 'position_needs:position'], $this->issuesAt($response, 1));
+        $this->assertSame(['ambiguous:department:Sales', 'required:section'], $this->issuesAt($response, 1));
         $this->assertSame(['section_needs_department:section:Support'], $this->issuesAt($response, 2));
     }
 
@@ -191,12 +191,22 @@ class EmployeeImportCheckTest extends TestCase
             $this->row(['department' => 'Informaton', 'section' => '']),
         );
 
-        $this->assertSame('position_needs', $response->json('data.rows.0.issues.0.code'));
-        $this->assertSame('department, section, report_to_employee_code', $response->json('data.rows.0.issues.0.fields'));
+        $this->assertSame(['required:department', 'required:section', 'required:report_to_employee_code'], $this->issuesAt($response, 0));
         $this->assertSame([], $response->json('data.rows.1.issues'));
         // A department typed but not found is its own issue, not also a missing one
-        $this->assertSame(['not_found:department:Informaton', 'position_needs:position'], $this->issuesAt($response, 2));
-        $this->assertSame('section', $response->json('data.rows.2.issues.1.fields'));
+        $this->assertSame(['not_found:department:Informaton', 'required:section'], $this->issuesAt($response, 2));
+    }
+
+    public function test_every_row_needs_a_position(): void
+    {
+        $response = $this->check(
+            $this->row(['position' => '']),
+            $this->row(['position' => 'Chief Happiness Officer']),
+        );
+
+        $this->assertSame(['required:position'], $this->issuesAt($response, 0));
+        // A position typed but not found is its own issue, not also a missing one
+        $this->assertSame(['not_found:position:Chief Happiness Officer'], $this->issuesAt($response, 1));
     }
 
     public function test_report_to_rules(): void

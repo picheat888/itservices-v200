@@ -59,6 +59,8 @@ const ID_FIELD: Record<IdColumn, 'department_id' | 'section_id' | 'position_id'>
     position: 'position_id',
 };
 const ORG_COLUMNS: EmployeeImportColumnKey[] = ['department', 'section', 'position', 'report_to_employee_code'];
+/** What a normal position needs; a special one may leave these blank. */
+const POSITION_NEEDS: EmployeeImportColumnKey[] = ['department', 'section', 'report_to_employee_code'];
 const DUPLICATE_COLUMNS = ['employee_code', 'email', 'username'] as const;
 type DuplicateColumn = (typeof DUPLICATE_COLUMNS)[number];
 
@@ -128,7 +130,7 @@ function sectionIssues(row: CheckedEmployeeRow, sectionId: number, ctx: IssueCon
  */
 export function localIssues(row: CheckedEmployeeRow, column: EmployeeImportColumnKey, value: CellEdit, ctx: IssueContext): EmployeeImportIssue[] {
     if (isIdColumn(column)) {
-        if (value === null || value === '') return [];
+        if (value === null || value === '') return column === 'position' ? [{ code: 'required', column }] : [];
         return column === 'section' ? sectionIssues(row, Number(value), ctx) : [];
     }
 
@@ -167,19 +169,18 @@ export function localIssues(row: CheckedEmployeeRow, column: EmployeeImportColum
 }
 
 /**
- * As in the employee form, only a special position may skip department, section and manager. A column that already
- * has an issue is not also reported missing; `fields` lists the column keys, as the server sends them.
+ * As in the employee form, only a special position may skip department, section and manager. Each one missing is
+ * flagged on its own cell, as the server does, so the cell turns into an input. A column that already has an issue is
+ * not also reported missing.
  */
 function positionNeeds(row: CheckedEmployeeRow, options: EmployeeImportOptions): EmployeeImportIssue[] {
-    const { values, issues } = row;
-    const position = options.positions.find((option) => option.id === values.position_id);
+    const position = options.positions.find((option) => option.id === row.values.position_id);
     if (!position || position.special) return [];
-    const flagged = new Set(issues.map((issue) => issue.column));
-    const missing: string[] = [];
-    if (values.department_id === null && !flagged.has('department')) missing.push('department');
-    if (values.section_id === null && !flagged.has('section')) missing.push('section');
-    if (values.report_to_employee_code === null) missing.push('report_to_employee_code');
-    return missing.length === 0 ? [] : [{ code: 'position_needs', column: 'position', position: position.name, fields: missing.join(', ') }];
+    const flagged = new Set(row.issues.map((issue) => issue.column));
+    return POSITION_NEEDS.filter((column) => valueOf(row.values, column) === null && !flagged.has(column)).map((column) => ({
+        code: 'required',
+        column,
+    }));
 }
 
 function applyEdit(
@@ -291,7 +292,7 @@ export function rowsWithEdits(
             issues = issues.filter((issue) => issue.column !== column).concat(localIssues(row, column, valueOf(row.values, column), ctx));
         }
         if (changed.some((column) => ORG_COLUMNS.includes(column))) {
-            issues = issues.filter((issue) => issue.code !== 'position_needs');
+            issues = issues.filter((issue) => !(issue.code === 'required' && POSITION_NEEDS.includes(issue.column as EmployeeImportColumnKey)));
             issues = issues.concat(positionNeeds({ ...row, issues }, options));
         }
         return { ...row, issues };
@@ -412,7 +413,6 @@ export function issueText(issue: EmployeeImportIssue, t: (key: string) => string
         if (value !== undefined) words[name] = String(value);
     }
     words.column = label(issue.column);
-    if (typeof issue.fields === 'string') words.fields = issue.fields.split(',').map(label).join(', ');
     const text = fillWords(t(key), words);
     return issue.closest_name ? text + fillWords(t('emp_import_issue_closest'), { closest: issue.closest_name }) : text;
 }

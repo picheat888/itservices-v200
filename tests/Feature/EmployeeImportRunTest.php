@@ -146,6 +146,18 @@ class EmployeeImportRunTest extends TestCase
             ->assertStatus(422)->assertJsonPath('errors.0.issues.0.code', 'section_not_in_department');
     }
 
+    public function test_a_row_sent_back_without_a_position_writes_nothing(): void
+    {
+        $importer = $this->importer();
+        $payload = $this->payloadFrom($this->previewOf($importer, $this->row())->assertOk());
+        $payload[0]['position_id'] = null;
+
+        $response = $this->actingAs($importer)->postJson('/api/employees/import', ['rows' => $payload])->assertStatus(422);
+
+        $this->assertSame('import_rows_invalid', $response->json('message'));
+        $this->assertSame(0, Employee::where('first_name', 'Somchai')->count());
+    }
+
     public function test_a_reporting_loop_writes_nothing(): void
     {
         $this->import($this->importer(),
