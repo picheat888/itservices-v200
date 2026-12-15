@@ -409,8 +409,7 @@ export const settings: Dict = {
 
     // pages/index.tsx — Security tab: device limit and login history
     set_device_limit: 'Devices signed in at once',
-    set_device_limit_help:
-        'Applies to every account, administrators included. Signing in on a new device when the account is already at this number means signing out at least 1 existing device first.',
+    set_device_limit_help: 'When the maximum number of devices, you must log out of at least one device before signing in on a new device.',
     unit_devices: 'devices',
     set_device_limit_confirm_title: 'Limit to {n} device(s)',
     set_device_limit_confirm_text: 'Accounts signed in on more devices than this keep only their most recently used ones.',
