@@ -416,7 +416,7 @@ export const settings: Dict = {
 
     // network-names-section.tsx, network-name-modal.tsx — ชื่อเครือข่าย
     net_title: 'ชื่อเครือข่าย',
-    net_desc: 'บันทึก Pubilc IP ของแต่ละ Site เพื่อให้ระบบแสดงชื่อ Site ของคุณ ส่วน IP อื่นใช้แสดงตามฐานข้อมูล GeoIP',
+    net_desc: 'บันทึก Public IP ของแต่ละ Site เพื่อให้ระบบแสดงชื่อ Site ของคุณ ส่วน IP อื่นใช้แสดงตามฐานข้อมูล GeoIP',
     net_col_cidr: 'IP หรือช่วง IP',
     net_col_name: 'ชื่อ',
     net_search: 'ค้นหา IP หรือชื่อ…',
