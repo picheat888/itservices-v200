@@ -2,15 +2,17 @@
 import { useCountChanges } from '@/shared/hooks/use-count-rises';
 import { cn } from '@/shared/lib/utils';
 import { useMonitorT } from '../hooks/use-monitor-prefs';
+import { useStageHeight } from '../hooks/use-stage-height';
+import { TEAM_BUDGET_PX, teamRowsShown } from '../lib/monitor-rows';
+import { STAGE_MIN_H } from '../lib/monitor-stage';
 import type { MonitorMember } from '../types';
-
-const MAX_ROWS = 8;
 
 export function TeamPanel({ team }: { team: MonitorMember[] }) {
     const t = useMonitorT();
     const peak = Math.max(1, ...team.map((m) => m.count));
-    // About eight rows fit; the rest are counted, never cut off silently
-    const shown = team.length > MAX_ROWS ? team.slice(0, MAX_ROWS - 1) : team;
+    // As many rows as the card holds (8 on 16:9, 10 on 16:10); the rest are counted, never cut off silently
+    const stageHeight = useStageHeight();
+    const shown = team.slice(0, teamRowsShown(team.length, TEAM_BUDGET_PX + stageHeight - STAGE_MIN_H));
     const hidden = team.length - shown.length;
 
     return (

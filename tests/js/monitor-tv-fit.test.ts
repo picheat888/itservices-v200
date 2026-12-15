@@ -1,4 +1,4 @@
-// Monitor TV on 16:9 and 16:10 screens: the stage grows to 16:10 and the list gains a row, the pairing gear keeps off
+// Monitor TV on 16:9 and 16:10 screens: the stage grows to 16:10 and the list and team card gain rows, the pairing gear keeps off
 // the screen edge, the "ใหม่" tag survives a long subject, at most three page dots, a gear that always shows, and the pairing hint and retry words.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { monitor as en } from '../../resources/js/lang/en/monitor.ts';
 import { monitor as th } from '../../resources/js/lang/th/monitor.ts';
-import { LIST_BUDGET_PX, pageDots, paginateRows } from '../../resources/js/modules/monitor/lib/monitor-rows.ts';
+import { LIST_BUDGET_PX, pageDots, paginateRows, TEAM_BUDGET_PX, teamRowsShown } from '../../resources/js/modules/monitor/lib/monitor-rows.ts';
 import { STAGE_MIN_H, stageSize } from '../../resources/js/modules/monitor/lib/monitor-stage.ts';
 import type { MonitorRow } from '../../resources/js/modules/monitor/types.ts';
 
@@ -111,4 +111,21 @@ test('the settings gear always shows, with no idle hiding', () => {
     const menu = read('components/monitor-menu.tsx');
     assert.doesNotMatch(menu, /IDLE_MS|setAwake|opacity-0/);
     assert.match(menu, /aria-label=\{t\('mon_settings'\)\}/);
+});
+
+test('the team card shows as many people as it holds: 8 on 16:9, 10 on 16:10, one fewer when a "more" line is needed', () => {
+    const on1200 = TEAM_BUDGET_PX + 1200 - STAGE_MIN_H;
+    assert.equal(teamRowsShown(5), 5);
+    assert.equal(teamRowsShown(8), 8);
+    assert.equal(teamRowsShown(9), 7);
+    assert.equal(teamRowsShown(16), 7);
+    assert.equal(teamRowsShown(10, on1200), 10);
+    assert.equal(teamRowsShown(11, on1200), 9);
+    assert.equal(teamRowsShown(16, on1200), 9);
+});
+
+test('the team card counts its rows from the stage height', () => {
+    const panel = read('components/team-panel.tsx');
+    assert.doesNotMatch(panel, /MAX_ROWS/);
+    assert.match(panel, /teamRowsShown\(team\.length, TEAM_BUDGET_PX \+ stageHeight - STAGE_MIN_H\)/);
 });
