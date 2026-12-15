@@ -54,6 +54,7 @@ export const monitor: Dict = {
     // components/must-see-list.tsx — รายการต้องดูตอนนี้
     mon_list_title: 'ต้องดูตอนนี้',
     mon_page: 'หน้า {a} จาก {b}',
+    mon_page_go: 'ไปหน้า {n}',
     mon_group_overdue: 'เกินกำหนด',
     mon_group_near: 'ใกล้ครบกำหนด',
     mon_group_waiting: 'รอรับเคส',

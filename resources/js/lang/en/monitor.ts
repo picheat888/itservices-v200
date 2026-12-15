@@ -54,6 +54,7 @@ export const monitor: Dict = {
     // components/must-see-list.tsx — must-see list
     mon_list_title: 'Needs attention',
     mon_page: 'Page {a} of {b}',
+    mon_page_go: 'Go to page {n}',
     mon_group_overdue: 'Overdue',
     mon_group_near: 'Due soon',
     mon_group_waiting: 'Waiting',

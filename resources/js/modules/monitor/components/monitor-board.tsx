@@ -47,17 +47,22 @@ export function MonitorBoard({ board, fetchedAt, failures, lastOkAt, soundOn }: 
     const offset = useMemo(() => Date.parse(board.server_now) - fetchedAt, [board, fetchedAt]);
     const now = serverNow(offset, tick);
 
-    // Pages rotate every 15 s; Space pauses. A taller 16:10 stage fits more rows per page
+    // Pages rotate every 15 s (a tapped dot restarts it); Space pauses. A taller 16:10 stage fits more rows per page
     const stageHeight = useStageHeight();
     const pages = useMemo(() => paginateRows(board.rows, LIST_BUDGET_PX + stageHeight - STAGE_MIN_H), [board, stageHeight]);
     const [pageIndex, setPageIndex] = useState(0);
     const [paused, setPaused] = useState(false);
+    const [rotationKey, setRotationKey] = useState(0);
     const shownPage = pages.length === 0 ? 0 : Math.min(pageIndex, pages.length - 1);
     useEffect(() => {
         if (paused || pages.length < 2) return;
         const id = window.setInterval(() => setPageIndex((i) => (i + 1) % pages.length), PAGE_EVERY_MS);
         return () => window.clearInterval(id);
-    }, [paused, pages.length]);
+    }, [paused, pages.length, rotationKey]);
+    const pickPage = (page: number) => {
+        setPageIndex(page);
+        setRotationKey((key) => key + 1);
+    };
 
     // New cases since the previous board: popup, sound, "ใหม่" tag, one announcement
     const seenIds = useRef<Set<number> | null>(null);
@@ -161,6 +166,7 @@ export function MonitorBoard({ board, fetchedAt, failures, lastOkAt, soundOn }: 
                     pageIndex={shownPage}
                     pageCount={pages.length}
                     now={now}
+                    onPick={pickPage}
                     isNew={(id) => (newUntil.current.get(id) ?? 0) > tick}
                     motionFor={(id) => {
                         const motion = motions.get(id);

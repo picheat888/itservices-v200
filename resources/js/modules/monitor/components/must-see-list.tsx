@@ -13,6 +13,7 @@ export function MustSeeList({
     now,
     isNew,
     motionFor,
+    onPick,
 }: {
     page: PageEntry[];
     pageIndex: number;
@@ -21,6 +22,8 @@ export function MustSeeList({
     isNew: (id: number) => boolean;
     /** row-in for a row new since the last board, monitor-flash for one that just went overdue */
     motionFor: (id: number) => string | undefined;
+    /** Show this page, from a tapped dot */
+    onPick: (page: number) => void;
 }) {
     const t = useMonitorT();
     const dots = pageDots(pageIndex, pageCount);
@@ -36,22 +39,16 @@ export function MustSeeList({
                                 .replace('{a}', String(pageIndex + 1))
                                 .replace('{b}', String(pageCount))}
                         </span>
-                        {/* Three dots at most; a faded dot on a side where more pages hide, its slot kept so nothing shifts */}
-                        <span className="flex shrink-0 items-center gap-2.5" aria-hidden>
+                        {/* Three dots at most, each opening its page; a faded dot opens the hidden page beside the window */}
+                        <span className="flex shrink-0 items-center">
                             {pageCount > dots.pages.length && (
-                                <i className={cn('bg-muted-foreground/40 size-2.5 rounded-full', dots.moreBefore ? '' : 'invisible')} />
+                                <PageDot page={dots.moreBefore ? dots.pages[0] - 1 : null} look="edge" onPick={onPick} />
                             )}
                             {dots.pages.map((i) => (
-                                <i
-                                    key={i}
-                                    className={cn(
-                                        'size-4 rounded-full border-2',
-                                        i === pageIndex ? 'border-foreground bg-foreground' : 'border-muted-foreground',
-                                    )}
-                                />
+                                <PageDot key={i} page={i} look={i === pageIndex ? 'current' : 'other'} onPick={onPick} />
                             ))}
                             {pageCount > dots.pages.length && (
-                                <i className={cn('bg-muted-foreground/40 size-2.5 rounded-full', dots.moreAfter ? '' : 'invisible')} />
+                                <PageDot page={dots.moreAfter ? dots.pages[dots.pages.length - 1] + 1 : null} look="edge" onPick={onPick} />
                             )}
                         </span>
                     </div>
@@ -88,6 +85,31 @@ export function MustSeeList({
                 </div>
             )}
         </section>
+    );
+}
+
+/** A page dot as a button: solid for the shown page, faded for a hidden one beside the window; no page keeps the slot empty. */
+function PageDot({ page, look, onPick }: { page: number | null; look: 'current' | 'other' | 'edge'; onPick: (page: number) => void }) {
+    const t = useMonitorT();
+    if (page === null) return <span className="size-8" aria-hidden />;
+
+    return (
+        <button
+            type="button"
+            onClick={() => onPick(page)}
+            aria-label={t('mon_page_go').replace('{n}', String(page + 1))}
+            aria-current={look === 'current' ? 'page' : undefined}
+            className="hover:bg-muted grid size-8 place-items-center rounded-full focus-visible:outline-3 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400"
+        >
+            <i
+                className={cn(
+                    'rounded-full',
+                    look === 'edge' ? 'bg-muted-foreground/40 size-2.5' : 'size-4 border-2',
+                    look === 'current' && 'border-foreground bg-foreground',
+                    look === 'other' && 'border-muted-foreground',
+                )}
+            />
+        </button>
     );
 }
 

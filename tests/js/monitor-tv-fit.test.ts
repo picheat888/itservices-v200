@@ -103,9 +103,23 @@ test('the list header draws the dot window with a faded dot where more pages hid
     const list = read('components/must-see-list.tsx');
     assert.doesNotMatch(list, /Array\.from\(\{ length: pageCount \}/);
     assert.match(list, /pageDots\(pageIndex, pageCount\)/);
-    assert.match(list, /dots\.moreBefore \? '' : 'invisible'/);
-    assert.match(list, /dots\.moreAfter \? '' : 'invisible'/);
-    assert.match(list, /<span className="flex shrink-0 items-center gap-2\.5" aria-hidden>/);
+    assert.match(list, /page=\{dots\.moreBefore \? dots\.pages\[0\] - 1 : null\}/);
+    assert.match(list, /page=\{dots\.moreAfter \? dots\.pages\[dots\.pages\.length - 1\] \+ 1 : null\}/);
+    assert.match(list, /if \(page === null\) return <span className="size-8" aria-hidden \/>;/);
+});
+
+test('tapping a page dot shows that page and restarts the rotation', async () => {
+    const list = read('components/must-see-list.tsx');
+    assert.match(list, /<button\s+type="button"\s+onClick=\{\(\) => onPick\(page\)\}/);
+    assert.match(list, /aria-label=\{t\('mon_page_go'\)\.replace\('\{n\}', String\(page \+ 1\)\)\}/);
+    assert.match(list, /aria-current=\{look === 'current' \? 'page' : undefined\}/);
+    const board = read('components/monitor-board.tsx');
+    assert.match(board, /onPick=\{pickPage\}/);
+    assert.match(board, /\[paused, pages\.length, rotationKey\]/);
+    const { monitor: th } = await import('../../resources/js/lang/th/monitor.ts');
+    const { monitor: en } = await import('../../resources/js/lang/en/monitor.ts');
+    assert.equal(th.mon_page_go, 'ไปหน้า {n}');
+    assert.equal(en.mon_page_go, 'Go to page {n}');
 });
 
 test('the settings gear always shows, with no idle hiding', () => {
