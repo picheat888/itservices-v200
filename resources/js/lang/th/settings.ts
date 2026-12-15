@@ -413,8 +413,7 @@ export const settings: Dict = {
     set_device_limit_confirm_title: 'ตั้งจำกัดที่ {n} เครื่อง',
     set_device_limit_confirm_text: 'บัญชีที่ใช้อยู่เกิน {n} เครื่อง จะเหลือเฉพาะเครื่องที่ใช้ล่าสุด',
     set_login_log_days: 'ประวัติการเข้าสู่ระบบ',
-    set_login_log_days_help:
-        'ลบประวัติการเข้าสู่ระบบที่เก่ากว่ากำหนด ระบบใช้ประวัติ 90 วันล่าสุดจำว่าแต่ละบัญชีเคยเข้าจาก IP ไหน จึงตั้งต่ำกว่า 90 วันไม่ได้',
+    set_login_log_days_help: 'ลบประวัติการเข้าสู่ระบบที่เก่ากว่ากำหนด',
 
     // network-names-section.tsx, network-name-modal.tsx — ชื่อเครือข่าย
     net_title: 'ชื่อเครือข่าย',

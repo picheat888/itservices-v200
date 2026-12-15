@@ -415,8 +415,7 @@ export const settings: Dict = {
     set_device_limit_confirm_title: 'Limit to {n} device(s)',
     set_device_limit_confirm_text: 'Accounts signed in on more devices than this keep only their most recently used ones.',
     set_login_log_days: 'Login history',
-    set_login_log_days_help:
-        'Delete sign-in history older than this. The system uses the last 90 days to remember which IPs each account has signed in from, so it cannot be set lower than 90 days.',
+    set_login_log_days_help: 'Delete sign-in history older than this.',
 
     // network-names-section.tsx, network-name-modal.tsx — network names
     net_title: 'Network names',
