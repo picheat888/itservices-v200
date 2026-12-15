@@ -77,11 +77,7 @@ function PairForm() {
     };
 
     const host = window.location.host;
-    const steps = [
-        { title: t('set_monitor_step1_title').replace('{url}', `${host}/monitor`), hint: t('set_monitor_step1_hint') },
-        { title: t('set_monitor_step2_title'), hint: t('set_monitor_step2_hint') },
-        { title: t('set_monitor_step3_title'), hint: t('set_monitor_step3_hint') },
-    ];
+    const steps = [t('set_monitor_step1_title').replace('{url}', `${host}/monitor`), t('set_monitor_step2_title'), t('set_monitor_step3_title')];
 
     return (
         <>
@@ -123,10 +119,7 @@ function PairForm() {
                             <span className="bg-muted grid size-6.5 place-items-center rounded-full text-[12.5px] font-bold" aria-hidden>
                                 {i + 1}
                             </span>
-                            <div className="text-sm">
-                                <div className="leading-6.5 font-medium">{step.title}</div>
-                                <div className="text-muted-foreground leading-relaxed">{step.hint}</div>
-                            </div>
+                            <div className="text-sm leading-6.5 font-medium">{step}</div>
                         </li>
                     ))}
                 </ol>
