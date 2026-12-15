@@ -38,6 +38,16 @@ export function paginateRows(rows: MonitorRow[], budgetPx = LIST_BUDGET_PX, grou
     return pages;
 }
 
+/**
+ * The page dots to draw: at most three, the window following the current page, and whether pages hide before or after
+ * it (the header shows a faded dot there). Fewer pages than the window show them all.
+ */
+export function pageDots(pageIndex: number, pageCount: number, max = 3): { pages: number[]; moreBefore: boolean; moreAfter: boolean } {
+    if (pageCount <= max) return { pages: Array.from({ length: pageCount }, (_, i) => i), moreBefore: false, moreAfter: false };
+    const start = Math.min(Math.max(pageIndex - 1, 0), pageCount - max);
+    return { pages: Array.from({ length: max }, (_, i) => start + i), moreBefore: start > 0, moreAfter: start + max < pageCount };
+}
+
 /** Untaken cases absent from the previous board; the first board (no previous) has none. */
 export function newArrivals(previousIds: Set<number> | null, board: MonitorBoard): MonitorRow[] {
     if (previousIds === null) return [];

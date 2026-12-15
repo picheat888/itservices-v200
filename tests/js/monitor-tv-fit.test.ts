@@ -1,12 +1,12 @@
 // Monitor TV on 16:9 and 16:10 screens: the stage grows to 16:10 and the list gains a row, the pairing gear keeps off
-// the screen edge, the "ใหม่" tag survives a long subject, and the pairing hint and retry words.
+// the screen edge, the "ใหม่" tag survives a long subject, at most three page dots, a gear that always shows, and the pairing hint and retry words.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { monitor as en } from '../../resources/js/lang/en/monitor.ts';
 import { monitor as th } from '../../resources/js/lang/th/monitor.ts';
-import { LIST_BUDGET_PX, paginateRows } from '../../resources/js/modules/monitor/lib/monitor-rows.ts';
+import { LIST_BUDGET_PX, pageDots, paginateRows } from '../../resources/js/modules/monitor/lib/monitor-rows.ts';
 import { STAGE_MIN_H, stageSize } from '../../resources/js/modules/monitor/lib/monitor-stage.ts';
 import type { MonitorRow } from '../../resources/js/modules/monitor/types.ts';
 
@@ -87,4 +87,28 @@ test('words for a retry still under way end with …', () => {
     for (const dict of [th, en]) {
         for (const key of ['mon_connect_retry', 'mon_pair_retry']) assert.ok(dict[key].endsWith('…'), `${key}: ${dict[key]}`);
     }
+});
+
+test('page dots show at most three, the window following the current page', () => {
+    assert.deepEqual(pageDots(0, 1), { pages: [0], moreBefore: false, moreAfter: false });
+    assert.deepEqual(pageDots(1, 3), { pages: [0, 1, 2], moreBefore: false, moreAfter: false });
+    assert.deepEqual(pageDots(0, 72), { pages: [0, 1, 2], moreBefore: false, moreAfter: true });
+    assert.deepEqual(pageDots(4, 72), { pages: [3, 4, 5], moreBefore: true, moreAfter: true });
+    assert.deepEqual(pageDots(71, 72), { pages: [69, 70, 71], moreBefore: true, moreAfter: false });
+    assert.deepEqual(pageDots(2, 4), { pages: [1, 2, 3], moreBefore: true, moreAfter: false });
+});
+
+test('the list header draws the dot window with a faded dot where more pages hide, and never squeezes', () => {
+    const list = read('components/must-see-list.tsx');
+    assert.doesNotMatch(list, /Array\.from\(\{ length: pageCount \}/);
+    assert.match(list, /pageDots\(pageIndex, pageCount\)/);
+    assert.match(list, /dots\.moreBefore \? '' : 'invisible'/);
+    assert.match(list, /dots\.moreAfter \? '' : 'invisible'/);
+    assert.match(list, /<span className="flex shrink-0 items-center gap-2\.5" aria-hidden>/);
+});
+
+test('the settings gear always shows, with no idle hiding', () => {
+    const menu = read('components/monitor-menu.tsx');
+    assert.doesNotMatch(menu, /IDLE_MS|setAwake|opacity-0/);
+    assert.match(menu, /aria-label=\{t\('mon_settings'\)\}/);
 });

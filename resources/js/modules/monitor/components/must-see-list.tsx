@@ -1,7 +1,7 @@
 // "ต้องดูตอนนี้": one page of overdue, near-due and waiting cases, with the page counter.
 import { cn } from '@/shared/lib/utils';
 import { useMonitorT } from '../hooks/use-monitor-prefs';
-import type { PageEntry } from '../lib/monitor-rows';
+import { pageDots, type PageEntry } from '../lib/monitor-rows';
 import { dueWords, waitedWords } from '../lib/monitor-time';
 import type { MonitorRow } from '../types';
 import { GROUP_DOT, GROUP_INK, priorityDot, priorityKey } from './monitor-parts';
@@ -25,6 +25,7 @@ export function MustSeeList({
     motionFor: (id: number) => string | undefined;
 }) {
     const t = useMonitorT();
+    const dots = pageDots(pageIndex, pageCount);
 
     return (
         <section className="bg-card flex min-h-0 flex-col overflow-hidden rounded-2xl border shadow-sm dark:shadow-none">
@@ -37,8 +38,12 @@ export function MustSeeList({
                                 .replace('{a}', String(pageIndex + 1))
                                 .replace('{b}', String(pageCount))}
                         </span>
-                        <span className="flex gap-2.5" aria-hidden>
-                            {Array.from({ length: pageCount }, (_, i) => (
+                        {/* Three dots at most; a faded dot on a side where more pages hide, its slot kept so nothing shifts */}
+                        <span className="flex shrink-0 items-center gap-2.5" aria-hidden>
+                            {pageCount > dots.pages.length && (
+                                <i className={cn('bg-muted-foreground/40 size-2.5 rounded-full', dots.moreBefore ? '' : 'invisible')} />
+                            )}
+                            {dots.pages.map((i) => (
                                 <i
                                     key={i}
                                     className={cn(
@@ -47,6 +52,9 @@ export function MustSeeList({
                                     )}
                                 />
                             ))}
+                            {pageCount > dots.pages.length && (
+                                <i className={cn('bg-muted-foreground/40 size-2.5 rounded-full', dots.moreAfter ? '' : 'invisible')} />
+                            )}
                         </span>
                     </div>
                 )}

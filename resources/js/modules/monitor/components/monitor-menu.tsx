@@ -1,11 +1,9 @@
-// Gear menu for the TV's language, mode, sound and (on the board) page rotation. The gear shows on pointer, touch or key, then hides after 3 s.
+// Gear menu for the TV's language, mode, sound and (on the board) page rotation. The gear always shows.
 import { usePresence } from '@/shared/hooks/use-presence';
 import { cn } from '@/shared/lib/utils';
 import { Settings } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useMonitorPrefs, useMonitorT } from '../hooks/use-monitor-prefs';
-
-const IDLE_MS = 3000;
 
 type Choice<V> = [V, string];
 
@@ -22,26 +20,8 @@ export function MonitorMenu({ className, paused, onPausedChange }: Props) {
     const menuId = useId();
     const [open, setOpen] = useState(false);
     const { mounted, closing } = usePresence(open);
-    const [awake, setAwake] = useState(false);
-    const [hovered, setHovered] = useState(false);
     const wrapRef = useRef<HTMLDivElement>(null);
     const gearRef = useRef<HTMLButtonElement>(null);
-
-    // Wake on any pointer movement, tap or key; sleep after 3 s without one
-    useEffect(() => {
-        let timer = 0;
-        const wake = () => {
-            setAwake(true);
-            window.clearTimeout(timer);
-            timer = window.setTimeout(() => setAwake(false), IDLE_MS);
-        };
-        const events = ['pointermove', 'pointerdown', 'keydown'] as const;
-        events.forEach((name) => window.addEventListener(name, wake, { passive: true }));
-        return () => {
-            events.forEach((name) => window.removeEventListener(name, wake));
-            window.clearTimeout(timer);
-        };
-    }, []);
 
     // Esc or a press outside closes the menu
     useEffect(() => {
@@ -63,10 +43,8 @@ export function MonitorMenu({ className, paused, onPausedChange }: Props) {
         };
     }, [open]);
 
-    const shown = awake || hovered || open;
-
     return (
-        <div ref={wrapRef} className={cn('relative', className)} onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}>
+        <div ref={wrapRef} className={cn('relative', className)}>
             <button
                 ref={gearRef}
                 type="button"
@@ -75,13 +53,7 @@ export function MonitorMenu({ className, paused, onPausedChange }: Props) {
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 aria-controls={open ? menuId : undefined}
-                className={cn(
-                    'bg-card text-foreground hover:bg-muted grid size-14 place-items-center rounded-[14px] border-2 transition-[opacity,translate] motion-reduce:transition-none',
-                    'focus-visible:opacity-100 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400',
-                    shown
-                        ? 'translate-x-0 opacity-100 duration-(--motion-open) ease-(--ease-enter)'
-                        : 'translate-x-3 opacity-0 duration-(--motion-close) ease-(--ease-exit) focus-visible:translate-x-0',
-                )}
+                className="bg-card text-foreground hover:bg-muted grid size-14 place-items-center rounded-[14px] border-2 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400"
             >
                 <Settings className="size-7" aria-hidden />
             </button>
