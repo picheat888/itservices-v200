@@ -89,7 +89,7 @@ export const employee: Dict = {
     emp_import_upload_sub: 'Fill in the first sheet of the template',
     emp_import_download: 'Download the employee template (.xlsx)',
     emp_import_lists: 'Pick department, section and position from the lists in the template.',
-    emp_import_accounts_rule: 'Rows with a username also get a login. Its temporary password must be changed at first sign-in.',
+    emp_import_accounts_rule: 'Username will receive a login account with a temporary password and must change it at first login.',
     emp_import_drop_hint: 'One .xlsx file from the employee template, up to 500 rows',
     emp_import_file_meta: '{rows} rows, {cols} columns, matches the template',
     emp_import_change_file: 'Change file',

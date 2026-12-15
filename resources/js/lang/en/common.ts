@@ -36,7 +36,7 @@ export const common: Dict = {
     edit_confirm_desc: 'Your changes will replace the current details of this record. Please check them before saving.',
     edit_confirm_save: 'Save changes',
     discard_title: 'Discard changes?',
-    discard_text: "You haven't saved this. If you leave now, your changes will be lost.",
+    discard_text: 'If you leave now, your changes will be lost.',
     discard_confirm: 'Discard',
     discard_keep: 'Keep editing',
     close: 'Close',
