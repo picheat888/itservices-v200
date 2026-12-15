@@ -74,7 +74,7 @@ export function MustSeeList({
                             >
                                 <span className={cn('size-3 rounded-full', GROUP_DOT[entry.group])} aria-hidden />
                                 <span>{t(`mon_group_${entry.group}`)}</span>
-                                <span className="text-muted-foreground font-normal">
+                                <span className="text-muted-foreground ml-auto font-normal">
                                     {t(entry.count === 1 ? 'mon_group_count_one' : 'mon_group_count').replace('{n}', String(entry.count))}
                                 </span>
                             </div>

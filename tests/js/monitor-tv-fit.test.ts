@@ -165,3 +165,7 @@ test('the case list time column is 250 px; English says "late" and longer times 
     const { monitor: en } = await import('../../resources/js/lang/en/monitor.ts');
     assert.equal(en.mon_over, '{t} late');
 });
+
+test('a group heading puts its case count on the right', () => {
+    assert.match(read('components/must-see-list.tsx'), /<span className="text-muted-foreground ml-auto font-normal">\s*\{t\(entry\.count === 1/);
+});
