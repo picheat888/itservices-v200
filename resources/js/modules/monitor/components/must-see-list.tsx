@@ -1,4 +1,4 @@
-// "ต้องดูตอนนี้": one page of overdue, near-due and waiting cases, with the page counter.
+// "เคสที่ต้องจัดการ": one page of overdue, near-due and waiting cases, with the page counter.
 import { cn } from '@/shared/lib/utils';
 import { useMonitorT } from '../hooks/use-monitor-prefs';
 import { pageDots, type PageEntry } from '../lib/monitor-rows';
@@ -30,7 +30,7 @@ export function MustSeeList({
 
     return (
         <section className="bg-card flex min-h-0 flex-col overflow-hidden rounded-2xl border shadow-sm dark:shadow-none">
-            <div className="dark:bg-muted/70 flex items-center justify-between border-b px-7 pt-4 pb-3">
+            <div className="flex h-[76px] shrink-0 items-center justify-between border-b-2 px-7">
                 <h2 className="text-[32px] font-bold">{t('mon_list_title')}</h2>
                 {pageCount > 1 && (
                     <div className="text-muted-foreground flex items-center gap-4.5 text-[26px] font-semibold">

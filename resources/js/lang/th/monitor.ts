@@ -51,8 +51,8 @@ export const monitor: Dict = {
     mon_kpi_closed: 'ปิดเคสวันนี้',
     mon_kpi_closed_foot: 'ทัน SLA {p}%',
 
-    // components/must-see-list.tsx — รายการต้องดูตอนนี้
-    mon_list_title: 'ต้องดูตอนนี้',
+    // components/must-see-list.tsx — รายการเคสที่ต้องจัดการ
+    mon_list_title: 'เคสที่ต้องจัดการ',
     mon_page: 'หน้า {a} จาก {b}',
     mon_page_go: 'ไปหน้า {n}',
     mon_group_overdue: 'เกินกำหนด',
@@ -65,11 +65,11 @@ export const monitor: Dict = {
     mon_unassigned: 'ยังไม่มีผู้รับผิดชอบ',
     mon_no_priority: 'ไม่ระบุ',
     mon_new_tag: 'ใหม่',
-    mon_calm_title: 'ไม่มีเคสที่ต้องดูตอนนี้',
+    mon_calm_title: 'ไม่มีเคสที่ต้องจัดการ',
     mon_calm_hint: 'ไม่มีเคสเกินกำหนด ใกล้ครบกำหนด หรือรอรับเคส',
 
     // components/team-panel.tsx — ทีม IT
-    mon_team_title: 'ทีม IT ตอนนี้',
+    mon_team_title: 'ภาระงานของทีม',
     mon_team_hint: 'เคสที่ถืออยู่',
 
     // components/new-case-popup.tsx — popup เคสใหม่

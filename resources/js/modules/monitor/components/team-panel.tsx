@@ -1,4 +1,4 @@
-// "ทีม IT ตอนนี้": each resolver's held in-progress cases, most first.
+// "ภาระงานของทีม": each resolver's held in-progress cases, most first.
 import { useCountChanges } from '@/shared/hooks/use-count-rises';
 import { cn } from '@/shared/lib/utils';
 import { useMonitorT } from '../hooks/use-monitor-prefs';
@@ -16,18 +16,20 @@ export function TeamPanel({ team }: { team: MonitorMember[] }) {
     const hidden = team.length - shown.length;
 
     return (
-        <section className="bg-card flex min-h-0 flex-col gap-5 overflow-hidden rounded-2xl border px-6.5 py-4 shadow-sm dark:shadow-none">
-            <div className="flex items-baseline justify-between pb-1">
+        <section className="bg-card flex min-h-0 flex-col overflow-hidden rounded-2xl border shadow-sm dark:shadow-none">
+            <div className="flex h-[76px] shrink-0 items-center justify-between border-b-2 px-6.5">
                 <h2 className="text-[32px] font-bold">{t('mon_team_title')}</h2>
                 <span className="text-muted-foreground text-[20px]">{t('mon_team_hint')}</span>
             </div>
-            {team.length === 0 && <p className="text-muted-foreground m-0 text-[22px]">{t('mon_team_empty')}</p>}
-            {shown.map((member) => (
-                <MemberRow key={member.id} member={member} peak={peak} />
-            ))}
-            {hidden > 0 && (
-                <p className="text-muted-foreground m-0 mt-auto text-[22px] leading-[1.2]">{t('mon_team_more').replace('{n}', String(hidden))}</p>
-            )}
+            <div className="flex min-h-0 flex-1 flex-col gap-5 px-6.5 pt-4 pb-3">
+                {team.length === 0 && <p className="text-muted-foreground m-0 text-[22px]">{t('mon_team_empty')}</p>}
+                {shown.map((member) => (
+                    <MemberRow key={member.id} member={member} peak={peak} />
+                ))}
+                {hidden > 0 && (
+                    <p className="text-muted-foreground m-0 mt-auto text-[22px] leading-[1.2]">{t('mon_team_more').replace('{n}', String(hidden))}</p>
+                )}
+            </div>
         </section>
     );
 }

@@ -143,7 +143,7 @@ test('the team card counts its rows from the stage height', () => {
     const panel = read('components/team-panel.tsx');
     assert.doesNotMatch(panel, /MAX_ROWS/);
     assert.match(panel, /teamRowsShown\(team\.length, TEAM_BUDGET_PX \+ stageHeight - STAGE_MIN_H\)/);
-    assert.match(panel, /<section className="[^"]*\bflex-col gap-5 /);
+    assert.match(panel, /<div className="flex min-h-0 flex-1 flex-col gap-5 px-6\.5 pt-4 pb-3">/);
     assert.match(panel, /<p className="text-muted-foreground m-0 mt-auto text-\[22px\] leading-\[1\.2\]">/);
 });
 
@@ -168,4 +168,24 @@ test('the case list time column is 250 px; English says "late" and longer times 
 
 test('a group heading puts its case count on the right', () => {
     assert.match(read('components/must-see-list.tsx'), /<span className="text-muted-foreground ml-auto font-normal">\s*\{t\(entry\.count === 1/);
+});
+
+test('both card headers match: 76 px tall with a 2 px divider and no fill; group headings keep their fill', () => {
+    const list = read('components/must-see-list.tsx');
+    const panel = read('components/team-panel.tsx');
+    const header = 'flex h-\\[76px\\] shrink-0 items-center justify-between border-b-2';
+    assert.match(list, new RegExp(`<div className="${header} px-7">`));
+    assert.match(panel, new RegExp(`<div className="${header} px-6\\.5">`));
+    assert.doesNotMatch(list, /dark:bg-muted\/70/);
+    assert.match(panel, /<section className="bg-card flex min-h-0 flex-col overflow-hidden rounded-2xl border shadow-sm dark:shadow-none">/);
+    assert.match(list, /'bg-muted dark:bg-muted\/40 flex h-10 items-center gap-3 px-7 text-\[21px\] font-semibold'/);
+});
+
+test('the cards are named for what they hold: cases to handle and the team workload', () => {
+    assert.equal(th.mon_list_title, 'เคสที่ต้องจัดการ');
+    assert.equal(en.mon_list_title, 'Cases to handle');
+    assert.equal(th.mon_calm_title, 'ไม่มีเคสที่ต้องจัดการ');
+    assert.equal(en.mon_calm_title, 'No cases to handle');
+    assert.equal(th.mon_team_title, 'ภาระงานของทีม');
+    assert.equal(en.mon_team_title, 'Team workload');
 });

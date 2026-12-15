@@ -48,7 +48,10 @@ export function pageDots(pageIndex: number, pageCount: number, max = 3): { pages
     return { pages: Array.from({ length: max }, (_, i) => start + i), moreBefore: start > 0, moreAfter: start + max < pageCount };
 }
 
-/** Height under the team card's title on the 1080-tall stage; a taller 16:10 stage adds its extra height. */
+/**
+ * Room for the team rows on the 1080-tall stage plus one 20 px gap, since each row is counted with the gap above it;
+ * a taller 16:10 stage adds its extra height.
+ */
 export const TEAM_BUDGET_PX = 629;
 /** One person's row and the gap above it */
 const TEAM_ROW_PX = 70;

@@ -52,7 +52,7 @@ export const monitor: Dict = {
     mon_kpi_closed_foot: '{p}% within SLA',
 
     // components/must-see-list.tsx — must-see list
-    mon_list_title: 'Needs attention',
+    mon_list_title: 'Cases to handle',
     mon_page: 'Page {a} of {b}',
     mon_page_go: 'Go to page {n}',
     mon_group_overdue: 'Overdue',
@@ -65,11 +65,11 @@ export const monitor: Dict = {
     mon_unassigned: 'No one assigned',
     mon_no_priority: 'Not set',
     mon_new_tag: 'New',
-    mon_calm_title: 'Nothing needs attention',
+    mon_calm_title: 'No cases to handle',
     mon_calm_hint: 'No overdue, due-soon or waiting cases',
 
     // components/team-panel.tsx — IT team
-    mon_team_title: 'IT team now',
+    mon_team_title: 'Team workload',
     mon_team_hint: 'Cases held',
 
     // components/new-case-popup.tsx — new case popup
