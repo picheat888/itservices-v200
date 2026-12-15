@@ -129,3 +129,7 @@ test('the team card counts its rows from the stage height', () => {
     assert.doesNotMatch(panel, /MAX_ROWS/);
     assert.match(panel, /teamRowsShown\(team\.length, TEAM_BUDGET_PX \+ stageHeight - STAGE_MIN_H\)/);
 });
+
+test('a KPI card keeps its small line on one line, so the cards never grow and push the list or team rows out', () => {
+    assert.match(read('components/monitor-kpis.tsx'), /<div className="text-muted-foreground truncate text-\[20px\]">\{tile\.foot\}<\/div>/);
+});

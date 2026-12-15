@@ -105,7 +105,7 @@ function KpiTile({ tile }: { tile: Tile }) {
                     {tile.value}
                 </span>
             </div>
-            <div className="text-muted-foreground text-[20px]">{tile.foot}</div>
+            <div className="text-muted-foreground truncate text-[20px]">{tile.foot}</div>
         </div>
     );
 }
