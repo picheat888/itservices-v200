@@ -112,12 +112,13 @@ class TicketOverviewExportTest extends TestCase
             $department = collect($rows)->first(fn (array $r) => ($r[0] ?? null) === 'ปฏิบัติการ');
             $staff = collect($rows)->first(fn (array $r) => ($r[0] ?? null) === 'Tech One');
             // The 90th percentile reads as a ceiling ("ภายใน"), never as an average of the 90%.
-            $p90 = collect($rows)->first(fn (array $r) => ($r[0] ?? null) === '90% ของเคสแก้ไขเสร็จภายใน (ชม.)');
+            $names = collect($rows)->search(fn (array $r) => in_array('90% ของเคสแก้ไขเสร็จภายใน (ชม.)', $r, true));
+            $p90 = $rows[$names + 1][array_search('90% ของเคสแก้ไขเสร็จภายใน (ชม.)', $rows[$names], true)];
             $range = collect($rows)->first(fn (array $r) => ($r[0] ?? null) === 'ช่วงวันที่');
 
             // แผนก, Ticket, ฮาร์ดแวร์ … อื่น ๆ (6 categories), ยังไม่ปิด, ทัน SLA (%)
             // Taken 30 minutes after opening: 1.5 h of fixing.
-            return $p90 === ['90% ของเคสแก้ไขเสร็จภายใน (ชม.)', 1.5]
+            return $p90 === 1.5
                 // A whole calendar month reads as the month, in the date setting.
                 && $range === ['ช่วงวันที่', 'ก.ย. 2026']
                 && $department === ['ปฏิบัติการ', 2, 2, 0, 0, 0, 0, 0, 1, 100.0]
@@ -330,28 +331,19 @@ class TicketOverviewExportTest extends TestCase
         $this->assertEqualsCanonicalizing(['รับเคส', 'ลบไฟล์แนบ', 'ปิดเคส'], $events->pluck('event')->reject(fn ($e) => $e === 'เปิด Ticket')->values()->all());
     }
 
-    /** Every raw and history column is explained at the end of the "Summary" sheet. */
-    public function test_the_summary_explains_every_raw_and_history_column(): void
+    /** Every raw and history column has a meaning in the column list. */
+    public function test_the_column_list_explains_every_raw_and_history_column(): void
     {
-        $explained = [];
-        $sheet = null;
-        foreach (TicketOverviewSummarySheet::columnList() as $row) {
-            if (preg_match('/^คอลัมน์ในชีต "(.+)"$/u', $row[0] ?? '', $match)) {
-                $sheet = $match[1];
-            } elseif ($sheet !== null && ($row[1] ?? '') !== '') {
-                $explained[] = "{$sheet}/{$row[0]}";
-            }
-        }
+        $lists = TicketOverviewSummarySheet::columnList();
 
         foreach ([TicketOverviewRawSheet::TITLE => TicketOverviewRawSheet::columns(), TicketOverviewHistorySheet::TITLE => TicketOverviewHistorySheet::columns()] as $sheet => $columns) {
-            foreach ($columns as $column) {
-                $this->assertContains("{$sheet}/{$column['heading']}", $explained);
-            }
+            $explained = collect($lists[$sheet])->filter(fn (array $c) => $c[1] !== '')->pluck(0)->all();
+            $this->assertSame(array_column($columns, 'heading'), $explained, $sheet);
         }
     }
 
-    /** The tabs read Summary, Tickets, Data, History; the column list sits under the tables without widening their columns. */
-    public function test_the_workbook_tabs_are_english_and_the_column_list_leaves_the_tables_narrow(): void
+    /** The tabs read Summary, Tickets, Data, History; each Summary part has a bold heading and the sheet has no column list. */
+    public function test_the_workbook_tabs_are_english_and_the_summary_parts_have_bold_headings(): void
     {
         Excel::fake();
         $user = $this->deskMember();
@@ -371,11 +363,20 @@ class TicketOverviewExportTest extends TestCase
         $this->assertSame(['Summary', 'Tickets', 'Data', 'History'], $book->getSheetNames());
         $summary = $book->getSheetByName('Summary');
         $lines = $summary->toArray(null, false, false);
-        $this->assertContains(['คอลัมน์ในชีต "Data"', 'ความหมาย'], array_map(fn (array $cells) => array_slice($cells, 0, 2), $lines));
-        $this->assertContains(['คอลัมน์ในชีต "History"', 'ความหมาย'], array_map(fn (array $cells) => array_slice($cells, 0, 2), $lines));
-        // Column B holds counts in the tables; a long meaning in it would stretch it past 100
+        $firsts = array_column($lines, 0);
+        // Each part opens with a bold heading after an empty row
+        foreach (['ตัวชี้วัด', 'SLA ตามความสำคัญ', 'แยกตามหมวด', 'แยกตามแผนก', 'ผลงานเจ้าหน้าที่ IT (นับเคสที่ปิดในช่วงวันที่)', 'หมายเหตุ'] as $heading) {
+            $row = array_search($heading, $firsts, true);
+            $this->assertIsInt($row, $heading);
+            $this->assertTrue($summary->getStyle('A'.($row + 1))->getFont()->getBold(), $heading);
+            $this->assertSame([null], array_unique($lines[$row - 1]), $heading);
+        }
+        $this->assertSame([], array_filter($firsts, fn ($cell) => is_string($cell) && str_starts_with($cell, 'คำอธิบายคอลัมน์')));
+        // Column B holds counts in the tables; a long word in it wraps instead of stretching it
         $this->assertLessThan(30, $summary->getColumnDimension('B')->getWidth());
-        $this->assertSame('#,##0', $summary->getStyle('B'.(array_search(['Ticket ทั้งหมด', 1], array_map(fn (array $cells) => array_slice($cells, 0, 2), $lines), true) + 1))->getNumberFormat()->getFormatCode());
+        $kpi = array_search('ตัวชี้วัด', $firsts, true);
+        $this->assertSame(1, $lines[$kpi + 2][0]);
+        $this->assertSame('#,##0', $summary->getStyle('A'.($kpi + 3))->getNumberFormat()->getFormatCode());
     }
 
     /** The data each render of a PDF view received, so the test can render it to HTML. */

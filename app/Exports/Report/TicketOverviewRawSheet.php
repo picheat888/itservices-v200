@@ -26,7 +26,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 /**
  * "Data" sheet: everything the system keeps on each ticket, one line per ticket, in words
  * rather than codes ("งานซ่อม (ช่างภายนอก)", not "repair_vendor"). Each column is declared once
- * in columns() — heading, meaning and value together — and the column list on the Summary sheet
+ * in columns() — heading, meaning and value together — and TicketOverviewSummarySheet::columnList()
  * reads the same list, so the explanation can never drift from the column it explains.
  * Expects the rows loaded by TicketOverviewExporter (relations + updates/attachments counts).
  * Strict null comparison, so a count of 0 prints as 0 rather than an empty cell.

@@ -85,9 +85,9 @@ class ExcelNumberFormatTest extends TestCase
 
         $worksheet = $this->readSheet($sheet);
 
-        $this->assertSame(12345, $worksheet->getCell('B'.$this->rowOf($worksheet, 'Total'))->getValue());
+        $this->assertSame(12345, $worksheet->getCell($this->cellUnder($worksheet, 'Total'))->getValue());
         $this->assertCellFormat($worksheet, 'Total', '#,##0');
-        $this->assertEquals(9876.5, $worksheet->getCell('B'.$this->rowOf($worksheet, 'Value'))->getValue());
+        $this->assertEquals(9876.5, $worksheet->getCell($this->cellUnder($worksheet, 'Value'))->getValue());
         $this->assertCellFormat($worksheet, 'Value', '#,##0.00');
     }
 
@@ -106,26 +106,28 @@ class ExcelNumberFormatTest extends TestCase
 
         $worksheet = $this->readSheet(new TicketOverviewSummarySheet($summary));
 
-        $this->assertSame(12345, $worksheet->getCell('B'.$this->rowOf($worksheet, 'Ticket ทั้งหมด'))->getValue());
+        $this->assertSame(12345, $worksheet->getCell($this->cellUnder($worksheet, 'Ticket ทั้งหมด'))->getValue());
         $this->assertCellFormat($worksheet, 'Ticket ทั้งหมด', '#,##0');
-        $this->assertSame(1500, $worksheet->getCell('B'.$this->rowOf($worksheet, 'ค้างอยู่ตอนนี้'))->getValue());
+        $this->assertSame(1500, $worksheet->getCell($this->cellUnder($worksheet, 'ค้างอยู่ตอนนี้'))->getValue());
         $this->assertCellFormat($worksheet, 'ค้างอยู่ตอนนี้', '#,##0');
-        $this->assertSame('General', $worksheet->getStyle('B'.$this->rowOf($worksheet, 'เวลาแก้ไขโดยเฉลี่ย (ชม.)'))->getNumberFormat()->getFormatCode());
+        $this->assertSame('General', $worksheet->getStyle($this->cellUnder($worksheet, 'เวลาแก้ไขโดยเฉลี่ย (ชม.)'))->getNumberFormat()->getFormatCode());
     }
 
-    private function rowOf(Worksheet $worksheet, string $label): int
+    /** The cell under a headline number's name; the names lie across the sheet with each value below. */
+    private function cellUnder(Worksheet $worksheet, string $name): string
     {
         foreach ($worksheet->toArray() as $i => $row) {
-            if (($row[0] ?? null) === $label) {
-                return $i + 1;
+            $c = array_search($name, $row, true);
+            if ($c !== false) {
+                return Coordinate::stringFromColumnIndex($c + 1).($i + 2);
             }
         }
-        $this->fail("No row labelled {$label}");
+        $this->fail("No headline named {$name}");
     }
 
-    private function assertCellFormat(Worksheet $worksheet, string $label, string $format): void
+    private function assertCellFormat(Worksheet $worksheet, string $name, string $format): void
     {
-        $this->assertSame($format, $worksheet->getStyle('B'.$this->rowOf($worksheet, $label))->getNumberFormat()->getFormatCode(), $label);
+        $this->assertSame($format, $worksheet->getStyle($this->cellUnder($worksheet, $name))->getNumberFormat()->getFormatCode(), $name);
     }
 
     /** Writes the sheet to xlsx and reads it back, the way a reader's Excel sees it. */

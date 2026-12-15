@@ -10,8 +10,8 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Concerns\WithProperties;
 
 /**
- * Excel workbook of any tabular report: the Summary sheet (headline numbers, then what each data column
- * means), one sheet per extra section the report gives (TabularReport::exportSections), then every row ("Data").
+ * Excel workbook of any tabular report: the Summary sheet (filters, file facts, headline numbers), one sheet
+ * per extra section the report gives (TabularReport::exportSections), then every row ("Data").
  * Public properties so tests can inspect what went into the file (Excel::assertDownloaded).
  */
 class TabularReportExport implements WithMultipleSheets, WithProperties

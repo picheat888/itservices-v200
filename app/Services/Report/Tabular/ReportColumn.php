@@ -303,7 +303,7 @@ final class ReportColumn
         };
     }
 
-    /** What the column holds, for the column list on the workbook's Summary sheet. */
+    /** What the column holds, for the PDF's column meanings and TabularSummarySheet::columnList(). */
     public function describe(string $meaning): self
     {
         $this->meaning = $meaning;
@@ -316,20 +316,35 @@ final class ReportColumn
         return $this->meaning;
     }
 
-    /** The column's kind of data in Thai, for the glossary sheet. */
+    /**
+     * The column's kind of data in Thai, for TabularSummarySheet::columnList(). Plain text is left
+     * empty: a word under nearly every column says nothing.
+     */
     public function typeLabel(): string
     {
         return match ($this->type) {
-            'number' => $this->decimals > 0 ? "ตัวเลข (ทศนิยม {$this->decimals} ตำแหน่ง)" : 'ตัวเลข',
+            'number' => $this->decimals > 0 ? "ตัวเลข ทศนิยม {$this->decimals} ตำแหน่ง" : 'ตัวเลข',
             'money' => 'จำนวนเงิน (บาท)',
             'date' => 'วันที่ (ปี ค.ศ. yyyy-mm-dd)',
             'datetime' => 'วันเวลา (ปี ค.ศ. yyyy-mm-dd hh:mm)',
             'days_left' => 'จำนวนวันนับจากวันที่ส่งออก (ติดลบ = เลยมาแล้ว)',
             'hours_left' => 'จำนวนชั่วโมงถึงกำหนด (ติดลบ = เกินกำหนดแล้ว)',
-            'enum' => 'ค่าใดค่าหนึ่งใน: '.implode(', ', array_values(array_diff(array_unique($this->exportLabels), [self::NONE]))),
-            'localized' => 'ข้อความ (ชื่อภาษาไทย หรือชื่ออังกฤษถ้าไม่ได้ตั้งชื่อไทย)',
-            default => 'ข้อความ',
+            'enum' => 'มีแค่ '.self::orList(array_values(array_diff(array_unique($this->exportLabels), [self::NONE]))),
+            'localized' => 'ชื่อไทย ถ้าไม่มีใช้ชื่ออังกฤษ',
+            default => '',
         };
+    }
+
+    /**
+     * "A", "A หรือ B", "A, B หรือ C".
+     *
+     * @param  list<string>  $words
+     */
+    private static function orList(array $words): string
+    {
+        $last = array_pop($words);
+
+        return $words === [] ? (string) $last : implode(', ', $words).' หรือ '.$last;
     }
 
     public function exportValue(Model $row): string|int|float|null

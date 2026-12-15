@@ -5,6 +5,7 @@
 
 namespace Tests\Feature\Report;
 
+use App\Exports\Report\SummaryLayout;
 use App\Exports\Report\TabularSectionSheet;
 use App\Exports\Report\TabularSummarySheet;
 use App\Models\Asset\Asset;
@@ -24,7 +25,6 @@ use App\Services\Report\Tabular\TabularReportExporter;
 use App\Support\ReportCatalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Excel as ExcelWriter;
 use Maatwebsite\Excel\Facades\Excel;
@@ -78,6 +78,19 @@ class ExcelAnalysisReadyTest extends TestCase
         $this->fail("No row [{$label}] on sheet {$sheet->getTitle()}");
     }
 
+    /** A headline number: its name sits in a row across the sheet, the value right under it. */
+    private function valueUnder(Worksheet $sheet, string $name): mixed
+    {
+        $lines = $sheet->toArray(null, false, false);
+        foreach ($lines as $r => $cells) {
+            $c = array_search($name, $cells, true);
+            if ($c !== false) {
+                return $lines[$r + 1][$c];
+            }
+        }
+        $this->fail("No [{$name}] on sheet {$sheet->getTitle()}");
+    }
+
     public function test_every_workbook_opens_on_summary_and_ends_with_the_data_sheet(): void
     {
         $titles = $this->workbook()->getSheetNames();
@@ -92,7 +105,7 @@ class ExcelAnalysisReadyTest extends TestCase
 
         $this->assertSame(0, (int) $this->firstRow($book->getSheetByName('Data'))['มูลค่า']);
         $this->assertNotNull($this->firstRow($book->getSheetByName('Data'))['มูลค่า']);
-        $this->assertSame(0, $this->labelValue($book->getSheetByName('Summary'), 'รอรับคืน'));
+        $this->assertSame(0, $this->valueUnder($book->getSheetByName('Summary'), 'รอรับคืน'));
     }
 
     public function test_dates_are_real_excel_dates_shown_as_iso_whatever_the_date_setting(): void
@@ -144,23 +157,45 @@ class ExcelAnalysisReadyTest extends TestCase
         $this->assertSame('assets.overview', $properties->getSubject());
     }
 
-    public function test_the_summary_ends_with_every_data_column_and_its_kind_of_data(): void
+    public function test_the_summary_has_bold_part_headings_and_no_column_list(): void
     {
-        $book = $this->workbook();
-        $headings = $book->getSheetByName('Data')->toArray(null, false, false)[0];
-        $summary = $book->getSheetByName('Summary');
+        $summary = $this->workbook()->getSheetByName('Summary');
         $lines = $summary->toArray(null, false, false);
-        $start = array_search(['คอลัมน์ในชีต "Data"', 'ความหมาย'], $lines, true);
-        $this->assertIsInt($start);
-        $columns = collect(array_slice($lines, $start + 1))->filter(fn (array $cells) => $cells[0] !== null)->keyBy(0);
+
+        $this->assertTrue($summary->getStyle('A1')->getFont()->getBold());
+        $this->assertSame([], array_filter(array_column($lines, 0), fn ($cell) => is_string($cell) && str_starts_with($cell, 'คำอธิบายคอลัมน์')));
+        // A filter or file fact still sits beside its label
+        $this->assertSame('left', $summary->getStyle('B2')->getAlignment()->getHorizontal());
+        $this->assertSame((float) SummaryLayout::COLUMN_WIDTH, $summary->getColumnDimension('B')->getWidth());
+    }
+
+    public function test_the_column_list_names_each_data_column_and_its_kind_of_data(): void
+    {
+        $headings = $this->workbook()->getSheetByName('Data')->toArray(null, false, false)[0];
+        $columns = collect((new TabularSummarySheet(app(AssetOverviewReport::class), []))->columnList())->keyBy(0);
 
         $this->assertSame($headings, $columns->keys()->all());
-        $this->assertSame('วันที่ (ปี ค.ศ. yyyy-mm-dd)', Str::afterLast($columns['วันที่ซื้อ'][1], "\n"));
-        $this->assertSame('จำนวนเงิน (บาท)', Str::afterLast($columns['มูลค่า'][1], "\n"));
-        $this->assertStringStartsWith('ค่าใดค่าหนึ่งใน: ', Str::afterLast($columns['สถานะ'][1], "\n"));
-        // The meanings wrap in column B, and a headline value still sits beside its label
-        $this->assertTrue($summary->getStyle('B'.($start + 2))->getAlignment()->getWrapText());
-        $this->assertSame('left', $summary->getStyle('B2')->getAlignment()->getHorizontal());
+        $this->assertSame('วันที่ (ปี ค.ศ. yyyy-mm-dd)', $columns['วันที่ซื้อ'][2]);
+        $this->assertSame('จำนวนเงิน (บาท)', $columns['มูลค่า'][2]);
+        $this->assertStringStartsWith('มีแค่ ', $columns['สถานะ'][2]);
+        $this->assertStringContainsString(' หรือ ', $columns['สถานะ'][2]);
+        // Plain text has no word; a name read from master data says which language
+        $this->assertSame('', $columns['รหัสทรัพย์สิน'][2]);
+        $this->assertSame('ชื่อไทย ถ้าไม่มีใช้ชื่ออังกฤษ', $columns['หมวดหมู่'][2]);
+        $this->assertNotSame('', $columns['มูลค่า'][1]);
+    }
+
+    public function test_headline_numbers_lie_across_under_their_own_bold_heading(): void
+    {
+        $summary = $this->workbook()->getSheetByName('Summary');
+        $lines = $summary->toArray(null, false, false);
+        $heading = array_search('ตัวชี้วัด', array_column($lines, 0), true);
+
+        $this->assertIsInt($heading);
+        $this->assertTrue($summary->getStyle('A'.($heading + 1))->getFont()->getBold());
+        $this->assertSame([null], array_unique($lines[$heading - 1]));
+        $this->assertContains('รอรับคืน', $lines[$heading + 1]);
+        $this->assertIsInt($lines[$heading + 2][0]);
     }
 
     public function test_codes_sit_beside_names_and_nobody_is_an_empty_cell_not_a_dash(): void
@@ -242,7 +277,7 @@ class ExcelAnalysisReadyTest extends TestCase
 
         $columns = collect((new TabularSummarySheet(app(AssetWriteoffReport::class), []))->columnList())->keyBy(0);
         $this->assertStringContainsString('30.44', $columns['ประกันเหลือ (เดือน)'][1]);
-        $this->assertStringNotContainsString('—', Str::afterLast($columns['ประกันตอนตัดจำหน่าย'][1], "\n"));
+        $this->assertStringNotContainsString('—', $columns['ประกันตอนตัดจำหน่าย'][2]);
     }
 
     public function test_a_section_sheet_writes_dates_as_dates_and_keeps_zeros(): void

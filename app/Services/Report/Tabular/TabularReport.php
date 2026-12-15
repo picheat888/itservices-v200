@@ -117,7 +117,7 @@ abstract class TabularReport
         return $withCodes;
     }
 
-    /** What a column holds, for the column list on the Summary sheet: its own describe(), else the report's meanings(). */
+    /** What a column holds, for the PDF and TabularSummarySheet::columnList(): its own describe(), else the report's meanings(). */
     public function columnMeaning(ReportColumn $column): string
     {
         return $column->meaning() ?? $this->meanings()[$column->key] ?? '';

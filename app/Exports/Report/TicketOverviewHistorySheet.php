@@ -22,7 +22,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  * "History" sheet: one line per thing that happened on a ticket (opened, taken, noted, handed
  * over, closed …), grouped by ticket in the workbook's order and oldest first within each —
  * built by App\Services\Report\TicketHistory. Columns are declared once in columns(), which
- * the column list on the Summary sheet also reads.
+ * TicketOverviewSummarySheet::columnList() also reads.
  */
 class TicketOverviewHistorySheet implements FromCollection, ShouldAutoSize, WithColumnFormatting, WithColumnWidths, WithEvents, WithHeadings, WithMapping, WithStyles, WithTitle
 {
