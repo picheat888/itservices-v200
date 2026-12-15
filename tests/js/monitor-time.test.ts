@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { monitor as en } from '../../resources/js/lang/en/monitor.ts';
 import { monitor as th } from '../../resources/js/lang/th/monitor.ts';
-import { dueWords, serverNow, spanWords, waitedWords } from '../../resources/js/modules/monitor/lib/monitor-time.ts';
+import { dueWords, rowTimeWords, serverNow, spanWords, waitedWords } from '../../resources/js/modules/monitor/lib/monitor-time.ts';
 
 const t = (key: string) => th[key];
 const MIN = 60_000;
@@ -21,6 +21,18 @@ test('a deadline reads as over or left', () => {
     const now = Date.UTC(2026, 0, 14, 5, 0, 0);
     assert.equal(dueWords(now - 38 * MIN, now, t), 'เกิน 38 น.');
     assert.equal(dueWords(now + 25 * MIN + 30_000, now, t), 'เหลือ 25 น.');
+});
+
+test('under the overdue heading a past deadline shows the length alone; elsewhere it still says over or left', () => {
+    const now = Date.UTC(2026, 0, 14, 5, 0, 0);
+    const late = now - 125 * MIN;
+    assert.equal(rowTimeWords(late, now, true, t), '2 ชม. 5 น.');
+    assert.equal(
+        rowTimeWords(late, now, true, (key) => en[key]),
+        '2 h 5 min',
+    );
+    assert.equal(rowTimeWords(late, now, false, t), 'เกิน 2 ชม. 5 น.');
+    assert.equal(rowTimeWords(now + 25 * MIN + 30_000, now, true, t), 'เหลือ 25 น.');
 });
 
 test('a case under a minute old has just come in', () => {

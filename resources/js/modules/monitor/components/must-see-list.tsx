@@ -2,7 +2,7 @@
 import { cn } from '@/shared/lib/utils';
 import { useMonitorT } from '../hooks/use-monitor-prefs';
 import { pageDots, type PageEntry } from '../lib/monitor-rows';
-import { dueWords, timeSizeClass, waitedWords } from '../lib/monitor-time';
+import { rowTimeWords, timeSizeClass, waitedWords } from '../lib/monitor-time';
 import type { MonitorRow } from '../types';
 import { GROUP_DOT, GROUP_INK, priorityDot, priorityKey } from './monitor-parts';
 
@@ -93,7 +93,7 @@ export function MustSeeList({
 
 function CaseRow({ row, now, isNew, motion }: { row: MonitorRow; now: number; isNew: boolean; motion?: string }) {
     const t = useMonitorT();
-    const time = dueWords(Date.parse(row.due_at), now, t);
+    const time = rowTimeWords(Date.parse(row.due_at), now, row.group === 'overdue', t);
     const timeInk =
         row.group === 'overdue' ? 'text-red-700 dark:text-red-400' : row.group === 'near' ? 'text-amber-800 dark:text-amber-400' : 'text-foreground';
     const prio = priorityKey(row.priority);

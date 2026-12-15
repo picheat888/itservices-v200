@@ -33,6 +33,11 @@ export function dueWords(dueMs: number, nowMs: number, t: Translate): string {
     return (left < 0 ? t('mon_over') : t('mon_left')).replace('{t}', spanWords(left, t));
 }
 
+/** A case row's time: under the overdue heading a past deadline shows the length alone, since the heading already says it. */
+export function rowTimeWords(dueMs: number, nowMs: number, inOverdueGroup: boolean, t: Translate): string {
+    return inOverdueGroup && dueMs < nowMs ? spanWords(dueMs - nowMs, t) : dueWords(dueMs, nowMs, t);
+}
+
 /** Text size for a time in the case list: smaller as the words grow, so the longest still fits the 250 px column. */
 export function timeSizeClass(text: string): string {
     if (text.length >= 20) return 'text-[26px]';

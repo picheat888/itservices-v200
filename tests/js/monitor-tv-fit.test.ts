@@ -141,6 +141,8 @@ test('the case list time column is 250 px; English says "late" and longer times 
     const list = read('components/must-see-list.tsx');
     assert.match(list, /grid-cols-\[250px_140px_minmax\(0,1fr\)_250px\]/);
     assert.match(list, /timeSizeClass\(time\)/);
+    assert.match(list, /rowTimeWords\(Date\.parse\(row\.due_at\), now, row\.group === 'overdue', t\)/);
+    assert.match(read('components/new-case-popup.tsx'), /dueWords\(Date\.parse\(row\.due_at\), now, t\)/);
     assert.equal(timeSizeClass('เกิน 59 น.'), 'text-[38px]');
     assert.equal(timeSizeClass('59 min late'), 'text-[38px]');
     assert.equal(timeSizeClass('99 d 23 h late'), 'text-[30px]');
