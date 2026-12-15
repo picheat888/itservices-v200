@@ -1,0 +1,90 @@
+// Monitor TV on 16:9 and 16:10 screens: the stage grows to 16:10 and the list gains a row, the pairing gear keeps off
+// the screen edge, the "ใหม่" tag survives a long subject, and the pairing hint and retry words.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { monitor as en } from '../../resources/js/lang/en/monitor.ts';
+import { monitor as th } from '../../resources/js/lang/th/monitor.ts';
+import { LIST_BUDGET_PX, paginateRows } from '../../resources/js/modules/monitor/lib/monitor-rows.ts';
+import { STAGE_MIN_H, stageSize } from '../../resources/js/modules/monitor/lib/monitor-stage.ts';
+import type { MonitorRow } from '../../resources/js/modules/monitor/types.ts';
+
+const read = (rel: string) => readFileSync(join(import.meta.dirname, '../../resources/js/modules/monitor', rel), 'utf8');
+
+const row = (id: number): MonitorRow => ({
+    id,
+    ticket_no: `TK-${id}`,
+    subject: 'Printer offline',
+    priority: null,
+    department: null,
+    requester: null,
+    group: 'waiting',
+    clock: 'response',
+    due_at: '2026-01-14T13:00:00+07:00',
+    created_at: '2026-01-14T12:00:00+07:00',
+    assignee: null,
+});
+
+test('a 16:9 screen keeps the 1920×1080 stage at any resolution', () => {
+    assert.deepEqual(stageSize(1920, 1080), { height: 1080, scale: 1 });
+    assert.deepEqual(stageSize(3840, 2160), { height: 1080, scale: 2 });
+});
+
+test('a 16:10 screen gets a 1920×1200 stage that fills it', () => {
+    assert.deepEqual(stageSize(1920, 1200), { height: 1200, scale: 1 });
+    const small = stageSize(1280, 800);
+    assert.equal(small.height, 1200);
+    assert.ok(Math.abs(small.scale - 2 / 3) < 1e-9);
+});
+
+test('screens outside 16:9 to 16:10 keep the nearest stage and leave bands', () => {
+    assert.deepEqual(stageSize(2560, 1080), { height: 1080, scale: 1 });
+    const square = stageSize(1024, 768);
+    assert.equal(square.height, 1200);
+    assert.ok(Math.abs(square.scale - 1024 / 1920) < 1e-9);
+});
+
+test('the extra 120 px of a 16:10 stage fits one more case per page', () => {
+    const rowsOnFirstPage = (budget: number) =>
+        paginateRows(
+            Array.from({ length: 12 }, (_, i) => row(i + 1)),
+            budget,
+        )[0].filter((entry) => entry.kind === 'row').length;
+    assert.equal(rowsOnFirstPage(LIST_BUDGET_PX), 7);
+    assert.equal(rowsOnFirstPage(LIST_BUDGET_PX + 1200 - STAGE_MIN_H), 8);
+});
+
+test('the stage passes its height down and the list pages by it', () => {
+    const stage = read('components/monitor-stage.tsx');
+    assert.match(stage, /stageSize\(window\.innerWidth, window\.innerHeight\)/);
+    assert.match(stage, /<StageHeightContext\.Provider value=\{size\.height\}>/);
+    assert.match(read('components/monitor-board.tsx'), /paginateRows\(board\.rows, LIST_BUDGET_PX \+ stageHeight - STAGE_MIN_H\)/);
+});
+
+test('the pairing screen keeps its gear off the screen edge, where the board has it', () => {
+    const pairing = read('components/pairing-screen.tsx');
+    assert.doesNotMatch(pairing, /MonitorMenu className="absolute top-0 right-0"/);
+    assert.match(pairing, /MonitorMenu className="absolute top-9 right-10"/);
+});
+
+test('the new tag sits beside the cut subject, not inside it', () => {
+    const list = read('components/must-see-list.tsx');
+    assert.match(list, /<b className="[^"]*\btruncate\b[^"]*">\s*\{row\.subject\}\s*<\/b>/);
+    assert.match(list, /<span className="shrink-0 [^"]*">\s*\{t\('mon_new_tag'\)\}/);
+});
+
+test('the pairing hint names the Settings page and its Monitor screen section', () => {
+    assert.equal(th.mon_pair_hint, 'ให้ผู้ดูแลระบบกรอกรหัสนี้ที่ {place}');
+    assert.equal(en.mon_pair_hint, 'Ask an administrator to enter this code in {place}');
+    assert.match(
+        read('components/pairing-screen.tsx'),
+        /t\('mon_pair_hint'\)\.replace\('\{place\}', `\$\{t\('settings'\)\} > \$\{t\('set_monitor'\)\}`\)/,
+    );
+});
+
+test('words for a retry still under way end with …', () => {
+    for (const dict of [th, en]) {
+        for (const key of ['mon_connect_retry', 'mon_pair_retry']) assert.ok(dict[key].endsWith('…'), `${key}: ${dict[key]}`);
+    }
+});

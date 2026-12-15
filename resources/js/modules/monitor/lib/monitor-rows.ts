@@ -3,8 +3,11 @@ import type { MonitorBoard, MonitorGroup, MonitorRow } from '../types.ts';
 
 export type PageEntry = { kind: 'head'; group: MonitorGroup; count: number } | { kind: 'row'; row: MonitorRow };
 
+/** Height the case list has for rows on the 1080-tall stage; a taller 16:10 stage adds its extra height. */
+export const LIST_BUDGET_PX = 634;
+
 /** Splits the ordered rows into pages; a group continued on a new page gets its head again. */
-export function paginateRows(rows: MonitorRow[], budgetPx = 634, groupPx = 40, rowPx = 84): PageEntry[][] {
+export function paginateRows(rows: MonitorRow[], budgetPx = LIST_BUDGET_PX, groupPx = 40, rowPx = 84): PageEntry[][] {
     const counts = new Map<MonitorGroup, number>();
     rows.forEach((r) => counts.set(r.group, (counts.get(r.group) ?? 0) + 1));
 

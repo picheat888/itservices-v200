@@ -35,7 +35,7 @@ export const monitor: Dict = {
     mon_kpi_closed_none: 'ยังไม่มีเคสปิดวันนี้',
     mon_prefs_note: 'บันทึกไว้ในเครื่องนี้เท่านั้น',
     mon_connecting: 'กำลังเชื่อมต่อ…',
-    mon_connect_retry: 'เชื่อมต่อไม่ได้ กำลังลองใหม่',
+    mon_connect_retry: 'เชื่อมต่อไม่ได้ กำลังลองใหม่…',
     mon_paused: 'หยุดสลับหน้า กด Space เพื่อสลับต่อ',
 
     // components/monitor-kpis.tsx — ตัวเลขด้านบน
@@ -82,8 +82,8 @@ export const monitor: Dict = {
     // components/pairing-screen.tsx — หน้ารหัสจับคู่
     mon_pair_label: 'รหัสจับคู่จอ',
     mon_pair_changes_in: 'รหัสเปลี่ยนใน {t}',
-    mon_pair_hint: 'แจ้งผู้ดูแลระบบให้กรอกรหัสนี้',
-    mon_pair_retry: 'ขอรหัสไม่ได้ กำลังลองใหม่',
+    mon_pair_hint: 'ให้ผู้ดูแลระบบกรอกรหัสนี้ที่ {place}',
+    mon_pair_retry: 'ขอรหัสไม่ได้ กำลังลองใหม่…',
     mon_unpaired_banner: 'จอนี้ถูกยกเลิกการจับคู่แล้ว จับคู่ใหม่ได้ด้วยรหัสด้านล่าง',
 
     // components/start-screen.tsx — หน้าเริ่มใช้งาน

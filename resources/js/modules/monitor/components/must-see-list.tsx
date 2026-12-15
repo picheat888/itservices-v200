@@ -111,14 +111,14 @@ function CaseRow({ row, now, isNew, motion }: { row: MonitorRow; now: number; is
                 )}
             </div>
             <div className="min-w-0">
-                <b className="block truncate text-[31px] leading-[1.25] font-semibold">
-                    {row.subject}
+                <div className="flex min-w-0 items-center gap-3">
+                    <b className="truncate text-[31px] leading-[1.25] font-semibold">{row.subject}</b>
                     {isNew && (
-                        <span className="ml-3 rounded-lg bg-blue-50 px-2.5 align-[5px] text-[19px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                        <span className="shrink-0 rounded-lg bg-blue-50 px-2.5 text-[19px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
                             {t('mon_new_tag')}
                         </span>
                     )}
-                </b>
+                </div>
                 <span className="text-muted-foreground block truncate text-[20px]">
                     {row.ticket_no}
                     {row.department && <span className="ml-3">{row.department}</span>}

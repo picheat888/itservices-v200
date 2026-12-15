@@ -35,7 +35,7 @@ export const monitor: Dict = {
     mon_kpi_closed_none: 'Nothing closed yet',
     mon_prefs_note: 'Saved on this screen only',
     mon_connecting: 'Connecting…',
-    mon_connect_retry: 'Cannot connect, trying again',
+    mon_connect_retry: 'Cannot connect, trying again…',
     mon_paused: 'Paused, press Space to resume',
 
     // components/monitor-kpis.tsx — numbers on top
@@ -82,8 +82,8 @@ export const monitor: Dict = {
     // components/pairing-screen.tsx — pairing code
     mon_pair_label: 'Screen pairing code',
     mon_pair_changes_in: 'Code changes in {t}',
-    mon_pair_hint: 'Ask an administrator to enter this code',
-    mon_pair_retry: 'Could not get a code, trying again',
+    mon_pair_hint: 'Ask an administrator to enter this code in {place}',
+    mon_pair_retry: 'Could not get a code, trying again…',
     mon_unpaired_banner: 'This screen was unpaired. Pair it again with the code below',
 
     // components/start-screen.tsx — start

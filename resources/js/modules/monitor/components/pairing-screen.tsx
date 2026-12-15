@@ -27,7 +27,7 @@ export function PairingScreen({
 
     return (
         <div className="relative flex flex-1 flex-col items-center justify-center gap-7">
-            <MonitorMenu className="absolute top-0 right-0" />
+            <MonitorMenu className="absolute top-9 right-10" />
             {unpaired && (
                 <div className="flex items-center gap-3.5 rounded-2xl bg-red-50 px-7 py-4 text-[26px] text-red-800 dark:bg-red-950 dark:text-red-300">
                     <Unlink className="size-[30px]" aria-hidden />
@@ -51,7 +51,9 @@ export function PairingScreen({
                 ) : (
                     <div className="text-muted-foreground h-[230px] content-center text-[28px]">{failed ? t('mon_pair_retry') : '…'}</div>
                 )}
-                <p className="mt-4.5 max-w-[900px] text-[30px] leading-[1.6] text-balance">{t('mon_pair_hint')}</p>
+                <p className="mt-4.5 max-w-[900px] text-[30px] leading-[1.6] text-balance">
+                    {t('mon_pair_hint').replace('{place}', `${t('settings')} > ${t('set_monitor')}`)}
+                </p>
             </div>
         </div>
     );
