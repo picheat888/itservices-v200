@@ -8,6 +8,7 @@ import { monitor as en } from '../../resources/js/lang/en/monitor.ts';
 import { monitor as th } from '../../resources/js/lang/th/monitor.ts';
 import { LIST_BUDGET_PX, pageDots, paginateRows, TEAM_BUDGET_PX, teamRowsShown } from '../../resources/js/modules/monitor/lib/monitor-rows.ts';
 import { STAGE_MIN_H, stageSize } from '../../resources/js/modules/monitor/lib/monitor-stage.ts';
+import { timeSizeClass } from '../../resources/js/modules/monitor/lib/monitor-time.ts';
 import type { MonitorRow } from '../../resources/js/modules/monitor/types.ts';
 
 const read = (rel: string) => readFileSync(join(import.meta.dirname, '../../resources/js/modules/monitor', rel), 'utf8');
@@ -134,4 +135,17 @@ test('the team card counts its rows from the stage height', () => {
 
 test('a KPI card keeps its small line on one line, so the cards never grow and push the list or team rows out', () => {
     assert.match(read('components/monitor-kpis.tsx'), /<div className="text-muted-foreground truncate text-\[20px\]">\{tile\.foot\}<\/div>/);
+});
+
+test('the case list time column is 250 px; English says "late" and longer times step down in size so each fits', async () => {
+    const list = read('components/must-see-list.tsx');
+    assert.match(list, /grid-cols-\[250px_140px_minmax\(0,1fr\)_250px\]/);
+    assert.match(list, /timeSizeClass\(time\)/);
+    assert.equal(timeSizeClass('เกิน 59 น.'), 'text-[38px]');
+    assert.equal(timeSizeClass('59 min late'), 'text-[38px]');
+    assert.equal(timeSizeClass('99 d 23 h late'), 'text-[30px]');
+    assert.equal(timeSizeClass('เกิน 999 วัน 23 ชม.'), 'text-[30px]');
+    assert.equal(timeSizeClass('เหลือ 120 วัน 15 ชม.'), 'text-[26px]');
+    const { monitor: en } = await import('../../resources/js/lang/en/monitor.ts');
+    assert.equal(en.mon_over, '{t} late');
 });

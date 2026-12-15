@@ -2,11 +2,9 @@
 import { cn } from '@/shared/lib/utils';
 import { useMonitorT } from '../hooks/use-monitor-prefs';
 import { pageDots, type PageEntry } from '../lib/monitor-rows';
-import { dueWords, waitedWords } from '../lib/monitor-time';
+import { dueWords, timeSizeClass, waitedWords } from '../lib/monitor-time';
 import type { MonitorRow } from '../types';
 import { GROUP_DOT, GROUP_INK, priorityDot, priorityKey } from './monitor-parts';
-
-const LONG_TIME_CHARS = 16;
 
 export function MustSeeList({
     page,
@@ -101,11 +99,9 @@ function CaseRow({ row, now, isNew, motion }: { row: MonitorRow; now: number; is
     const prio = priorityKey(row.priority);
 
     return (
-        <div className={cn('border-border/60 grid h-[84px] grid-cols-[300px_140px_minmax(0,1fr)_250px] items-center gap-5 border-b px-7', motion)}>
+        <div className={cn('border-border/60 grid h-[84px] grid-cols-[250px_140px_minmax(0,1fr)_250px] items-center gap-5 border-b px-7', motion)}>
             <div>
-                <b className={cn('block leading-[1.1] whitespace-nowrap', time.length >= LONG_TIME_CHARS ? 'text-[30px]' : 'text-[38px]', timeInk)}>
-                    {time}
-                </b>
+                <b className={cn('block leading-[1.1] whitespace-nowrap', timeSizeClass(time), timeInk)}>{time}</b>
                 <span className="text-muted-foreground text-[19px]">{t(row.clock === 'response' ? 'mon_clock_response' : 'mon_clock_resolve')}</span>
             </div>
             <div className="flex items-center gap-2.5 text-[25px] font-semibold">

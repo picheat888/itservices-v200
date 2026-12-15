@@ -5,7 +5,7 @@ export const monitor: Dict = {
     mon_min: '{n} min',
     mon_hour: '{n} h',
     mon_day: '{n} d',
-    mon_over: '{t} overdue',
+    mon_over: '{t} late',
     mon_left: '{t} left',
     mon_waited: 'Waiting {t}',
     mon_just_in: 'Just in',

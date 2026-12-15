@@ -1,4 +1,4 @@
-// Time words for the monitor TV (12 น., 1 ชม. 12 น., 1 วัน 3 ชม.) and the server-clock offset. Pure, so node tests load it.
+// Time words for the monitor TV (12 น., 1 ชม. 12 น., 1 วัน 3 ชม.), their size in the case list, and the server-clock offset. Pure, so node tests load it.
 
 type Translate = (key: string) => string;
 
@@ -31,6 +31,12 @@ export function spanWords(ms: number, t: Translate): string {
 export function dueWords(dueMs: number, nowMs: number, t: Translate): string {
     const left = dueMs - nowMs;
     return (left < 0 ? t('mon_over') : t('mon_left')).replace('{t}', spanWords(left, t));
+}
+
+/** Text size for a time in the case list: smaller as the words grow, so the longest still fits the 250 px column. */
+export function timeSizeClass(text: string): string {
+    if (text.length >= 20) return 'text-[26px]';
+    return text.length >= 14 ? 'text-[30px]' : 'text-[38px]';
 }
 
 /** How long an untaken case has waited; under a minute it has just come in. */
