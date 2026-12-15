@@ -148,7 +148,7 @@ export const common: Dict = {
     // import/import-upload-step.tsx, import-check-step.tsx — shared words of the asset and employee imports
     import_template_failed: 'Could not download the template',
     import_checking: 'Checking the file…',
-    import_ignored_columns: 'Columns with no field to save them into (ignored):',
+    import_ignored_columns: 'Columns not used (skipped):',
     new_ticket: 'Open ticket',
     submit_ticket: 'Submit',
     pick_date: 'Pick a date',

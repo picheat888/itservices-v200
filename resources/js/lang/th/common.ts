@@ -148,7 +148,7 @@ export const common: Dict = {
     // import/import-upload-step.tsx, import-check-step.tsx — คำที่การนำเข้าทรัพย์สินและพนักงานใช้ร่วมกัน
     import_template_failed: 'ดาวน์โหลดเทมเพลตไม่สำเร็จ',
     import_checking: 'กำลังตรวจสอบไฟล์…',
-    import_ignored_columns: 'คอลัมน์ที่ไม่มีช่องเก็บ (ระบบข้ามให้):',
+    import_ignored_columns: 'คอลัมน์ที่ระบบไม่ได้ใช้ (ข้ามไป):',
     new_ticket: 'เปิด Ticket',
     submit_ticket: 'ส่งคำขอ',
     pick_date: 'เลือกวันที่',

@@ -125,12 +125,9 @@ test('the wording names the rule in both languages', () => {
     assert.equal(en.emp_err_code_chars, 'Use A-Z, a-z, 0-9 and - only');
     assert.equal(th.emp_import_issue_code_chars, '{column}ใช้ได้แค่ A-Z, a-z, 0-9 และ -');
     assert.equal(en.emp_import_issue_code_chars, '{column} may only use A-Z, a-z, 0-9 and -');
-    assert.equal(
-        th.emp_import_how_employee_code,
-        `เว้นว่างได้ ระบบออกรหัสให้ ถ้ามีรหัสเดิม กรอกได้ไม่เกิน ${EMPLOYEE_CODE_MAX} ตัว ใช้ A-Z, a-z, 0-9 และ -`,
-    );
+    assert.equal(th.emp_import_how_employee_code, `เว้นว่างให้ระบบออกรหัส หรือกรอกรหัสเดิมไม่เกิน ${EMPLOYEE_CODE_MAX} ตัว ใช้ A-Z, a-z, 0-9 และ -`);
     assert.equal(
         en.emp_import_how_employee_code,
-        `Leave blank to get a code automatically. An existing code may have up to ${EMPLOYEE_CODE_MAX} characters: A-Z, a-z, 0-9 or -.`,
+        `Leave blank for an automatic ID, or enter an existing one (up to ${EMPLOYEE_CODE_MAX} characters, A-Z, a-z, 0-9 or -).`,
     );
 });
