@@ -750,7 +750,7 @@ test('a missing warranty end names both fixes and opens the lifetime cell; picki
     assert.match(table, /const pickable = column\.key === 'warranty_lifetime' && needsLifetimeChoice\(row\);/);
     assert.match(table, /\{issues\.length > 0 \|\| edited \|\| pickable \? \(/);
     assert.match(table, /fillIssueWords\(t\(issueLangKey\(issue\)\)/);
-    assert.match(read('lang/th/asset.ts'), /asset_import_issue_warranty_end_or_lifetime: 'กรอกสิ้นสุดวันรับประกัน หรือเลือก "ใช่" ที่ประกันตลอดชีพ'/);
+    assert.match(read('lang/th/asset.ts'), /asset_import_issue_warranty_end_or_lifetime: 'ใส่วันสิ้นสุดประกัน หรือเลือก "ใช่" ที่ประกันตลอดชีพ'/);
     assert.match(
         read('lang/en/asset.ts'),
         /asset_import_issue_warranty_end_or_lifetime: 'Pick the warranty end date, or "Yes" under Lifetime warranty'/,
@@ -787,7 +787,7 @@ test('the lifetime warranty help reads Yes or No, with Yes as the example', () =
     assert.equal(lifetime?.required, false);
     assert.match(read('lang/th/asset.ts'), /asset_import_how_warranty_lifetime: 'เลือก Yes หรือ No เว้นว่างได้'/);
     assert.match(read('lang/en/asset.ts'), /asset_import_how_warranty_lifetime: 'Pick Yes or No, or leave empty'/);
-    assert.match(read('lang/th/asset.ts'), /asset_import_how_warranty_end: 'วันที่ ไม่ต้องกรอกถ้าประกันตลอดชีพเป็น Yes'/);
+    assert.match(read('lang/th/asset.ts'), /asset_import_how_warranty_end: 'วันที่ เว้นว่างได้ถ้าประกันตลอดชีพเป็น Yes'/);
 });
 
 test('an InfoPopover inside a dialog portals its note into that dialog, passing over popovers', () => {
