@@ -113,21 +113,23 @@ test('the settings gear always shows, with no idle hiding', () => {
     assert.match(menu, /aria-label=\{t\('mon_settings'\)\}/);
 });
 
-test('the team card shows as many people as it holds: 8 on 16:9, 10 on 16:10, one fewer when a "more" line is needed', () => {
+test('the team card fills its space: up to 8 people on 16:9 and 10 on 16:10, the "more" line costing no one', () => {
     const on1200 = TEAM_BUDGET_PX + 1200 - STAGE_MIN_H;
     assert.equal(teamRowsShown(5), 5);
     assert.equal(teamRowsShown(8), 8);
-    assert.equal(teamRowsShown(9), 7);
-    assert.equal(teamRowsShown(16), 7);
+    assert.equal(teamRowsShown(9), 8);
+    assert.equal(teamRowsShown(16), 8);
     assert.equal(teamRowsShown(10, on1200), 10);
-    assert.equal(teamRowsShown(11, on1200), 9);
-    assert.equal(teamRowsShown(16, on1200), 9);
+    assert.equal(teamRowsShown(11, on1200), 10);
+    assert.equal(teamRowsShown(16, on1200), 10);
 });
 
 test('the team card counts its rows from the stage height', () => {
     const panel = read('components/team-panel.tsx');
     assert.doesNotMatch(panel, /MAX_ROWS/);
     assert.match(panel, /teamRowsShown\(team\.length, TEAM_BUDGET_PX \+ stageHeight - STAGE_MIN_H\)/);
+    assert.match(panel, /<section className="[^"]*\bflex-col gap-5 /);
+    assert.match(panel, /<p className="text-muted-foreground m-0 mt-auto text-\[22px\] leading-\[1\.2\]">/);
 });
 
 test('a KPI card keeps its small line on one line, so the cards never grow and push the list or team rows out', () => {

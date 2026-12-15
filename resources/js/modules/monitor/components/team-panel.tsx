@@ -16,7 +16,7 @@ export function TeamPanel({ team }: { team: MonitorMember[] }) {
     const hidden = team.length - shown.length;
 
     return (
-        <section className="bg-card flex min-h-0 flex-col gap-6 overflow-hidden rounded-2xl border px-6.5 py-4 shadow-sm dark:shadow-none">
+        <section className="bg-card flex min-h-0 flex-col gap-5 overflow-hidden rounded-2xl border px-6.5 py-4 shadow-sm dark:shadow-none">
             <div className="flex items-baseline justify-between pb-1">
                 <h2 className="text-[32px] font-bold">{t('mon_team_title')}</h2>
                 <span className="text-muted-foreground text-[20px]">{t('mon_team_hint')}</span>
@@ -25,7 +25,9 @@ export function TeamPanel({ team }: { team: MonitorMember[] }) {
             {shown.map((member) => (
                 <MemberRow key={member.id} member={member} peak={peak} />
             ))}
-            {hidden > 0 && <p className="text-muted-foreground m-0 mt-auto text-[22px]">{t('mon_team_more').replace('{n}', String(hidden))}</p>}
+            {hidden > 0 && (
+                <p className="text-muted-foreground m-0 mt-auto text-[22px] leading-[1.2]">{t('mon_team_more').replace('{n}', String(hidden))}</p>
+            )}
         </section>
     );
 }

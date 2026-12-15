@@ -51,9 +51,9 @@ export function pageDots(pageIndex: number, pageCount: number, max = 3): { pages
 /** Height under the team card's title on the 1080-tall stage; a taller 16:10 stage adds its extra height. */
 export const TEAM_BUDGET_PX = 629;
 /** One person's row and the gap above it */
-const TEAM_ROW_PX = 74;
+const TEAM_ROW_PX = 70;
 /** The "more" line and the gap above it */
-const TEAM_MORE_PX = 57;
+const TEAM_MORE_PX = 46;
 
 /** How many people the team card shows: everyone who fits, or one row fewer to make room for the "more" line. */
 export function teamRowsShown(teamSize: number, budgetPx = TEAM_BUDGET_PX): number {
