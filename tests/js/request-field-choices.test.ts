@@ -7,7 +7,7 @@ const share = (id: number, label: string) => ({ id, label, detail: null });
 const device = (value: string, label_en: string) => ({ value, label_en, label_th: label_en });
 
 test('a chosen file share missing from the reloaded list is gone', () => {
-    assert.equal(choiceGone('7', [share(1, '\\fs01\HR')]), true);
+    assert.equal(choiceGone('7', [share(1, '\\\\fs01\\HR')]), true);
 });
 
 test('a chosen managed choice missing from the reloaded list is gone', () => {
@@ -21,7 +21,7 @@ test('a field whose list never loaded, or an empty value, is never gone', () => 
 });
 
 test('the review step falls back to the first list that still holds the value', () => {
-    assert.deepEqual(findChoice('7', [share(1, 'new')], [share(7, '\\fs01\Old')]), share(7, '\\fs01\Old'));
+    assert.deepEqual(findChoice('7', [share(1, 'new')], [share(7, '\\\\fs01\\Old')]), share(7, '\\\\fs01\\Old'));
     assert.deepEqual(findChoice('1', [share(1, 'new')], [share(1, 'old')]), share(1, 'new'));
     assert.equal(findChoice('9', [share(1, 'new')], undefined), undefined);
 });
