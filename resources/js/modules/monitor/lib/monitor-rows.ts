@@ -48,6 +48,19 @@ export function listPages(rows: MonitorRow[], budgetPx = LIST_BUDGET_PX): PageEn
 }
 
 /**
+ * Whether a page's rows stretch to share the card's height down to the footer: every page but the last, since the next
+ * case did not fit, and the last only when no further case would fit on it either. A short last page keeps 84 px rows.
+ */
+export function pageFills(pages: PageEntry[][], pageIndex: number, budgetPx = LIST_BUDGET_PX, groupPx = 40, rowPx = 84): boolean {
+    const page = pages[pageIndex];
+    if (!page || page.length === 0) return false;
+    if (pageIndex < pages.length - 1) return true;
+    const room = pages.length > 1 ? budgetPx - LIST_FOOTER_PX : budgetPx;
+    const used = page.reduce((sum, entry) => sum + (entry.kind === 'head' ? groupPx : rowPx), 0);
+    return room - used < rowPx;
+}
+
+/**
  * The page dots to draw: at most three, the window following the current page, and whether pages hide before or after
  * it (the footer shows a faded dot there). Fewer pages than the window show them all.
  */

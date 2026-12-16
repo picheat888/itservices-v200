@@ -12,6 +12,7 @@ import {
     LIST_FOOTER_PX,
     listPages,
     pageDots,
+    pageFills,
     paginateRows,
     TEAM_BUDGET_PX,
     teamRowsShown,
@@ -69,7 +70,9 @@ test('the stage passes its height down and the list pages by it', () => {
     const stage = read('components/monitor-stage.tsx');
     assert.match(stage, /stageSize\(window\.innerWidth, window\.innerHeight\)/);
     assert.match(stage, /<StageHeightContext\.Provider value=\{size\.height\}>/);
-    assert.match(read('components/monitor-board.tsx'), /listPages\(board\.rows, LIST_BUDGET_PX \+ stageHeight - STAGE_MIN_H\)/);
+    const board = read('components/monitor-board.tsx');
+    assert.match(board, /const listBudget = LIST_BUDGET_PX \+ stageHeight - STAGE_MIN_H;/);
+    assert.match(board, /listPages\(board\.rows, listBudget\)/);
 });
 
 test('the pairing screen keeps its gear off the screen edge, where the board has it', () => {
@@ -245,4 +248,31 @@ test('people show as soft brand circles with their initials, like the member lis
     assert.match(read('components/must-see-list.tsx'), /<MonitorAvatar person=\{row\.assignee\} className="size-\[46px\] text-\[19px\]" \/>/);
     assert.doesNotMatch(read('components/team-panel.tsx'), /bg-muted grid size-\[50px\]/);
     assert.doesNotMatch(read('components/must-see-list.tsx'), /bg-muted grid size-\[46px\]/);
+});
+
+test('a full page stretches its rows to the footer; a last page with room for another case keeps them at 84 px', () => {
+    const rows = (n: number) => Array.from({ length: n }, (_, i) => row(i + 1));
+    const mixed = [...rows(3), ...Array.from({ length: 9 }, (_, i) => ({ ...row(100 + i), group: 'overdue' as const }))];
+    const on1200 = LIST_BUDGET_PX + 1200 - STAGE_MIN_H;
+    const twelve = listPages(rows(12));
+    assert.equal(pageFills(twelve, 0), true);
+    assert.equal(pageFills(twelve, 1), true, 'a last page of 6 has no room for a 7th');
+    const eight = listPages(rows(8));
+    assert.equal(pageFills(eight, 0), true);
+    assert.equal(pageFills(eight, 1), false, 'a last page of 2 keeps its rows at 84 px');
+    assert.equal(pageFills(listPages(rows(3)), 0), false);
+    assert.equal(pageFills(listPages(rows(7)), 0), true, 'one page of 7 fills the card without a footer');
+    assert.equal(pageFills(listPages(rows(8), on1200), 0, on1200), true);
+    const twoGroups = listPages(mixed);
+    assert.equal(twoGroups[0].filter((entry) => entry.kind === 'head').length, 2);
+    assert.equal(pageFills(twoGroups, 0), true);
+    assert.equal(pageFills([], 0), false);
+});
+
+test('the list grows to the footer and its rows share the room on a full page; the last row leaves the divider to the footer', () => {
+    const list = read('components/must-see-list.tsx');
+    assert.match(list, /cn\('motion-content-in flex min-h-0 flex-col motion-reduce:animate-none', fill && 'flex-1'\)/);
+    assert.match(list, /fill \? 'min-h-\[84px\] flex-1 last:border-b-0' : 'h-\[84px\]'/);
+    assert.doesNotMatch(list, /grid h-\[84px\] grid-cols/);
+    assert.match(read('components/monitor-board.tsx'), /fill=\{pageFills\(pages, shownPage, listBudget\)\}/);
 });

@@ -7,7 +7,7 @@ import { useMonitorT } from '../hooks/use-monitor-prefs';
 import { useNow } from '../hooks/use-now';
 import { useStageHeight } from '../hooks/use-stage-height';
 import { togglesPause } from '../lib/monitor-mode';
-import { boardChanges, LIST_BUDGET_PX, listPages, newArrivals, popupOrder } from '../lib/monitor-rows';
+import { boardChanges, LIST_BUDGET_PX, listPages, newArrivals, pageFills, popupOrder } from '../lib/monitor-rows';
 import { STAGE_MIN_H } from '../lib/monitor-stage';
 import { serverNow } from '../lib/monitor-time';
 import type { MonitorBoard as Board, MonitorRow } from '../types';
@@ -49,7 +49,8 @@ export function MonitorBoard({ board, fetchedAt, failures, lastOkAt, soundOn }: 
 
     // Pages rotate every 15 s (a tapped dot restarts it); Space pauses. A taller 16:10 stage fits more rows per page
     const stageHeight = useStageHeight();
-    const pages = useMemo(() => listPages(board.rows, LIST_BUDGET_PX + stageHeight - STAGE_MIN_H), [board, stageHeight]);
+    const listBudget = LIST_BUDGET_PX + stageHeight - STAGE_MIN_H;
+    const pages = useMemo(() => listPages(board.rows, listBudget), [board, listBudget]);
     const [pageIndex, setPageIndex] = useState(0);
     const [paused, setPaused] = useState(false);
     const [rotationKey, setRotationKey] = useState(0);
@@ -165,6 +166,7 @@ export function MonitorBoard({ board, fetchedAt, failures, lastOkAt, soundOn }: 
                     page={pages[shownPage] ?? []}
                     pageIndex={shownPage}
                     pageCount={pages.length}
+                    fill={pageFills(pages, shownPage, listBudget)}
                     now={now}
                     onPick={pickPage}
                     isNew={(id) => (newUntil.current.get(id) ?? 0) > tick}

@@ -11,6 +11,7 @@ export function MustSeeList({
     page,
     pageIndex,
     pageCount,
+    fill,
     now,
     isNew,
     motionFor,
@@ -19,6 +20,8 @@ export function MustSeeList({
     page: PageEntry[];
     pageIndex: number;
     pageCount: number;
+    /** Rows stretch to share the height down to the footer, on a page with no room for another case */
+    fill: boolean;
     now: number;
     isNew: (id: number) => boolean;
     /** row-in for a row new since the last board, monitor-flash for one that just went overdue */
@@ -42,7 +45,7 @@ export function MustSeeList({
                 </div>
             ) : (
                 // Keyed by page, so a new page fades in instead of cutting
-                <div key={pageIndex} className="motion-content-in flex min-h-0 flex-col motion-reduce:animate-none">
+                <div key={pageIndex} className={cn('motion-content-in flex min-h-0 flex-col motion-reduce:animate-none', fill && 'flex-1')}>
                     {page.map((entry) =>
                         entry.kind === 'head' ? (
                             <div
@@ -59,7 +62,14 @@ export function MustSeeList({
                                 </span>
                             </div>
                         ) : (
-                            <CaseRow key={entry.row.id} row={entry.row} now={now} isNew={isNew(entry.row.id)} motion={motionFor(entry.row.id)} />
+                            <CaseRow
+                                key={entry.row.id}
+                                row={entry.row}
+                                now={now}
+                                isNew={isNew(entry.row.id)}
+                                motion={motionFor(entry.row.id)}
+                                fill={fill}
+                            />
                         ),
                     )}
                 </div>
@@ -112,7 +122,7 @@ function PageDot({ page, look, onPick }: { page: number | null; look: 'current' 
     );
 }
 
-function CaseRow({ row, now, isNew, motion }: { row: MonitorRow; now: number; isNew: boolean; motion?: string }) {
+function CaseRow({ row, now, isNew, motion, fill }: { row: MonitorRow; now: number; isNew: boolean; motion?: string; fill: boolean }) {
     const t = useMonitorT();
     const time = rowTimeWords(Date.parse(row.due_at), now, row.group === 'overdue', t);
     const timeInk =
@@ -120,7 +130,13 @@ function CaseRow({ row, now, isNew, motion }: { row: MonitorRow; now: number; is
     const prio = priorityKey(row.priority);
 
     return (
-        <div className={cn('border-border/60 grid h-[84px] grid-cols-[250px_140px_minmax(0,1fr)_250px] items-center gap-5 border-b px-7', motion)}>
+        <div
+            className={cn(
+                'border-border/60 grid grid-cols-[250px_140px_minmax(0,1fr)_250px] items-center gap-5 border-b px-7',
+                fill ? 'min-h-[84px] flex-1 last:border-b-0' : 'h-[84px]',
+                motion,
+            )}
+        >
             <div>
                 <b className={cn('block leading-[1.1] whitespace-nowrap', timeSizeClass(time), timeInk)}>{time}</b>
                 <span className="text-muted-foreground text-[19px]">{t(row.clock === 'response' ? 'mon_clock_response' : 'mon_clock_resolve')}</span>
