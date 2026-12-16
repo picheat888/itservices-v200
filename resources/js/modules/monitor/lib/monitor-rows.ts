@@ -70,6 +70,34 @@ export function pageDots(pageIndex: number, pageCount: number, max = 3): { pages
     return { pages: Array.from({ length: max }, (_, i) => start + i), moreBefore: start > 0, moreAfter: start + max < pageCount };
 }
 
+export type DotLook = 'current' | 'other' | 'edge' | 'hidden';
+
+/**
+ * Where each page dot sits in the footer row of max + 2 slots: the window's dots, a faded dot in slot 0 and the last slot where
+ * pages hide, and two hidden dots beyond each edge. The hidden ones stay mounted so a dot joining or leaving the row on a page
+ * turn or a tapped dot slides in or out instead of popping. A row of max pages or fewer keeps to the right.
+ * `start` is the window's first page, `current` the shown page's slot, where the solid dot goes.
+ */
+export function dotSlots(
+    pageIndex: number,
+    pageCount: number,
+    max = 3,
+): { start: number; current: number; dots: { page: number; slot: number; look: DotLook }[] } {
+    const { pages } = pageDots(pageIndex, pageCount, max);
+    const slots = max + 2;
+    const edges = pageCount > max;
+    const first = edges ? 1 : slots - pages.length;
+    const start = pages[0];
+    const dots: { page: number; slot: number; look: DotLook }[] = [];
+    for (let page = Math.max(0, start - first - 2); page <= Math.min(pageCount - 1, start - first + slots + 1); page++) {
+        const slot = page - start + first;
+        const look: DotLook =
+            slot < 0 || slot >= slots ? 'hidden' : edges && (slot === 0 || slot === slots - 1) ? 'edge' : page === pageIndex ? 'current' : 'other';
+        dots.push({ page, slot, look });
+    }
+    return { start, current: pageIndex - start + first, dots };
+}
+
 /**
  * Room for the team rows on the 1080-tall stage plus one 20 px gap, since each row is counted with the gap above it;
  * a taller 16:10 stage adds its extra height.

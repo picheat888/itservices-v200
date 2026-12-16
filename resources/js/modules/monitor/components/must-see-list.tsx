@@ -1,11 +1,25 @@
 // "เคสที่ต้องจัดการ": one page of overdue, near-due and waiting cases, with the page counter in the footer.
 import { cn } from '@/shared/lib/utils';
+import { Fragment, useState } from 'react';
 import { useMonitorT } from '../hooks/use-monitor-prefs';
-import { pageDots, type PageEntry } from '../lib/monitor-rows';
+import { dotSlots, type DotLook, type PageEntry } from '../lib/monitor-rows';
 import { rowTimeWords, timeSizeClass, waitedWords } from '../lib/monitor-time';
 import type { MonitorRow } from '../types';
 import { MonitorAvatar } from './monitor-avatar';
 import { GROUP_DOT, GROUP_INK, priorityDot, priorityKey } from './monitor-parts';
+
+/** Left edge of each dot slot from -2 to 6 (index = slot + 2); a dot is 32 px wide, so slot n sits n × 32 px in. */
+const SLOT_X = [
+    '-translate-x-16',
+    '-translate-x-8',
+    'translate-x-0',
+    'translate-x-8',
+    'translate-x-16',
+    'translate-x-24',
+    'translate-x-32',
+    'translate-x-40',
+    'translate-x-48',
+];
 
 export function MustSeeList({
     page,
@@ -30,7 +44,14 @@ export function MustSeeList({
     onPick: (page: number) => void;
 }) {
     const t = useMonitorT();
-    const dots = pageDots(pageIndex, pageCount);
+    const { start, current, dots } = dotSlots(pageIndex, pageCount);
+    // A far jump (the last page back to the first) swaps the dots in place instead of sweeping them across the row
+    const [shownStart, setShownStart] = useState(start);
+    const [dotSet, setDotSet] = useState(0);
+    if (start !== shownStart) {
+        setShownStart(start);
+        if (Math.abs(start - shownStart) > 2) setDotSet((n) => n + 1);
+    }
 
     return (
         <section className="bg-card flex min-h-0 flex-col overflow-hidden rounded-2xl border shadow-sm dark:shadow-none">
@@ -81,15 +102,20 @@ export function MustSeeList({
                             .replace('{a}', String(pageIndex + 1))
                             .replace('{b}', String(pageCount))}
                     </span>
-                    {/* Three dots at most, each opening its page; a faded dot opens the hidden page beside the window */}
-                    <span className="flex shrink-0 items-center">
-                        {pageCount > dots.pages.length && <PageDot page={dots.moreBefore ? dots.pages[0] - 1 : null} look="edge" onPick={onPick} />}
-                        {dots.pages.map((i) => (
-                            <PageDot key={i} page={i} look={i === pageIndex ? 'current' : 'other'} onPick={onPick} />
-                        ))}
-                        {pageCount > dots.pages.length && (
-                            <PageDot page={dots.moreAfter ? dots.pages[dots.pages.length - 1] + 1 : null} look="edge" onPick={onPick} />
-                        )}
+                    {/* Three dots at most, each opening its page; a faded dot opens the hidden page beside the window. The solid dot slides to the shown page */}
+                    <span className="relative h-8 w-40 shrink-0">
+                        <Fragment key={dotSet}>
+                            {dots.map((dot) => (
+                                <PageDot key={dot.page} page={dot.page} look={dot.look} slot={SLOT_X[dot.slot + 2]} onPick={onPick} />
+                            ))}
+                        </Fragment>
+                        <span
+                            className={cn(
+                                'bg-foreground pointer-events-none absolute top-2 left-2 size-4 rounded-full transition-transform duration-300 ease-(--ease-enter) motion-reduce:transition-none',
+                                SLOT_X[current + 2],
+                            )}
+                            aria-hidden
+                        />
                     </span>
                 </div>
             )}
@@ -97,10 +123,12 @@ export function MustSeeList({
     );
 }
 
-/** A page dot as a button: solid for the shown page, faded for a hidden one beside the window; no page keeps the slot empty. */
-function PageDot({ page, look, onPick }: { page: number | null; look: 'current' | 'other' | 'edge'; onPick: (page: number) => void }) {
+/**
+ * A page dot as a button in its slot: a ring for a page in the window (the solid dot lies over the shown one), faded beside the
+ * window, and hidden beyond it, ready to slide in. A slot with no page stays empty.
+ */
+function PageDot({ page, look, slot, onPick }: { page: number; look: DotLook; slot: string; onPick: (page: number) => void }) {
     const t = useMonitorT();
-    if (page === null) return <span className="size-8" aria-hidden />;
 
     return (
         <button
@@ -108,13 +136,19 @@ function PageDot({ page, look, onPick }: { page: number | null; look: 'current' 
             onClick={() => onPick(page)}
             aria-label={t('mon_page_go').replace('{n}', String(page + 1))}
             aria-current={look === 'current' ? 'page' : undefined}
-            className="hover:bg-muted grid size-8 place-items-center rounded-full focus-visible:outline-3 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400"
+            aria-hidden={look === 'hidden' || undefined}
+            tabIndex={look === 'hidden' ? -1 : undefined}
+            className={cn(
+                'hover:bg-muted absolute top-0 left-0 grid size-8 place-items-center rounded-full transition-[translate,opacity] duration-300 ease-(--ease-enter) focus-visible:outline-3 focus-visible:outline-blue-600 motion-reduce:transition-none dark:focus-visible:outline-blue-400',
+                slot,
+                look === 'hidden' && 'pointer-events-none opacity-0',
+            )}
         >
             <i
                 className={cn(
-                    'rounded-full',
-                    look === 'edge' ? 'bg-muted-foreground/40 size-2.5' : 'size-4 border-2',
-                    look === 'current' && 'border-foreground bg-foreground',
+                    'rounded-full transition-[width,height,border-width,border-color,background-color] duration-300 ease-(--ease-enter) motion-reduce:transition-none',
+                    look === 'edge' || look === 'hidden' ? 'bg-muted-foreground/40 size-2.5' : 'size-4 border-2',
+                    look === 'current' && 'border-foreground',
                     look === 'other' && 'border-muted-foreground',
                 )}
             />

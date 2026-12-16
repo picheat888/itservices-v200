@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { monitor as en } from '../../resources/js/lang/en/monitor.ts';
 import { monitor as th } from '../../resources/js/lang/th/monitor.ts';
 import {
+    dotSlots,
     LIST_BUDGET_PX,
     LIST_FOOTER_PX,
     listPages,
@@ -114,10 +115,95 @@ test('page dots show at most three, the window following the current page', () =
 test('the list header draws the dot window with a faded dot where more pages hide, and never squeezes', () => {
     const list = read('components/must-see-list.tsx');
     assert.doesNotMatch(list, /Array\.from\(\{ length: pageCount \}/);
-    assert.match(list, /pageDots\(pageIndex, pageCount\)/);
-    assert.match(list, /page=\{dots\.moreBefore \? dots\.pages\[0\] - 1 : null\}/);
-    assert.match(list, /page=\{dots\.moreAfter \? dots\.pages\[dots\.pages\.length - 1\] \+ 1 : null\}/);
-    assert.match(list, /if \(page === null\) return <span className="size-8" aria-hidden \/>;/);
+    assert.match(list, /const \{ start, current, dots \} = dotSlots\(pageIndex, pageCount\);/);
+    assert.match(list, /<span className="relative h-8 w-40 shrink-0">/);
+});
+
+test('every page dot has a slot: the window, a faded dot at each edge, two hidden dots beyond each edge, and a short row keeps to the right', () => {
+    const at = (i: number, n: number) => dotSlots(i, n).dots.map((d) => `${d.page}@${d.slot} ${d.look}`);
+    assert.deepEqual(at(1, 2), ['0@3 other', '1@4 current']);
+    assert.deepEqual(at(1, 3), ['0@2 other', '1@3 current', '2@4 other']);
+    assert.deepEqual(at(0, 9), ['0@1 current', '1@2 other', '2@3 other', '3@4 edge', '4@5 hidden', '5@6 hidden']);
+    assert.deepEqual(at(2, 9), ['0@0 edge', '1@1 other', '2@2 current', '3@3 other', '4@4 edge', '5@5 hidden', '6@6 hidden']);
+    assert.deepEqual(at(4, 72), [
+        '0@-2 hidden',
+        '1@-1 hidden',
+        '2@0 edge',
+        '3@1 other',
+        '4@2 current',
+        '5@3 other',
+        '6@4 edge',
+        '7@5 hidden',
+        '8@6 hidden',
+    ]);
+    assert.deepEqual(at(8, 9), ['3@-2 hidden', '4@-1 hidden', '5@0 edge', '6@1 other', '7@2 other', '8@3 current']);
+    assert.equal(dotSlots(1, 2).current, 4);
+    assert.equal(dotSlots(4, 72).current, 2);
+    assert.equal(dotSlots(8, 9).current, 3);
+});
+
+test('a dot on screen before or after a page turn or a tapped dot stays mounted through it, so it slides instead of popping', () => {
+    const mounted = (i: number, n: number) => new Set(dotSlots(i, n).dots.map((d) => d.page));
+    const shown = (i: number, n: number) =>
+        dotSlots(i, n)
+            .dots.filter((d) => d.look !== 'hidden')
+            .map((d) => d.page);
+    for (const n of [2, 3, 4, 5, 9, 72]) {
+        for (let i = 0; i < n; i++) {
+            const targets = [...shown(i, n), ...(i + 1 < n ? [i + 1] : [])];
+            for (const j of targets) {
+                assert.ok(Math.abs(dotSlots(j, n).start - dotSlots(i, n).start) <= 2, `${n} pages, page ${i + 1} to ${j + 1} is not a far jump`);
+                for (const page of [...shown(i, n), ...shown(j, n)]) {
+                    assert.ok(mounted(i, n).has(page) && mounted(j, n).has(page), `${n} pages, page ${i + 1} to ${j + 1}: dot ${page + 1}`);
+                }
+            }
+        }
+    }
+});
+
+test('a far jump, such as the last page back to the first, swaps the dots in place instead of sweeping them across the row', () => {
+    assert.equal(dotSlots(8, 9).start, 6);
+    assert.equal(dotSlots(0, 9).start, 0);
+    assert.equal(dotSlots(1, 3).start, 0);
+    const list = read('components/must-see-list.tsx');
+    assert.match(list, /const \[shownStart, setShownStart\] = useState\(start\);/);
+    assert.match(list, /if \(Math\.abs\(start - shownStart\) > 2\) setDotSet\(\(n\) => n \+ 1\);/);
+    assert.match(list, /<Fragment key=\{dotSet\}>/);
+    const row = list.slice(list.indexOf('<span className="relative h-8 w-40 shrink-0">'));
+    assert.ok(
+        row.indexOf('</Fragment>') < row.indexOf('bg-foreground pointer-events-none'),
+        'the solid dot sits outside the swapped set, so it still slides',
+    );
+});
+
+test('the solid dot slides to the new page in 0.3 s and the dot row slides with it; reduced motion jumps', () => {
+    const list = read('components/must-see-list.tsx');
+    const slotX = list.slice(list.indexOf('const SLOT_X = ['), list.indexOf('];', list.indexOf('const SLOT_X = [')));
+    assert.deepEqual(slotX.match(/'[^']+'/g), [
+        "'-translate-x-16'",
+        "'-translate-x-8'",
+        "'translate-x-0'",
+        "'translate-x-8'",
+        "'translate-x-16'",
+        "'translate-x-24'",
+        "'translate-x-32'",
+        "'translate-x-40'",
+        "'translate-x-48'",
+    ]);
+    assert.match(
+        list,
+        /'bg-foreground pointer-events-none absolute top-2 left-2 size-4 rounded-full transition-transform duration-300 ease-\(--ease-enter\) motion-reduce:transition-none',\s*SLOT_X\[current \+ 2\]/,
+    );
+    assert.match(list, /slot=\{SLOT_X\[dot\.slot \+ 2\]\}/);
+    const moving = list.match(/'[^']*duration-300 ease-\(--ease-enter\)[^']*'/g) ?? [];
+    assert.equal(moving.length, 3, 'the solid dot, the dot buttons and the dot inside each');
+    assert.ok(moving.some((cls) => cls.includes('transition-[translate,opacity]')));
+    assert.ok(moving.some((cls) => cls.includes('transition-[width,height,border-width,border-color,background-color]')));
+    for (const cls of moving) assert.match(cls, /motion-reduce:transition-none/);
+    assert.match(list, /aria-hidden=\{look === 'hidden' \|\| undefined\}/);
+    assert.match(list, /tabIndex=\{look === 'hidden' \? -1 : undefined\}/);
+    assert.match(list, /look === 'hidden' && 'pointer-events-none opacity-0'/);
+    assert.doesNotMatch(list, /style=\{/);
 });
 
 test('tapping a page dot shows that page and restarts the rotation', async () => {
