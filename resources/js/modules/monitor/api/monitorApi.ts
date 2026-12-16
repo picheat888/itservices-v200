@@ -18,8 +18,15 @@ const tv = axios.create({
 export const monitorApi = {
     board: (token: string) =>
         tv.get<ApiEnvelope<MonitorBoard>>('/monitor/board', { headers: { [MONITOR_TOKEN_HEADER]: token } }).then((r) => r.data.data),
-    photo: (id: number, token: string) =>
-        tv.get<Blob>(`/monitor/people/${id}/photo`, { headers: { [MONITOR_TOKEN_HEADER]: token }, responseType: 'blob' }).then((r) => r.data),
+    /** `version` is the photo fingerprint, so a new photo gets a new link and never comes from the browser cache */
+    photo: (id: number, version: string, token: string) =>
+        tv
+            .get<Blob>(`/monitor/people/${id}/photo`, {
+                params: { v: version },
+                headers: { [MONITOR_TOKEN_HEADER]: token },
+                responseType: 'blob',
+            })
+            .then((r) => r.data),
     requestCode: async () => {
         await ensureCsrf();
         const post = () => tv.post<ApiEnvelope<MonitorPairingCode>>('/monitor/pairings').then((r) => r.data.data);

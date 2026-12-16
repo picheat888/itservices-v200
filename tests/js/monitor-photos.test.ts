@@ -17,15 +17,22 @@ test('a photo is fetched as a blob with the TV token in the header, never in the
     const api = read('api/monitorApi.ts');
     assert.match(
         api,
-        /photo: \(id: number, token: string\) =>\s*tv\s*\.get<Blob>\(`\/monitor\/people\/\$\{id\}\/photo`, \{ headers: \{ \[MONITOR_TOKEN_HEADER\]: token \}, responseType: 'blob' \}\)/,
+        /photo: \(id: number, version: string, token: string\) =>\s*tv\s*\.get<Blob>\(`\/monitor\/people\/\$\{id\}\/photo`, \{\s*params: \{ v: version \},\s*headers: \{ \[MONITOR_TOKEN_HEADER\]: token \},\s*responseType: 'blob',\s*\}\)/,
     );
+});
+
+test("a changed photo gets its own link, so the browser's 5-minute cache never hands back the old picture", () => {
+    const hooks = read('hooks/use-monitor.ts');
+    const hook = hooks.slice(hooks.indexOf('export function useMonitorPhoto'));
+    assert.match(hook, /monitorApi\.photo\(person\.id, person\.photo as string, token as string\)/);
+    assert.match(read('api/monitorApi.ts'), /params: \{ v: version \}/);
 });
 
 test('each photo is fetched once per fingerprint and kept, and a failure stays on initials', () => {
     const hooks = read('hooks/use-monitor.ts');
     const hook = hooks.slice(hooks.indexOf('export function useMonitorPhoto'));
     assert.match(hook, /queryKey: \['monitor', 'photo', person\.id, person\.photo\]/);
-    assert.match(hook, /URL\.createObjectURL\(await monitorApi\.photo\(person\.id, token as string\)\)/);
+    assert.match(hook, /URL\.createObjectURL\(await monitorApi\.photo\(person\.id, person\.photo as string, token as string\)\)/);
     assert.match(hook, /enabled: person\.photo !== null && token !== null/);
     assert.match(hook, /staleTime: Infinity/);
     assert.match(hook, /gcTime: Infinity/);

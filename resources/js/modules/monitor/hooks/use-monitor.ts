@@ -66,7 +66,7 @@ export function useMonitorPhoto(person: MonitorPerson): string | null {
     const token = readMonitorToken();
     const { data } = useQuery({
         queryKey: ['monitor', 'photo', person.id, person.photo],
-        queryFn: async () => URL.createObjectURL(await monitorApi.photo(person.id, token as string)),
+        queryFn: async () => URL.createObjectURL(await monitorApi.photo(person.id, person.photo as string, token as string)),
         enabled: person.photo !== null && token !== null,
         staleTime: Infinity,
         gcTime: Infinity,
