@@ -70,7 +70,6 @@ export const monitor: Dict = {
 
     // components/team-panel.tsx — ทีม IT
     mon_team_title: 'ภาระงานของทีม',
-    mon_team_hint: 'เคสที่ถืออยู่',
 
     // components/new-case-popup.tsx — popup เคสใหม่
     mon_popup_one: 'เคสใหม่',

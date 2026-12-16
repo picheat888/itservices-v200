@@ -7,7 +7,7 @@ import { useMonitorT } from '../hooks/use-monitor-prefs';
 import { useNow } from '../hooks/use-now';
 import { useStageHeight } from '../hooks/use-stage-height';
 import { togglesPause } from '../lib/monitor-mode';
-import { boardChanges, LIST_BUDGET_PX, newArrivals, paginateRows, popupOrder } from '../lib/monitor-rows';
+import { boardChanges, LIST_BUDGET_PX, listPages, newArrivals, popupOrder } from '../lib/monitor-rows';
 import { STAGE_MIN_H } from '../lib/monitor-stage';
 import { serverNow } from '../lib/monitor-time';
 import type { MonitorBoard as Board, MonitorRow } from '../types';
@@ -49,7 +49,7 @@ export function MonitorBoard({ board, fetchedAt, failures, lastOkAt, soundOn }: 
 
     // Pages rotate every 15 s (a tapped dot restarts it); Space pauses. A taller 16:10 stage fits more rows per page
     const stageHeight = useStageHeight();
-    const pages = useMemo(() => paginateRows(board.rows, LIST_BUDGET_PX + stageHeight - STAGE_MIN_H), [board, stageHeight]);
+    const pages = useMemo(() => listPages(board.rows, LIST_BUDGET_PX + stageHeight - STAGE_MIN_H), [board, stageHeight]);
     const [pageIndex, setPageIndex] = useState(0);
     const [paused, setPaused] = useState(false);
     const [rotationKey, setRotationKey] = useState(0);

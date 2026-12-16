@@ -70,7 +70,6 @@ export const monitor: Dict = {
 
     // components/team-panel.tsx — IT team
     mon_team_title: 'Team workload',
-    mon_team_hint: 'Cases held',
 
     // components/new-case-popup.tsx — new case popup
     mon_popup_one: 'New case',

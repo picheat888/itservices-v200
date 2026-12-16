@@ -38,9 +38,18 @@ export function paginateRows(rows: MonitorRow[], budgetPx = LIST_BUDGET_PX, grou
     return pages;
 }
 
+/** Height of the footer under the list that holds the page counter and dots. */
+export const LIST_FOOTER_PX = 56;
+
+/** The list's pages: one page when every case fits the card, otherwise pages that leave room for the page footer. */
+export function listPages(rows: MonitorRow[], budgetPx = LIST_BUDGET_PX): PageEntry[][] {
+    const pages = paginateRows(rows, budgetPx);
+    return pages.length > 1 ? paginateRows(rows, budgetPx - LIST_FOOTER_PX) : pages;
+}
+
 /**
  * The page dots to draw: at most three, the window following the current page, and whether pages hide before or after
- * it (the header shows a faded dot there). Fewer pages than the window show them all.
+ * it (the footer shows a faded dot there). Fewer pages than the window show them all.
  */
 export function pageDots(pageIndex: number, pageCount: number, max = 3): { pages: number[]; moreBefore: boolean; moreAfter: boolean } {
     if (pageCount <= max) return { pages: Array.from({ length: pageCount }, (_, i) => i), moreBefore: false, moreAfter: false };
@@ -55,8 +64,8 @@ export function pageDots(pageIndex: number, pageCount: number, max = 3): { pages
 export const TEAM_BUDGET_PX = 629;
 /** One person's row and the gap above it */
 const TEAM_ROW_PX = 70;
-/** The "more" line and the gap above it */
-const TEAM_MORE_PX = 46;
+/** The "more" line with its 28 px circles, and the gap above it */
+const TEAM_MORE_PX = 48;
 
 /** How many people the team card shows: everyone who fits, or one row fewer to make room for the "more" line. */
 export function teamRowsShown(teamSize: number, budgetPx = TEAM_BUDGET_PX): number {

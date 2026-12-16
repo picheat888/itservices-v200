@@ -1,9 +1,10 @@
-// "เคสที่ต้องจัดการ": one page of overdue, near-due and waiting cases, with the page counter.
+// "เคสที่ต้องจัดการ": one page of overdue, near-due and waiting cases, with the page counter in the footer.
 import { cn } from '@/shared/lib/utils';
 import { useMonitorT } from '../hooks/use-monitor-prefs';
 import { pageDots, type PageEntry } from '../lib/monitor-rows';
 import { rowTimeWords, timeSizeClass, waitedWords } from '../lib/monitor-time';
 import type { MonitorRow } from '../types';
+import { MonitorAvatar } from './monitor-avatar';
 import { GROUP_DOT, GROUP_INK, priorityDot, priorityKey } from './monitor-parts';
 
 export function MustSeeList({
@@ -30,29 +31,8 @@ export function MustSeeList({
 
     return (
         <section className="bg-card flex min-h-0 flex-col overflow-hidden rounded-2xl border shadow-sm dark:shadow-none">
-            <div className="flex h-[76px] shrink-0 items-center justify-between border-b-2 px-7">
+            <div className="flex h-[76px] shrink-0 items-center border-b-2 px-7">
                 <h2 className="text-[32px] font-bold">{t('mon_list_title')}</h2>
-                {pageCount > 1 && (
-                    <div className="text-muted-foreground flex items-center gap-4.5 text-[26px] font-semibold">
-                        <span>
-                            {t('mon_page')
-                                .replace('{a}', String(pageIndex + 1))
-                                .replace('{b}', String(pageCount))}
-                        </span>
-                        {/* Three dots at most, each opening its page; a faded dot opens the hidden page beside the window */}
-                        <span className="flex shrink-0 items-center">
-                            {pageCount > dots.pages.length && (
-                                <PageDot page={dots.moreBefore ? dots.pages[0] - 1 : null} look="edge" onPick={onPick} />
-                            )}
-                            {dots.pages.map((i) => (
-                                <PageDot key={i} page={i} look={i === pageIndex ? 'current' : 'other'} onPick={onPick} />
-                            ))}
-                            {pageCount > dots.pages.length && (
-                                <PageDot page={dots.moreAfter ? dots.pages[dots.pages.length - 1] + 1 : null} look="edge" onPick={onPick} />
-                            )}
-                        </span>
-                    </div>
-                )}
             </div>
 
             {page.length === 0 ? (
@@ -82,6 +62,25 @@ export function MustSeeList({
                             <CaseRow key={entry.row.id} row={entry.row} now={now} isNew={isNew(entry.row.id)} motion={motionFor(entry.row.id)} />
                         ),
                     )}
+                </div>
+            )}
+            {pageCount > 1 && (
+                <div className="text-muted-foreground mt-auto flex h-14 shrink-0 items-center justify-between border-t px-7 text-[24px] font-semibold">
+                    <span className="whitespace-nowrap">
+                        {t('mon_page')
+                            .replace('{a}', String(pageIndex + 1))
+                            .replace('{b}', String(pageCount))}
+                    </span>
+                    {/* Three dots at most, each opening its page; a faded dot opens the hidden page beside the window */}
+                    <span className="flex shrink-0 items-center">
+                        {pageCount > dots.pages.length && <PageDot page={dots.moreBefore ? dots.pages[0] - 1 : null} look="edge" onPick={onPick} />}
+                        {dots.pages.map((i) => (
+                            <PageDot key={i} page={i} look={i === pageIndex ? 'current' : 'other'} onPick={onPick} />
+                        ))}
+                        {pageCount > dots.pages.length && (
+                            <PageDot page={dots.moreAfter ? dots.pages[dots.pages.length - 1] + 1 : null} look="edge" onPick={onPick} />
+                        )}
+                    </span>
                 </div>
             )}
         </section>
@@ -161,9 +160,7 @@ function Who({ row, now }: { row: MonitorRow; now: number }) {
     if (row.assignee) {
         return (
             <div className="flex min-w-0 items-center gap-3 text-[24px] leading-[1.2]">
-                <span className="bg-muted grid size-[46px] shrink-0 place-items-center rounded-full text-[19px] font-bold">
-                    {row.assignee.initials}
-                </span>
+                <MonitorAvatar person={row.assignee} className="size-[46px] text-[19px]" />
                 <span className="truncate">{row.assignee.name}</span>
             </div>
         );

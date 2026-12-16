@@ -1,12 +1,21 @@
 // Monitor TV on 16:9 and 16:10 screens: the stage grows to 16:10 and the list and team card gain rows, the pairing gear keeps off
 // the screen edge, the "ใหม่" tag survives a long subject, at most three page dots, a gear that always shows, and the pairing hint and retry words.
+// The page counter sits in a footer under the list, and people show as soft brand circles like the app's member lists.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { monitor as en } from '../../resources/js/lang/en/monitor.ts';
 import { monitor as th } from '../../resources/js/lang/th/monitor.ts';
-import { LIST_BUDGET_PX, pageDots, paginateRows, TEAM_BUDGET_PX, teamRowsShown } from '../../resources/js/modules/monitor/lib/monitor-rows.ts';
+import {
+    LIST_BUDGET_PX,
+    LIST_FOOTER_PX,
+    listPages,
+    pageDots,
+    paginateRows,
+    TEAM_BUDGET_PX,
+    teamRowsShown,
+} from '../../resources/js/modules/monitor/lib/monitor-rows.ts';
 import { STAGE_MIN_H, stageSize } from '../../resources/js/modules/monitor/lib/monitor-stage.ts';
 import { timeSizeClass } from '../../resources/js/modules/monitor/lib/monitor-time.ts';
 import type { MonitorRow } from '../../resources/js/modules/monitor/types.ts';
@@ -60,7 +69,7 @@ test('the stage passes its height down and the list pages by it', () => {
     const stage = read('components/monitor-stage.tsx');
     assert.match(stage, /stageSize\(window\.innerWidth, window\.innerHeight\)/);
     assert.match(stage, /<StageHeightContext\.Provider value=\{size\.height\}>/);
-    assert.match(read('components/monitor-board.tsx'), /paginateRows\(board\.rows, LIST_BUDGET_PX \+ stageHeight - STAGE_MIN_H\)/);
+    assert.match(read('components/monitor-board.tsx'), /listPages\(board\.rows, LIST_BUDGET_PX \+ stageHeight - STAGE_MIN_H\)/);
 });
 
 test('the pairing screen keeps its gear off the screen edge, where the board has it', () => {
@@ -143,8 +152,7 @@ test('the team card counts its rows from the stage height', () => {
     const panel = read('components/team-panel.tsx');
     assert.doesNotMatch(panel, /MAX_ROWS/);
     assert.match(panel, /teamRowsShown\(team\.length, TEAM_BUDGET_PX \+ stageHeight - STAGE_MIN_H\)/);
-    assert.match(panel, /<div className="flex min-h-0 flex-1 flex-col gap-5 px-6\.5 pt-4 pb-3">/);
-    assert.match(panel, /<p className="text-muted-foreground m-0 mt-auto text-\[22px\] leading-\[1\.2\]">/);
+    assert.match(panel, /<div className="flex min-h-0 flex-1 flex-col gap-5 px-6\.5 pt-4 pb-2\.5">/);
 });
 
 test('a KPI card keeps its small line on one line, so the cards never grow and push the list or team rows out', () => {
@@ -173,7 +181,7 @@ test('a group heading puts its case count on the right', () => {
 test('both card headers match: 76 px tall with a 2 px divider and no fill; group headings keep their fill', () => {
     const list = read('components/must-see-list.tsx');
     const panel = read('components/team-panel.tsx');
-    const header = 'flex h-\\[76px\\] shrink-0 items-center justify-between border-b-2';
+    const header = 'flex h-\\[76px\\] shrink-0 items-center border-b-2';
     assert.match(list, new RegExp(`<div className="${header} px-7">`));
     assert.match(panel, new RegExp(`<div className="${header} px-6\\.5">`));
     assert.doesNotMatch(list, /dark:bg-muted\/70/);
@@ -188,4 +196,53 @@ test('the cards are named for what they hold: cases to handle and the team workl
     assert.equal(en.mon_calm_title, 'No cases to handle');
     assert.equal(th.mon_team_title, 'ภาระงานของทีม');
     assert.equal(en.mon_team_title, 'Team workload');
+});
+
+test('a list that fits one page uses the whole card; a longer one keeps room for the page footer', () => {
+    const rows = (n: number) => Array.from({ length: n }, (_, i) => row(i + 1));
+    const casesOn = (page: ReturnType<typeof listPages>[number]) => page.filter((entry) => entry.kind === 'row').length;
+    const on1200 = LIST_BUDGET_PX + 1200 - STAGE_MIN_H;
+    assert.equal(LIST_FOOTER_PX, 56);
+    assert.deepEqual(listPages(rows(7)).map(casesOn), [7]);
+    assert.deepEqual(listPages(rows(8)).map(casesOn), [6, 2]);
+    assert.deepEqual(listPages(rows(12)).map(casesOn), [6, 6]);
+    assert.deepEqual(listPages(rows(8), on1200).map(casesOn), [8]);
+    assert.deepEqual(listPages(rows(12), on1200).map(casesOn), [7, 5]);
+    assert.deepEqual(listPages([]), []);
+});
+
+test('the page counter and dots sit in a footer under the list; the header keeps the title alone', () => {
+    const list = read('components/must-see-list.tsx');
+    const header = list.slice(list.indexOf('h-[76px]'), list.indexOf("{t('mon_list_title')}"));
+    assert.doesNotMatch(header, /mon_page/);
+    const footer = list.slice(list.indexOf('mt-auto flex h-14'));
+    assert.match(
+        list,
+        /\{pageCount > 1 && \(\s*<div className="text-muted-foreground mt-auto flex h-14 shrink-0 items-center justify-between border-t px-7 text-\[24px\] font-semibold">/,
+    );
+    assert.match(footer, /<span className="whitespace-nowrap">\s*\{t\('mon_page'\)/);
+    assert.ok(footer.indexOf("t('mon_page')") < footer.indexOf('<PageDot'), 'counter on the left, dots on the right');
+    assert.ok(list.indexOf('mt-auto flex h-14') > list.indexOf('<CaseRow'), 'footer comes after the rows');
+});
+
+test('the team header keeps the title alone and the "more" line shows the next two people stacked', () => {
+    const panel = read('components/team-panel.tsx');
+    assert.doesNotMatch(panel, /mon_team_hint/);
+    assert.equal('mon_team_hint' in th, false);
+    assert.equal('mon_team_hint' in en, false);
+    assert.match(panel, /<div className="mt-auto grid grid-cols-\[50px_minmax\(0,1fr\)\] items-center gap-4">/);
+    assert.match(panel, /team\.slice\(shown\.length, shown\.length \+ 2\)/);
+    assert.match(panel, /className=\{cn\('ring-card size-7 text-\[11px\] ring-2', i > 0 && '-ml-2'\)\}/);
+    assert.match(panel, /<p className="text-muted-foreground m-0 text-\[22px\] leading-\[1\.2\] whitespace-nowrap">/);
+});
+
+test('people show as soft brand circles with their initials, like the member lists elsewhere in the app', () => {
+    const avatar = read('components/monitor-avatar.tsx');
+    assert.match(avatar, /bg-\[color-mix\(in_oklch,var\(--brand\)_10%,var\(--card\)\)\]/);
+    assert.match(avatar, /text-brand-ink/);
+    assert.match(avatar, /\{person\.initials\}/);
+    assert.match(read('components/team-panel.tsx'), /<MonitorAvatar person=\{member\} className="size-\[50px\] text-\[19px\]" \/>/);
+    assert.match(read('components/must-see-list.tsx'), /<MonitorAvatar person=\{row\.assignee\} className="size-\[46px\] text-\[19px\]" \/>/);
+    assert.doesNotMatch(read('components/team-panel.tsx'), /bg-muted grid size-\[50px\]/);
+    assert.doesNotMatch(read('components/must-see-list.tsx'), /bg-muted grid size-\[46px\]/);
 });
