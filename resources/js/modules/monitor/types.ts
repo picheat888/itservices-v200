@@ -6,6 +6,8 @@ export interface MonitorPerson {
     id: number;
     name: string;
     initials: string;
+    /** Fingerprint of the person's photo, changing when the photo does; null when there is none */
+    photo: string | null;
 }
 
 export interface MonitorRow {

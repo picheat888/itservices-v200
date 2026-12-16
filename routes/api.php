@@ -107,6 +107,8 @@ Route::post('monitor/pairings', [MonitorController::class, 'requestCode'])->midd
 Route::get('monitor/pairings/{pairingId}', [MonitorController::class, 'pollPairing'])
     ->where('pairingId', '[A-Za-z0-9]{40}')->middleware('throttle:monitor')->name('api.monitor.pairings.show');
 Route::get('monitor/board', [MonitorController::class, 'board'])->middleware(['throttle:monitor', AuthenticateMonitor::class])->name('api.monitor.board');
+Route::get('monitor/people/{user}/photo', [MonitorController::class, 'photo'])
+    ->whereNumber('user')->middleware(['throttle:monitor', AuthenticateMonitor::class])->name('api.monitor.photo');
 
 // Signed-in API; me, password, logout and the ping opt out of the owed-password lock so it has an exit
 Route::middleware(['auth:sanctum', CheckSessionTimeout::class, TrackDevice::class, BlockResignedEmployees::class, CheckPasswordExpiry::class])->group(function () {

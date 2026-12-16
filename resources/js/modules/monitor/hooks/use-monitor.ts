@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 import { isUnpaired, monitorApi } from '../api/monitorApi';
 import { codeLeftMs } from '../lib/monitor-mode';
-import type { MonitorDeviceStatus } from '../types';
+import type { MonitorDeviceStatus, MonitorPerson } from '../types';
 
 const BOARD_EVERY_MS = 10_000;
 const PAIR_POLL_MS = 3_000;
@@ -56,6 +56,26 @@ export function useMonitorBoard(token: string | null) {
     });
 
     return { ...query, failures: failures.current, lastOkAt, unpaired: isUnpaired(query.error) };
+}
+
+/**
+ * A board person's photo as a local image URL: fetched once per photo fingerprint with the TV's token and kept,
+ * so the 10-second board refresh never downloads it again. Null until it loads, and for good when it fails.
+ */
+export function useMonitorPhoto(person: MonitorPerson): string | null {
+    const token = readMonitorToken();
+    const { data } = useQuery({
+        queryKey: ['monitor', 'photo', person.id, person.photo],
+        queryFn: async () => URL.createObjectURL(await monitorApi.photo(person.id, token as string)),
+        enabled: person.photo !== null && token !== null,
+        staleTime: Infinity,
+        gcTime: Infinity,
+        retry: false,
+        refetchOnMount: false,
+        refetchOnWindowFocus: false,
+    });
+
+    return data ?? null;
 }
 
 /** A pairing code for this TV, re-requested when it expires. */

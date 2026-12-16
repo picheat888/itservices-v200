@@ -240,7 +240,7 @@ test('people show as soft brand circles with their initials, like the member lis
     const avatar = read('components/monitor-avatar.tsx');
     assert.match(avatar, /bg-\[color-mix\(in_oklch,var\(--brand\)_10%,var\(--card\)\)\]/);
     assert.match(avatar, /text-brand-ink/);
-    assert.match(avatar, /\{person\.initials\}/);
+    assert.match(avatar, /person\.initials/);
     assert.match(read('components/team-panel.tsx'), /<MonitorAvatar person=\{member\} className="size-\[50px\] text-\[19px\]" \/>/);
     assert.match(read('components/must-see-list.tsx'), /<MonitorAvatar person=\{row\.assignee\} className="size-\[46px\] text-\[19px\]" \/>/);
     assert.doesNotMatch(read('components/team-panel.tsx'), /bg-muted grid size-\[50px\]/);

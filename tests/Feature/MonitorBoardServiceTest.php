@@ -98,7 +98,7 @@ class MonitorBoardServiceTest extends TestCase
         $this->assertNotContains($calm->id, array_column($rows, 'id'));
         $this->assertSame(['response', 'resolve', 'resolve', 'response', 'response'], array_column($rows, 'clock'));
         $this->assertNull($rows[0]['assignee']);
-        $this->assertSame(['id' => $staff->id, 'name' => 'สมชาย ก.', 'initials' => 'สก'], $rows[1]['assignee']);
+        $this->assertSame(['id' => $staff->id, 'name' => 'สมชาย ก.', 'initials' => 'สก', 'photo' => null], $rows[1]['assignee']);
     }
 
     public function test_row_carries_ticket_fields_and_requester_department(): void
@@ -210,7 +210,25 @@ class MonitorBoardServiceTest extends TestCase
     {
         $user = $this->resolver('Kiat', 'เกียรติ', 'ใจดี');
 
-        $this->assertSame(['id' => $user->id, 'name' => 'เกียรติ จ.', 'initials' => 'กจ', 'count' => 0], $this->board()['team'][0]);
+        $this->assertSame(['id' => $user->id, 'name' => 'เกียรติ จ.', 'initials' => 'กจ', 'photo' => null, 'count' => 0], $this->board()['team'][0]);
+    }
+
+    public function test_people_carry_a_photo_fingerprint_never_the_stored_path(): void
+    {
+        $user = $this->resolver();
+        $user->employee->update(['photo_path' => 'employees/abc123.jpg']);
+        $this->overdueInProgress($user);
+
+        $board = $this->board();
+        $photo = $board['team'][0]['photo'];
+
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{12}$/', $photo);
+        $this->assertSame($photo, $board['rows'][0]['assignee']['photo']);
+        $this->assertStringNotContainsString('abc123', json_encode($board));
+
+        Cache::flush();
+        $user->employee->update(['photo_path' => 'employees/def456.jpg']);
+        $this->assertNotSame($photo, $this->board()['team'][0]['photo']);
     }
 
     public function test_query_count_does_not_grow_with_the_number_of_cases(): void

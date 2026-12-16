@@ -30,7 +30,7 @@ class MonitorBoardService
      *     sound: array{key: string, enabled: bool},
      *     kpis: array<string, int|string|null>,
      *     rows: list<array<string, mixed>>,
-     *     team: list<array{id: int, name: string, initials: string, count: int}>
+     *     team: list<array{id: int, name: string, initials: string, photo: ?string, count: int}>
      * }
      */
     public function board(): array
@@ -163,7 +163,7 @@ class MonitorBoardService
      * Every working resolver and anyone holding an in-progress case, with that count, most first.
      *
      * @param  Collection<int, Ticket>  $live
-     * @return list<array{id: int, name: string, initials: string, count: int}>
+     * @return list<array{id: int, name: string, initials: string, photo: ?string, count: int}>
      */
     private function team(Collection $live): array
     {
@@ -184,9 +184,9 @@ class MonitorBoardService
     }
 
     /**
-     * Short display name ("สมชาย ก.") and two-letter initials, Thai name first.
+     * Short display name ("สมชาย ก."), two-letter initials (Thai name first) and the photo fingerprint.
      *
-     * @return array{id: int, name: string, initials: string}
+     * @return array{id: int, name: string, initials: string, photo: ?string}
      */
     private function person(User $user): array
     {
@@ -196,7 +196,30 @@ class MonitorBoardService
             'id' => $user->id,
             'name' => $this->shortName($first, $last),
             'initials' => mb_strtoupper($this->initial($first).$this->initial($last)),
+            'photo' => $this->photoFingerprint($user->employee),
         ];
+    }
+
+    /** A short fingerprint of the stored photo, so the TV fetches it again only when it changes; the path itself stays on the server. */
+    private function photoFingerprint(?Employee $employee): ?string
+    {
+        $path = $employee?->photo_path;
+
+        return $path !== null ? substr(hash('sha256', $path), 0, 12) : null;
+    }
+
+    /**
+     * Where the photo of someone the board shows is stored, so the TV's token opens only those photos;
+     * null for anyone the board does not show or anyone without a photo.
+     */
+    public function photoPath(int $userId): ?string
+    {
+        $board = $this->board();
+        $shown = collect($board['team'])->pluck('id')
+            ->merge(collect($board['rows'])->pluck('assignee.id'))
+            ->filter();
+
+        return $shown->contains($userId) ? User::query()->with('employee')->find($userId)?->employee?->photo_path : null;
     }
 
     /** @return array{0: string, 1: string}|null */
