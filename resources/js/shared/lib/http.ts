@@ -10,6 +10,7 @@ import {
     requestIdOf,
     retryAfterOf,
     serviceUnavailableKind,
+    shouldReloadAccess,
     showsOwnThrottle,
     wasShownInline,
 } from '@/shared/lib/http-errors';
@@ -50,6 +51,9 @@ http.interceptors.request.use((cfg) => {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** When a 403 last reloaded /me (shouldReloadAccess keeps the gap). */
+let lastAccessReload: number | null = null;
+
 http.interceptors.response.use(
     (response) => response,
     (error) => {
@@ -85,6 +89,13 @@ http.interceptors.response.use(
             // The same words as the wall this account sees: a temporary password to replace, or an expired one
             error.response.data.message = translate(useUiStore.getState().lang, me?.must_change_password ? 'pwd_set_desc' : 'pwd_expired_title');
             return Promise.reject(error);
+        }
+
+        // Any other 403: access may have changed since /me loaded, so menus and page guards catch up with the server
+        const now = Date.now();
+        if (status === 403 && shouldReloadAccess(error, lastAccessReload, now)) {
+            lastAccessReload = now;
+            void queryClient.invalidateQueries({ queryKey: ME_KEY });
         }
 
         // 419 = stale CSRF token: refresh the cookie and replay once

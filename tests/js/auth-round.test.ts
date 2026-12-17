@@ -36,3 +36,14 @@ test('a 403 password_expired reloads /me and words the form error', () => {
     assert.match(http, /const me = queryClient\.getQueryData<User \| null>\(ME_KEY\);\s*if \(passwordNewlyOwed\(me\)\)/);
     assert.match(http, /me\?\.must_change_password \? 'pwd_set_desc' : 'pwd_expired_title'/);
 });
+
+test('any other 403 reloads /me through shouldReloadAccess and stamps the time, so a failing poll waits out the gap', () => {
+    const http = read('shared/lib/http.ts');
+    assert.match(http, /let lastAccessReload: number \| null = null;/);
+    assert.match(
+        http,
+        /const now = Date\.now\(\);\s*if \(status === 403 && shouldReloadAccess\(error, lastAccessReload, now\)\) \{\s*lastAccessReload = now;\s*void queryClient\.invalidateQueries\(\{ queryKey: ME_KEY \}\);\s*\}/,
+    );
+    // After the password branch, which answers its own 403 and returns
+    assert.ok(http.indexOf('shouldReloadAccess(error') > http.indexOf("message === 'password_expired'"));
+});

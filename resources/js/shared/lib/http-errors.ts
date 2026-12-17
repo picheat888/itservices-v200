@@ -3,7 +3,7 @@
 
 interface FailureShape {
     code?: string;
-    config?: { method?: string; quietServerError?: boolean };
+    config?: { method?: string; url?: string; quietServerError?: boolean };
     response?: { status?: number; headers?: Record<string, unknown>; data?: { message?: unknown } };
 }
 
@@ -67,6 +67,22 @@ export function showsOwnThrottle(url: string | undefined): boolean {
 /** After a 403 password_expired: true while this tab still thinks the password is fine, so /me must load again to open the wall. */
 export function passwordNewlyOwed(me: { password_expired?: boolean; must_change_password?: boolean } | null | undefined): boolean {
     return !!me && !me.password_expired && !me.must_change_password;
+}
+
+/** Shortest wait between two /me reloads asked for by a 403, so a poll that keeps failing does not reload /me every round. */
+export const ACCESS_RELOAD_GAP_MS = 30_000;
+
+/**
+ * After a 403: an administrator may have changed this account's permissions or role since /me loaded, so /me loads
+ * again and menus, buttons and page guards follow what the server now enforces. A record-level refusal reloads too;
+ * /me then comes back unchanged and nothing on screen moves. Never for a 403 from /me itself (it would loop), never
+ * for password_expired (that branch reloads on its own), and not again within ACCESS_RELOAD_GAP_MS of the last reload.
+ */
+export function shouldReloadAccess(error: unknown, lastReloadAt: number | null, now: number): boolean {
+    const failure = error as FailureShape | null;
+    if (failure?.response?.status !== 403 || failure.response.data?.message === 'password_expired') return false;
+    if (failure.config?.url?.split('?')[0] === '/me') return false;
+    return lastReloadAt === null || now - lastReloadAt >= ACCESS_RELOAD_GAP_MS;
 }
 
 export function isReadRequest(error: unknown): boolean {

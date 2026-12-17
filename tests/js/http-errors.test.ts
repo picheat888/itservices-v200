@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+    ACCESS_RELOAD_GAP_MS,
     formFailureText,
     isNetworkFailure,
     isRecordMissing,
@@ -12,6 +13,7 @@ import {
     quietPathAfterMove,
     retryAfterOf,
     serviceUnavailableKind,
+    shouldReloadAccess,
     shouldRetryQuery,
     shouldShowAppError,
     showsOwnThrottle,
@@ -148,4 +150,28 @@ test('a password that came due mid-session reloads /me once, not again while the
     assert.equal(passwordNewlyOwed({ password_expired: false, must_change_password: true }), false);
     assert.equal(passwordNewlyOwed(null), false);
     assert.equal(passwordNewlyOwed(undefined), false);
+});
+
+test('a 403 reloads /me so menus and page guards catch up with changed access, at most once per gap', () => {
+    const refused = (url: string, message?: string) => ({ config: { method: 'post', url }, response: { status: 403, data: { message } } });
+    assert.equal(ACCESS_RELOAD_GAP_MS, 30_000);
+    assert.equal(shouldReloadAccess(refused('/tickets/5/assign'), null, 100_000), true);
+    assert.equal(shouldReloadAccess(refused('/tickets/5/assign'), 100_000, 100_000 + 29_999), false);
+    assert.equal(shouldReloadAccess(refused('/tickets/5/assign'), 100_000, 100_000 + 30_000), true);
+    // A record-level refusal reloads too: /me comes back unchanged and nothing on screen moves
+    assert.equal(shouldReloadAccess(refused('/permissions/Agent', 'own_access'), null, 0), true);
+});
+
+test('a 403 from /me itself, a password owed, or any other status never reloads /me', () => {
+    assert.equal(shouldReloadAccess({ config: { url: '/me' }, response: { status: 403 } }, null, 0), false);
+    assert.equal(shouldReloadAccess({ config: { url: '/me?fresh=1' }, response: { status: 403 } }, null, 0), false);
+    assert.equal(
+        shouldReloadAccess({ config: { url: '/tickets' }, response: { status: 403, data: { message: 'password_expired' } } }, null, 0),
+        false,
+    );
+    for (const status of [401, 404, 419, 422, 500]) {
+        assert.equal(shouldReloadAccess({ config: { url: '/tickets' }, response: { status } }, null, 0), false);
+    }
+    assert.equal(shouldReloadAccess(dropped, null, 0), false);
+    assert.equal(shouldReloadAccess(null, null, 0), false);
 });
