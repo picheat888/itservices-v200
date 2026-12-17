@@ -27,7 +27,7 @@ class EmployeeListService
      */
     public function page(array $filters): LengthAwarePaginator
     {
-        $query = $this->employees->inDirectoryOrder(Employee::with(['department', 'position', 'section', 'user.role']));
+        $query = Employee::with(['department', 'position', 'section', 'user.role']);
 
         SearchTerms::apply($query, $filters['search'], [
             ...SearchTerms::personName(), 'code', 'email', 'username',
@@ -46,7 +46,10 @@ class EmployeeListService
             default => null,
         };
 
-        return $query->paginate($filters['per_page']);
+        // Names and codes starting with the search first, then the directory order
+        SearchTerms::rank($query, $filters['search'], [...SearchTerms::personNameColumns(), 'code']);
+
+        return $this->employees->inDirectoryOrder($query)->paginate($filters['per_page']);
     }
 
     /** @return Collection<int, array<string, mixed>> */

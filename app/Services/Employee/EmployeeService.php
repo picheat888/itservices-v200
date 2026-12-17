@@ -60,7 +60,7 @@ class EmployeeService
     }
 
     /**
-     * Slim picker rows in directory order: exactly `ids`, or a search with status, exclude and limit.
+     * Slim picker rows in directory order: exactly `ids`, or a search with status, exclude and limit (best matches first).
      *
      * @param  array{search?: ?string, limit?: int, ids?: array<int, int>, exclude?: array<int, int>, status?: ?string, match?: ?string}  $params
      * @return Collection<int, Employee>
@@ -91,6 +91,9 @@ class EmployeeService
         if (! empty($params['status'])) {
             $query->where('status', $params['status']);
         }
+
+        // Names and codes starting with the search first, so the person typed is inside the limit
+        SearchTerms::rank($query, $params['search'] ?? null, [...SearchTerms::personNameColumns(), 'code']);
 
         return $this->inDirectoryOrder($query)->limit(min(100, max(1, $params['limit'] ?? 20)))->get();
     }

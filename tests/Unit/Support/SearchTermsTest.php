@@ -57,4 +57,18 @@ class SearchTermsTest extends TestCase
         $this->assertSame('%a!_b%', SearchTerms::like('a_b'));
         $this->assertSame('%wow!!%', SearchTerms::like('wow!'));
     }
+
+    public function test_starts_with_escapes_wildcards_and_the_escape_character(): void
+    {
+        $this->assertSame('Taylor%', SearchTerms::startsWith('Taylor'));
+        $this->assertSame('100!%%', SearchTerms::startsWith('100%'));
+        $this->assertSame('a!_b%', SearchTerms::startsWith('a_b'));
+        $this->assertSame('wow!!%', SearchTerms::startsWith('wow!'));
+    }
+
+    public function test_person_name_columns_are_the_four_name_fields_with_an_optional_prefix(): void
+    {
+        $this->assertSame(['first_name', 'last_name', 'first_name_th', 'last_name_th'], SearchTerms::personNameColumns());
+        $this->assertSame(['e.first_name', 'e.last_name', 'e.first_name_th', 'e.last_name_th'], SearchTerms::personNameColumns('e.'));
+    }
 }

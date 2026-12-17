@@ -91,6 +91,43 @@ class ListSearchTest extends TestCase
         $this->assertSame(['680001', '680002'], $this->search('/api/employees', 'code', ['x']));
     }
 
+    /** @return list<string> codes in the order the list returns them */
+    private function ordered(string $url, mixed $search): array
+    {
+        $query = http_build_query(['page' => 1, 'per_page' => 100, 'search' => $search]);
+
+        return collect($this->actingAs($this->admin)->getJson("{$url}?{$query}")->assertOk()->json('data'))->pluck('code')->all();
+    }
+
+    public function test_employee_names_starting_with_a_word_come_before_names_that_only_contain_it(): void
+    {
+        // Directory order alone puts the newer start date first: Rattanakorn, then Taylor
+        $this->employee('EMP-884', 'Kenji', 'Rattanakorn', extra: ['joined_at' => '2026-04-13']);
+        $this->employee('EMP-849', 'Kenji', 'Taylor', extra: ['joined_at' => '2021-05-18']);
+
+        $this->assertSame(['EMP-849', 'EMP-884'], $this->ordered('/api/employees', 'Kenji T'));
+        $this->assertSame(['EMP-849', 'EMP-884'], $this->ordered('/api/employees', 'kenji t'));
+        $this->assertSame(['EMP-849', 'EMP-884'], $this->ordered('/api/employees', 'T Kenji'));
+    }
+
+    public function test_employee_thai_names_starting_with_a_word_come_first(): void
+    {
+        $this->employee('680001', 'Somchai', 'Thongdee', 'สมชาย', 'ทองดี', ['joined_at' => '2025-01-01']);
+        $this->employee('680002', 'Somchai', 'Deelert', 'สมชาย', 'ดีเลิศ', ['joined_at' => '2020-01-01']);
+
+        $this->assertSame(['680002', '680001'], $this->ordered('/api/employees', 'สมชาย ดี'));
+    }
+
+    public function test_an_exact_employee_code_comes_before_codes_that_start_with_it_and_ties_keep_the_directory_order(): void
+    {
+        $this->employee('EMP-2', 'Two', 'Old', extra: ['joined_at' => '2015-01-01']);
+        $this->employee('EMP-20', 'Twenty', 'Mid', extra: ['joined_at' => '2020-01-01']);
+        $this->employee('EMP-200', 'Two Hundred', 'New', extra: ['joined_at' => '2025-01-01']);
+
+        $this->assertSame(['EMP-2', 'EMP-200', 'EMP-20'], $this->ordered('/api/employees', 'EMP-2'));
+        $this->assertSame(['EMP-200', 'EMP-20', 'EMP-2'], $this->ordered('/api/employees', ''));
+    }
+
     public function test_wildcards_in_the_search_are_taken_literally(): void
     {
         $this->employee('680001', 'Under', 'Score', extra: ['email' => 'a_b@corp.test']);

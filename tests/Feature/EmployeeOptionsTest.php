@@ -57,6 +57,17 @@ class EmployeeOptionsTest extends TestCase
         $this->assertSame(['680002', '520001', '680001'], $codes);
     }
 
+    public function test_options_put_names_starting_with_a_word_first_so_the_person_is_inside_the_limit(): void
+    {
+        Employee::create(['code' => 'EMP-884', 'first_name' => 'Kenji', 'last_name' => 'Rattanakorn', 'status' => 'active', 'joined_at' => '2026-04-13']);
+        Employee::create(['code' => 'EMP-100', 'first_name' => 'Kenji', 'last_name' => 'Sato', 'status' => 'active', 'joined_at' => '2024-01-01']);
+        Employee::create(['code' => 'EMP-849', 'first_name' => 'Kenji', 'last_name' => 'Taylor', 'status' => 'active', 'joined_at' => '2021-05-18']);
+
+        $codes = collect($this->actingAs($this->picker())->getJson('/api/employees/options?'.http_build_query(['search' => 'Kenji T', 'limit' => 1]))->assertOk()->json('data'))->pluck('code')->all();
+
+        $this->assertSame(['EMP-849'], $codes);
+    }
+
     public function test_options_search_matches_thai_and_english_words_in_any_order(): void
     {
         Employee::create(['code' => '680001', 'first_name' => 'Somchai', 'last_name' => 'Jaidee', 'first_name_th' => 'สมชาย', 'last_name_th' => 'ใจดี', 'status' => 'active']);

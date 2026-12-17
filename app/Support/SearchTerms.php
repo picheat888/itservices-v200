@@ -43,7 +43,18 @@ class SearchTerms
     /** A LIKE pattern for "contains", with ! % _ taken literally (pair it with escape '!'). */
     public static function like(string $text): string
     {
-        return '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $text).'%';
+        return '%'.self::escape($text).'%';
+    }
+
+    /** A LIKE pattern for "starts with", with ! % _ taken literally (pair it with escape '!'). */
+    public static function startsWith(string $text): string
+    {
+        return self::escape($text).'%';
+    }
+
+    private static function escape(string $text): string
+    {
+        return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $text);
     }
 
     /** OR: the column contains the pattern. */
@@ -105,12 +116,19 @@ class SearchTerms
      */
     public static function personName(string $prefix = ''): array
     {
-        [$first, $last, $firstTh, $lastTh] = array_map(
-            fn (string $column) => $prefix.$column,
-            ['first_name', 'last_name', 'first_name_th', 'last_name_th'],
-        );
+        [$first, $last, $firstTh, $lastTh] = self::personNameColumns($prefix);
 
         return [$first, $last, $firstTh, $lastTh, self::joined([$first, $last]), self::joined([$firstTh, $lastTh])];
+    }
+
+    /**
+     * The four name columns: first and last name in English and Thai.
+     *
+     * @return list<string>
+     */
+    public static function personNameColumns(string $prefix = ''): array
+    {
+        return array_map(fn (string $column) => $prefix.$column, ['first_name', 'last_name', 'first_name_th', 'last_name_th']);
     }
 
     /**
@@ -125,5 +143,35 @@ class SearchTerms
         }
 
         return $query;
+    }
+
+    /**
+     * Orders the rows that match the search better first: per word, a column equal to it scores 2 and a column that
+     * starts with it scores 1, so "Kenji T" puts Kenji Taylor before Kenji Rattanakorn, and "EMP-2" puts EMP-2 before
+     * EMP-20. A word found only inside a column scores 0. Rows with the same score keep the orders added after this
+     * call, so call it before the list's own order. No search: no order is added.
+     *
+     * @param  list<string>  $columns
+     */
+    public static function rank(Builder $query, mixed $input, array $columns): Builder
+    {
+        $words = self::words($input);
+        if ($words === [] || $columns === []) {
+            return $query;
+        }
+
+        $grammar = $query->getQuery()->getGrammar();
+        $wrapped = array_map(fn (string $column) => $grammar->wrap($column), $columns);
+        $equal = implode(' or ', array_map(fn (string $column) => "lower({$column}) = ?", $wrapped));
+        $starts = implode(' or ', array_map(fn (string $column) => "{$column} like ? escape '!'", $wrapped));
+
+        $scores = [];
+        $bindings = [];
+        foreach ($words as $word) {
+            $scores[] = "(case when {$equal} then 2 when {$starts} then 1 else 0 end)";
+            array_push($bindings, ...array_fill(0, count($wrapped), mb_strtolower($word)), ...array_fill(0, count($wrapped), self::startsWith($word)));
+        }
+
+        return $query->orderByRaw('('.implode(' + ', $scores).') desc', $bindings);
     }
 }
