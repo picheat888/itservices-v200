@@ -6,19 +6,23 @@ import { SUPER_ROLE, type User } from '@/shared/types';
 import { clearNewRows } from '@/stores/new-rows';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authApi, type LoginPayload } from '../api/authApi';
+import { ME_REFRESH_MS, meRefreshEvery } from '../lib/me-refresh';
+
+/** The signed-in account, or null when signed out. */
+async function fetchMe(): Promise<User | null> {
+    try {
+        return await authApi.me();
+    } catch (error) {
+        // Only a 401 means signed out; a 429 or an outage is an error, not a reason to send the reader to the login page
+        if (httpStatus(error) === 401) return null;
+        throw error;
+    }
+}
 
 export function useAuth() {
     const query = useQuery<User | null>({
         queryKey: ME_KEY,
-        queryFn: async () => {
-            try {
-                return await authApi.me();
-            } catch (error) {
-                // Only a 401 means signed out; a 429 or an outage is an error, not a reason to send the reader to the login page
-                if (httpStatus(error) === 401) return null;
-                throw error;
-            }
-        },
+        queryFn: fetchMe,
         staleTime: 5 * 60 * 1000,
     });
 
@@ -34,6 +38,22 @@ export function useAuth() {
         isSuper,
         can: (permission: string) => isSuper || !!user?.permissions?.includes(permission),
     };
+}
+
+/**
+ * Reloads /me in the background every ME_REFRESH_MS while the tab is in view, so menus, buttons and page guards follow
+ * permission changes an administrator saves; only the parts that read what changed redraw. Mounted once, in the
+ * signed-in shell, which knows when another account holds the session: then `enabled` is false and this tab never
+ * redraws as that account.
+ */
+export function useMeRefresh(enabled: boolean): void {
+    useQuery<User | null>({
+        queryKey: ME_KEY,
+        queryFn: fetchMe,
+        enabled,
+        staleTime: ME_REFRESH_MS,
+        refetchInterval: (q) => meRefreshEvery(q.state.data),
+    });
 }
 
 /** Signing in drops the previous session's cache (removeQueries, not clear: that would drop this mutation); App-level settings are kept and refetched as the signed-in user. */

@@ -11,10 +11,16 @@ export function useAccountSync(user: User | null): User | null {
     const shownIdRef = useRef<number | null>(user?.id ?? null);
     const switchedRef = useRef(false);
 
-    // The account this tab was drawn for; frozen once a switch is found
+    // The account this tab was drawn for; another account arriving through /me is a switch, never a quiet redraw
     useEffect(() => {
-        if (!switchedRef.current) shownIdRef.current = user?.id ?? null;
-    }, [user?.id]);
+        if (switchedRef.current) return;
+        if (user && isOtherAccount(shownIdRef.current, user.id)) {
+            switchedRef.current = true;
+            setSwitchedTo(user);
+            return;
+        }
+        shownIdRef.current = user?.id ?? null;
+    }, [user]);
 
     useEffect(() => {
         const check = (sessionUserId?: number) => {

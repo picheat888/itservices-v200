@@ -7,6 +7,7 @@ import {
     SessionTimeoutModal,
     useAccountSync,
     useAuth,
+    useMeRefresh,
     useSessionTimeout,
     useStillRemembered,
     useUserPreferences,
@@ -45,6 +46,7 @@ export function AppShell() {
     const menuOpen = narrow && !iconsOnly;
     const { user } = useAuth();
     const switchedTo = useAccountSync(user);
+    useMeRefresh(!switchedTo);
 
     // Same query key as SecurityTab.
     const { data: security } = useQuery({
