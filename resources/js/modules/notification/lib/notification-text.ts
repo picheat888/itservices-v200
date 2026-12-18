@@ -7,6 +7,7 @@ import { formatNumber } from '@/shared/lib/number';
 import { requestTitle } from '@/shared/lib/request-title';
 import type { ServiceRequest, ServiceRequestType } from '@/shared/types';
 import type { AppNotification } from '../api/notificationApi';
+import { requestBellTab } from './bell-tab';
 import { passwordDaysLeft } from './bell-wording';
 
 /** Translator signature (matches the function returned by useT). */
@@ -176,9 +177,8 @@ export function notificationMessage(n: AppNotification, t: Translate, lang: Lang
 export function notificationTarget(n: AppNotification): string {
     // Straight back to the tab a test was sent from
     if (n.data.type === 'test') return '/email-notifications?tab=notification';
-    // A new case waiting for a taker opens over the All tab, as its email does (ticket.new_case)
-    if (n.data.type === 'ticket_new') return `/tickets?tab=all&view=${n.data.ticket_id}`;
-    if (n.data.type?.startsWith('ticket_')) return `/tickets?view=${n.data.ticket_id}`;
+    // Every case opens over the All tab, as the new-case email does; a reader without that tab lands on their own
+    if (n.data.type?.startsWith('ticket_')) return `/tickets?tab=all&view=${n.data.ticket_id}`;
     // The reader's own asset list opens in the profile drawer; IT jobs open the Assets module
     if (n.data.type === 'asset_assigned') return PROFILE_ASSETS_SEARCH;
     if (n.data.type === 'asset_return_requested') return '/assets';
@@ -192,7 +192,7 @@ export function notificationTarget(n: AppNotification): string {
     const mod = moduleOf(n.data.type, n.data.module);
     // The stuck-request bell opens the person who needs an account
     if (n.data.subtype === 'blocked_no_account' && n.data.employee_id) return `/employees?highlight=${n.data.employee_id}`;
-    if (mod === 'requests') return `/requests?view=${n.data.service_request_id}`;
+    if (mod === 'requests') return `/requests?tab=${requestBellTab(n.data.subtype, n.data.request_status)}&view=${n.data.service_request_id}`;
     if (mod === 'contracts') return `/contracts?view=${n.data.contract_id}`;
     if (mod === 'stock') {
         if (n.data.type === 'stock_request') return '/stock?tab=requests';

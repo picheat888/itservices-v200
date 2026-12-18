@@ -56,6 +56,8 @@ class RequestWorkflowNotification extends Notification
             'reference' => $this->request->reference,
             'title' => $this->request->title,
             'request_type' => $this->request->type?->value,
+            // Where the bell opens the request: approved means it waits on IT, before that on an approver
+            'request_status' => $this->request->status?->value,
             // Lets the bell mark an onboarding request the same way the list does.
             'origin' => $this->request->origin?->value,
             // Who the request is FOR. The bell writes its own headline from the type in the

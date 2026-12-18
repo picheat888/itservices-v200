@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Request\ApprovalStatus;
+use App\Enums\Request\RequestStatus;
 use App\Jobs\SendTemplatedEmail;
 use App\Models\Email\EmailTemplate;
 use App\Models\Employee\Employee;
@@ -13,6 +14,7 @@ use App\Models\Request\RequestApproval;
 use App\Models\Request\ServiceRequest;
 use App\Models\Settings\RequestOption;
 use App\Models\User;
+use App\Notifications\RequestWorkflowNotification;
 use Database\Seeders\EmailTemplateSeeder;
 use Database\Seeders\EmployeePositionSeeder;
 use Database\Seeders\RequestOptionSeeder;
@@ -110,6 +112,19 @@ class RequestStalledReminderTest extends TestCase
         $this->assertCount(1, $bells);
         $this->assertSame($request->reference, $bells[0]->data['reference']);
         $this->assertSame(4, $bells[0]->data['stalled_days']);
+    }
+
+    /** The SPA opens a stalled bell under "Waiting for me" while the request is in approval, under "Waiting for IT" once approved. */
+    public function test_a_stalled_bell_carries_the_request_status_so_it_opens_the_list_the_request_waits_in(): void
+    {
+        $request = $this->submitComputer();
+        $this->ageCurrentRung($request, 4);
+
+        $this->artisan('requests:send-stalled-reminders')->assertSuccessful();
+
+        $this->assertSame('pending', $this->bells($this->supUser, 'stalled')[0]->data['request_status']);
+        $request->forceFill(['status' => RequestStatus::Approved])->saveQuietly();
+        $this->assertSame('approved', (new RequestWorkflowNotification($request, 'stalled'))->toDatabase($this->supUser)['request_status']);
     }
 
     public function test_a_step_inside_the_window_is_left_alone(): void

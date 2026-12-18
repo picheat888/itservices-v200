@@ -48,6 +48,8 @@ export interface NotificationData {
     service_request_id?: number;
     title?: string;
     request_type?: string;
+    /** The request's status when the bell was sent: picks the list scope it opens over (requestBellTab). */
+    request_status?: string | null;
     /** 'onboarding' when the request was filed for a new employee (see ServiceRequestOrigin). */
     origin?: string;
     step_label?: string | null;
