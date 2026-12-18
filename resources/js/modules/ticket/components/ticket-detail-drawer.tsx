@@ -15,7 +15,7 @@ import { countText } from '@/shared/lib/count-key';
 import { localPair } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { cn } from '@/shared/lib/utils';
-import type { Ticket, TicketAttachment, TicketStatus, TicketWorkClass } from '@/shared/types';
+import type { Ticket, TicketAttachment, TicketWorkClass } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogContent, DialogFooterBar, focusDialogContentClass } from '@/shared/ui/dialog';
 import { useUiStore } from '@/stores/ui';
@@ -35,6 +35,7 @@ import {
     Zap,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { caseSpine, progressEntries, type ProgressKind, type SpineTone } from '../lib/case-path';
 import { requestRuleLabel } from '../lib/sla-rule-label';
 import type { ResolveMode } from './resolve-ticket-modal';
 import { ticketActionFlags } from './ticket-actions';
@@ -80,37 +81,28 @@ function KV({ label, value }: { label: string; value: React.ReactNode }) {
     );
 }
 
-/** Visual tone of a spine step: done (brand check), ok (green), canceled (gray ✕, matches the status badge), current/working (pulsing), future (hollow gray). */
-type SpineTone = 'done' | 'ok' | 'canceled' | 'current' | 'working' | 'future';
-
-/** Maps the ticket status onto the three spine steps: created → taken → closed. */
-function spineTones(status: TicketStatus): [SpineTone, SpineTone, SpineTone] {
-    switch (status) {
-        case 'open':
-            return ['done', 'current', 'future'];
-        case 'in_progress':
-            return ['done', 'working', 'future'];
-        case 'completed':
-            return ['done', 'done', 'ok'];
-        case 'canceled':
-            return ['done', 'done', 'canceled'];
-    }
+/** One line per fact in the rail's requester section: label left, value right at body size, wrapping when long. */
+function RailField({ label, value }: { label: string; value: React.ReactNode }) {
+    return (
+        <div className="flex items-baseline justify-between gap-3">
+            <span className="text-muted-foreground shrink-0 text-xs">{label}</span>
+            <span className="min-w-0 text-right text-sm break-words">{value || '—'}</span>
+        </div>
+    );
 }
 
-/** One node of the case-status spine in the rail: dot + connector line + title/meta. */
+/** One node of the case-status spine in the rail: dot + connector line + one-line title and its time. */
 function SpineStep({
     tone,
     index,
     last = false,
     title,
-    meta,
     when,
 }: {
     tone: SpineTone;
     index: number;
     last?: boolean;
     title: React.ReactNode;
-    meta?: React.ReactNode;
     when?: string;
 }) {
     const done = tone === 'done' || tone === 'ok' || tone === 'canceled';
@@ -142,13 +134,10 @@ function SpineStep({
                 {!last && <div className={cn('my-1 w-0.5 flex-1 rounded-full', tone === 'done' ? 'bg-brand' : 'bg-border')} />}
             </div>
             <div className={cn('min-w-0 flex-1', !last && 'pb-4')}>
-                <div className={cn('text-sm leading-tight font-medium', tone === 'future' && 'text-muted-foreground')}>{title}</div>
-                {(meta || when) && (
-                    <div className="text-muted-foreground text-xs leading-relaxed">
-                        {meta}
-                        {when && <div className="text-[11px]">{when}</div>}
-                    </div>
-                )}
+                <div className={cn('-my-0.5 truncate py-0.5 text-sm leading-tight font-medium', tone === 'future' && 'text-muted-foreground')}>
+                    {title}
+                </div>
+                {when && <div className="text-muted-foreground text-[11px] leading-relaxed">{when}</div>}
             </div>
         </li>
     );
@@ -182,77 +171,6 @@ function slaTargetSource(target: NonNullable<Ticket['sla_target']>, t: (key: str
     }
 
     return t('ticket_sla_target_default');
-}
-
-/** One row of the progress timeline. The two ends of the case sit in the same list as the notes. */
-type ProgressKind = 'taken' | 'note' | 'forwarded' | 'completed' | 'canceled';
-
-interface ProgressEntry {
-    key: string;
-    kind: ProgressKind;
-    /** Who wrote it, or what happened — whichever the row is about. */
-    title: string;
-    when: string | null;
-    body?: string | null;
-}
-
-/** Who first held the case: a forward moves the assignee, so the earliest hand-over names them. */
-function firstHolderName(ticket: Ticket, lang: string): string {
-    const firstForward = (ticket.updates ?? []).find((u) => u.kind === 'forwarded');
-    if (firstForward?.meta?.from) return localPair(firstForward.meta.from, firstForward.meta.from_th, lang) ?? firstForward.meta.from;
-    return localPair(ticket.assignee_name, ticket.assignee_name_th, lang) ?? '';
-}
-
-/** The case's path in one list; the two ends come from the ticket itself, the middle from ticket_updates. */
-function progressEntries(ticket: Ticket, t: (key: string) => string, lang: string): ProgressEntry[] {
-    const entries: ProgressEntry[] = [];
-
-    // A case canceled before anybody took it never reached this step.
-    if (ticket.responded_at != null || ticket.assignee_name != null) {
-        entries.push({
-            key: 'taken',
-            kind: 'taken',
-            title: `${t('ticket_taken_by')} ${firstHolderName(ticket, lang)}`.trim(),
-            when: ticket.responded_at,
-            body: ticket.take_note,
-        });
-    }
-
-    for (const u of ticket.updates ?? []) {
-        if (u.kind === 'forwarded') {
-            entries.push({
-                key: `update-${u.id}`,
-                kind: 'forwarded',
-                title: t('ticket_forwarded_event')
-                    .replace('{from}', localPair(u.meta?.from, u.meta?.from_th, lang) || '—')
-                    .replace('{to}', localPair(u.meta?.to, u.meta?.to_th, lang) || '—'),
-                when: u.created_at,
-                // Who moved it, when that was a dispatcher rather than the person it left.
-                body: u.author_name && u.author_name !== u.meta?.from ? t('ticket_forwarded_by').replace('{name}', u.author_name) : null,
-            });
-            continue;
-        }
-        entries.push({
-            key: `update-${u.id}`,
-            kind: 'note',
-            title: localPair(u.author_name, u.author_name_th, lang) ?? u.author_name,
-            when: u.created_at,
-            body: u.body,
-        });
-    }
-
-    if (ticket.resolved_at != null) {
-        const canceled = ticket.status === 'canceled';
-        entries.push({
-            key: 'closed',
-            kind: canceled ? 'canceled' : 'completed',
-            title: t(canceled ? 'ticket_canceled_event' : 'ticket_completed_event'),
-            when: ticket.resolved_at,
-            body: ticket.resolution,
-        });
-    }
-
-    return entries;
 }
 
 /** Icon, dot tone and body tint per timeline row; closing rows wear their status badge colours. */
@@ -348,9 +266,7 @@ export function TicketDetailDrawer({
         meEmployeeId,
     });
     const files = view.attachments ?? [];
-    const [s1, s2, s3] = spineTones(view.status);
-    // A ticket canceled before anyone took it never reached step 2.
-    const wasTaken = view.responded_at != null || view.assignee_name != null;
+    const spine = caseSpine(view, t, lang);
 
     return (
         <>
@@ -622,46 +538,26 @@ export function TicketDetailDrawer({
                         <aside className="border-border bg-muted/30 shrink-0 border-t px-5 py-4 sm:w-[300px] sm:overflow-y-auto sm:border-t-0 sm:border-l">
                             <SectionLabel>{t('ticket_case_status')}</SectionLabel>
                             <ol className="mt-3">
-                                <SpineStep
-                                    tone={s1}
-                                    index={1}
-                                    title={t('ticket_created_event')}
-                                    meta={localPair(view.requester_name, view.requester_name_th, lang) ?? view.requester_code}
-                                    when={fmtWhen(view.created_at)}
-                                />
-                                <SpineStep
-                                    tone={view.status !== 'open' && !wasTaken ? 'future' : s2}
-                                    index={2}
-                                    title={
-                                        view.status !== 'open' && wasTaken
-                                            ? `${t('ticket_taken_by')} ${firstHolderName(view, lang)}`.trim()
-                                            : t('ticket_waiting')
-                                    }
-                                    when={fmtWhen(view.responded_at)}
-                                />
-                                <SpineStep
-                                    tone={s3}
-                                    index={3}
-                                    last
-                                    title={
-                                        view.status === 'completed'
-                                            ? t('ticket_completed_event')
-                                            : view.status === 'canceled'
-                                              ? t('ticket_canceled_event')
-                                              : t('ticket_step_closed')
-                                    }
-                                    when={fmtWhen(view.resolved_at)}
-                                />
+                                {spine.map((step, i) => (
+                                    <SpineStep
+                                        key={step.key}
+                                        tone={step.tone}
+                                        index={i + 1}
+                                        last={i === spine.length - 1}
+                                        title={step.title}
+                                        when={fmtWhen(step.when)}
+                                    />
+                                ))}
                             </ol>
 
                             <div className="bg-border/60 my-3 h-px" />
                             <SectionLabel>{t('ticket_open_by')}</SectionLabel>
-                            <div className="space-y-3 pl-1">
-                                <KV
+                            <div className="space-y-2 pl-1">
+                                <RailField
                                     label={t('ticket_full_name')}
                                     value={localPair(view.requester_name, view.requester_name_th, lang) ?? view.requester_code}
                                 />
-                                <KV
+                                <RailField
                                     label={t('ticket_callback_phone')}
                                     value={
                                         view.callback_phone ? (
