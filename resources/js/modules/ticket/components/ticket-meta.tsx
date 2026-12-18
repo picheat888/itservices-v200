@@ -1,7 +1,8 @@
 import { StatusBadge } from '@/shared/components/status-badge';
 import { TruncText } from '@/shared/components/trunc-text';
 import type { Ticket, TicketCategory, TicketPriority, TicketSlaState, TicketStatus, TicketWorkClass } from '@/shared/types';
-import { Cctv, Code, Laptop, MoreHorizontal, Phone, Wifi, Wrench } from 'lucide-react';
+import { Cctv, Code, Laptop, MoreHorizontal, Paperclip, Phone, Wifi, Wrench } from 'lucide-react';
+import { subjectMark } from '../lib/subject-mark';
 
 type T = (key: string) => string;
 
@@ -114,16 +115,25 @@ export function TicketSlaBadge({ ticket, t, className }: { ticket: Ticket; t: T;
     );
 }
 
-/** A ticket's subject as a table cell; a wrench slot (kept on every row) marks a case out with a technician. */
+/**
+ * A ticket's subject as a table cell. A mark slot, kept on every row so subjects line up, holds a wrench for a case
+ * sent to a technician, else a paperclip for a case with files (see subjectMark).
+ */
 export function TicketSubject({ ticket, t, showNo }: { ticket: Ticket; t: T; showNo?: boolean }) {
-    const repair = ticket.work_class && ticket.work_class !== 'standard' ? ticket.work_class : null;
+    const mark = subjectMark(ticket);
     return (
         <span className="flex items-start gap-1.5">
             <span className="flex h-5 w-3.5 shrink-0 items-center justify-center">
-                {repair && (
-                    <Wrench className="text-muted-foreground h-3.5 w-3.5" aria-label={t(TICKET_WORK_CLASS_META[repair].key)}>
-                        <title>{t(TICKET_WORK_CLASS_META[repair].key)}</title>
-                    </Wrench>
+                {mark === 'attachment' ? (
+                    <Paperclip className="text-muted-foreground h-3.5 w-3.5" aria-label={t('ticket_attach')}>
+                        <title>{t('ticket_attach')}</title>
+                    </Paperclip>
+                ) : (
+                    mark && (
+                        <Wrench className="text-muted-foreground h-3.5 w-3.5" aria-label={t(TICKET_WORK_CLASS_META[mark].key)}>
+                            <title>{t(TICKET_WORK_CLASS_META[mark].key)}</title>
+                        </Wrench>
+                    )
                 )}
             </span>
             <span className="min-w-0 flex-1">

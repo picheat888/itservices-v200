@@ -45,6 +45,20 @@ class TicketAttachmentTest extends TestCase
         Storage::disk('local')->assertExists($ticket->attachments()->first()->path);
     }
 
+    public function test_list_rows_carry_their_files_so_the_subject_cell_can_show_a_paperclip(): void
+    {
+        $user = $this->userWithEmployee();
+        $withFile = Ticket::factory()->create(['requester_id' => $user->employee_id]);
+        $this->attach($withFile);
+        $withoutFile = Ticket::factory()->create(['requester_id' => $user->employee_id]);
+        $this->actingAs($user);
+
+        $rows = collect($this->getJson('/api/tickets')->assertOk()->json('data'))->keyBy('id');
+
+        $this->assertSame(['before.png'], array_column($rows[$withFile->id]['attachments'], 'name'));
+        $this->assertSame([], $rows[$withoutFile->id]['attachments']);
+    }
+
     public function test_pdf_is_accepted(): void
     {
         Storage::fake('local');
