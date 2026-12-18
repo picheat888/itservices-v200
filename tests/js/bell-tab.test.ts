@@ -1,4 +1,4 @@
-// A bell opens its record over the list it sits in: every case over All tickets, a request over the scope it waits in.
+// A bell opens its record over the list it sits in: every case and contract over its All tab, a request over the scope it waits in, a device over inventory.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -45,4 +45,13 @@ test('the request target names the scope; the case target names the All tab', ()
         /if \(mod === 'requests'\) return `\/requests\?tab=\$\{requestBellTab\(n\.data\.subtype, n\.data\.request_status\)\}&view=\$\{n\.data\.service_request_id\}`;/,
     );
     assert.match(text, /if \(n\.data\.type\?\.startsWith\('ticket_'\)\) return `\/tickets\?tab=all&view=\$\{n\.data\.ticket_id\}`;/);
+});
+
+test('a contract bell opens over the All tab, where every contract is listed', () => {
+    assert.match(text, /if \(mod === 'contracts'\) return `\/contracts\?tab=all&view=\$\{n\.data\.contract_id\}`;/);
+});
+
+test('a return request opens that device over the inventory tab; a leaver bell opens the devices waiting to come back', () => {
+    assert.match(text, /if \(n\.data\.type === 'asset_return_requested'\) return `\/assets\?tab=inventory&view=\$\{n\.data\.asset_id\}`;/);
+    assert.match(text, /if \(n\.data\.type === 'asset_offboarding'\) return '\/assets\?tab=inventory&status=pending_return';/);
 });

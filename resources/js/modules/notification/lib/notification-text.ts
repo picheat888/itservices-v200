@@ -179,11 +179,11 @@ export function notificationTarget(n: AppNotification): string {
     if (n.data.type === 'test') return '/email-notifications?tab=notification';
     // Every case opens over the All tab, as the new-case email does; a reader without that tab lands on their own
     if (n.data.type?.startsWith('ticket_')) return `/tickets?tab=all&view=${n.data.ticket_id}`;
-    // The reader's own asset list opens in the profile drawer; IT jobs open the Assets module
+    // The reader's own asset list opens in the profile drawer; IT jobs open the inventory tab (the device, or the devices due back)
     if (n.data.type === 'asset_assigned') return PROFILE_ASSETS_SEARCH;
-    if (n.data.type === 'asset_return_requested') return '/assets';
+    if (n.data.type === 'asset_return_requested') return `/assets?tab=inventory&view=${n.data.asset_id}`;
     if (n.data.type === 'asset_recalled') return PROFILE_ASSETS_SEARCH;
-    if (n.data.type === 'asset_offboarding') return '/assets';
+    if (n.data.type === 'asset_offboarding') return '/assets?tab=inventory&status=pending_return';
     if (n.data.type === 'access_offboarding') return '/access';
     // The file waits in "ไฟล์ส่งออกของฉัน" on the Report Center
     if (n.data.type === 'report_export' || n.data.type === 'report_schedule') return '/reports';
@@ -193,7 +193,7 @@ export function notificationTarget(n: AppNotification): string {
     // The stuck-request bell opens the person who needs an account
     if (n.data.subtype === 'blocked_no_account' && n.data.employee_id) return `/employees?highlight=${n.data.employee_id}`;
     if (mod === 'requests') return `/requests?tab=${requestBellTab(n.data.subtype, n.data.request_status)}&view=${n.data.service_request_id}`;
-    if (mod === 'contracts') return `/contracts?view=${n.data.contract_id}`;
+    if (mod === 'contracts') return `/contracts?tab=all&view=${n.data.contract_id}`;
     if (mod === 'stock') {
         if (n.data.type === 'stock_request') return '/stock?tab=requests';
         if (n.data.type === 'stock_count') return n.data.stock_count_id ? `/stock?tab=audit&count=${n.data.stock_count_id}` : '/stock?tab=audit';
