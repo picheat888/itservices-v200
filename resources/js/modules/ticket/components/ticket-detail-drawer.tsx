@@ -311,20 +311,20 @@ export function TicketDetailDrawer({
 
                     {/* Status banner; its action lives in the footer */}
                     {showTake && (
-                        <div className="bg-brand/10 text-brand border-border/60 flex items-center gap-2.5 border-b px-6 py-2 text-[12.5px]">
+                        <div className="bg-brand/10 text-brand border-border/60 flex items-center gap-2.5 border-t px-6 py-2 text-[12.5px]">
                             <Zap className="h-3.5 w-3.5 shrink-0" />
                             <span className="flex-1">{t('ticket_unassigned_hint')}</span>
                         </div>
                     )}
                     {showWork && (
-                        <div className="border-border/60 flex items-center gap-2.5 border-b bg-violet-500/10 px-6 py-2 text-[12.5px] text-violet-600 dark:text-violet-400">
+                        <div className="border-border/60 flex items-center gap-2.5 border-t bg-violet-500/10 px-6 py-2 text-[12.5px] text-violet-600 dark:text-violet-400">
                             <RefreshCcw className="h-3.5 w-3.5 shrink-0" />
                             <span className="flex-1">{t('ticket_working_hint')}</span>
                         </div>
                     )}
 
                     {/* ---- body: tabbed main column | case-status rail ---- */}
-                    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto sm:flex-row sm:overflow-hidden">
+                    <div className="border-border/60 flex min-h-0 flex-1 flex-col overflow-y-auto border-t sm:flex-row sm:overflow-hidden">
                         <div className="flex min-w-0 flex-1 flex-col sm:min-h-0">
                             <DialogTabs
                                 className="shrink-0 px-6"
