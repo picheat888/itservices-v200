@@ -15,11 +15,12 @@ export function usePageDialogs() {
     const navigate = useNavigate();
     const pushed = (location.state as PageDialogState | null)?.pageDialog ?? [];
 
-    /** Opens a modal by setting `values` in a new history entry. */
-    const open = (values: Record<string, string>) =>
+    /** Opens a modal by setting `values` in a new history entry; `drop` closes another modal in the same step, so Back returns to it. */
+    const open = (values: Record<string, string>, drop: readonly string[] = []) =>
         setParams(
             (current) => {
                 const next = new URLSearchParams(current);
+                drop.forEach((key) => next.delete(key));
                 Object.entries(values).forEach(([key, value]) => next.set(key, value));
                 return next;
             },

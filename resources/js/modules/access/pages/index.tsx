@@ -122,9 +122,7 @@ export default function AccessControlPage() {
     const deptLabel = (r: Located) => localName(r.department ? { name: r.department, name_th: r.department_th } : null, lang);
     const ownerLabel = (r: Located) => localName(r.owner ? { name: r.owner, name_th: r.owner_th } : null, lang);
     const { can } = useAuth();
-    // Granular gates (master access.module opens the page): Overview + each registry's
-    // tab has its own view key; add/edit/delete sit under it — edit also covers
-    // owner/member management.
+    // access.module opens the page; Overview and each registry have a view key, and edit also covers owners and members
     const canOverview = can('access.overview');
     const canView: Record<AccessKind, boolean> = {
         'email-groups': can('access.email_view'),
@@ -154,23 +152,19 @@ export default function AccessControlPage() {
     const [searchParams, setSearchParams] = useSearchParams();
     const [editing, setEditing] = useState<{ kind: AccessKind; row: AnyResource | null } | null>(null);
 
-    // Coerce the URL tab onto one the user may actually see: Overview needs its key,
-    // a registry tab needs its view key; otherwise fall back to the first visible tab.
+    // The URL tab when the reader may see it, else the first visible tab
     const visibleKinds = (['email-groups', 'file-shares', 'social-platforms', 'software'] as AccessKind[]).filter((k) => canView[k]);
     const firstTab: Tab = canOverview ? 'overview' : (visibleKinds[0] ?? 'email-groups');
     const urlTab = readTabParam(searchParams.get('tab'));
     const resolvedTab: Tab = isTab(urlTab) ? urlTab : firstTab;
     const tabAllowed = resolvedTab === 'overview' ? canOverview : canView[resolvedTab];
     const tab: Tab = tabAllowed ? resolvedTab : firstTab;
-    // The manage drawer (?view=<id>) and the create form (?add=1) are URL-driven too; both derive below.
-    // Only a real record id can match a row; Number('abc') is NaN and matched none.
+    // The manage drawer (?view=<id>) and the create form (?add=1) come from the URL; only a real record id opens one
     const viewId = toRecordId(searchParams.get('view'));
     // ?add=1 is a presence flag — the create form's kind comes from the active (?tab) registry.
     const adding = searchParams.get('add') != null && tab !== 'overview';
 
-    // Switch tab — mirror it in the URL (?tab=) and close any open drawer / create form. Each
-    // press is its own history entry (as useTabParam does on the other pages), so Back steps
-    // back through the tabs pressed; pressing the open tab adds nothing.
+    // Each tab press is its own history entry and closes any drawer, form or issues list; pressing the open tab adds nothing
     const setTab = (next: Tab) => {
         setEditing(null);
         if (next === tab && searchParams.get('view') == null && searchParams.get('add') == null) return;
@@ -178,6 +172,7 @@ export default function AccessControlPage() {
             const p = new URLSearchParams(sp);
             p.delete('view');
             p.delete('add');
+            p.delete('issues');
             // Each registry has its own filters; a new tab starts unfiltered on page 1 (rows-per-page stays).
             for (const key of ['page', 'search', 'dept', 'license', 'brand']) p.delete(key);
             if (next === 'overview') {
@@ -189,11 +184,10 @@ export default function AccessControlPage() {
         });
     };
 
-    // Open a resource's manage drawer by (kind, id) — deep-linked as ?tab=<kind>&view=<id>.
-    // The URL is the single source of truth; the drawer content is derived in `members`.
-    // Opening pushes a history entry so Back closes it; from another tab it switches the tab in the same step
+    // A resource's manage drawer opens as ?tab=<kind>&view=<id> in a new history entry that also closes the overview's issues list
     const dialogs = usePageDialogs();
-    const openResource = (kind: AccessKind, id: number) => dialogs.open(kind === tab ? { view: String(id) } : { tab: kind, view: String(id) });
+    const openResource = (kind: AccessKind, id: number) =>
+        dialogs.open(kind === tab ? { view: String(id) } : { tab: kind, view: String(id) }, ['issues']);
 
     // Close the drawer — just drop ?view from the URL (members recomputes to null; no reopen race).
     const closeDrawer = () => dialogs.close(['view']);
@@ -393,8 +387,7 @@ export default function AccessControlPage() {
                   hint: canAdd[kind] ? t(FIRST_EMPTY[kind].hint).replace('{button}', newLabel[kind]) : null,
               };
 
-    // Compose the split size columns for display: null = unspecified (—), 0 = unlimited,
-    // otherwise a thousands-separated value with its unit ("5,000 GB").
+    // Split size columns: null = unspecified (—), 0 = unlimited, else a grouped value with its unit ("5,000 GB")
     const sizeText = (size?: number | null, unit?: string | null) => {
         if (size == null) return null;
         if (size === 0) return t('access_size_unlimited');
@@ -500,8 +493,7 @@ export default function AccessControlPage() {
     const openSocial = (p: SocialPlatform) => openResource('social-platforms', p.id);
     const openSoftware = (s: Software) => openResource('software', s.id);
 
-    // Shared trailing action column: Manage members (Edit now lives in the drawer footer).
-    // Stops propagation so the row-click (open members) doesn't also fire.
+    // Trailing Manage members column; it stops propagation so the row click does not also fire
     const actionsCol = <T extends AnyResource>(open: (r: T) => void): Column<T> => ({
         key: 'actions',
         header: <span className="sr-only">{t('actions')}</span>,

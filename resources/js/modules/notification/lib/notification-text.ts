@@ -184,7 +184,8 @@ export function notificationTarget(n: AppNotification): string {
     if (n.data.type === 'asset_return_requested') return `/assets?tab=inventory&view=${n.data.asset_id}`;
     if (n.data.type === 'asset_recalled') return PROFILE_ASSETS_SEARCH;
     if (n.data.type === 'asset_offboarding') return '/assets?tab=inventory&status=pending_return';
-    if (n.data.type === 'access_offboarding') return '/access';
+    // The leaver's leftovers wait in the issues list on the Access overview
+    if (n.data.type === 'access_offboarding') return '/access?tab=overview&issues=1';
     // The file waits in "ไฟล์ส่งออกของฉัน" on the Report Center
     if (n.data.type === 'report_export' || n.data.type === 'report_schedule') return '/reports';
     // The holiday list of the missing year, in Settings
@@ -197,6 +198,7 @@ export function notificationTarget(n: AppNotification): string {
     if (mod === 'stock') {
         if (n.data.type === 'stock_request') return `/stock?tab=requests&request=${n.data.stock_request_id}`;
         if (n.data.type === 'stock_count') return n.data.stock_count_id ? `/stock?tab=audit&count=${n.data.stock_count_id}` : '/stock?tab=audit';
+        if (n.data.type === 'stock_alert' && n.data.stock_item_id) return `/stock?tab=items&view=${n.data.stock_item_id}`;
         return '/stock?tab=items';
     }
     return `/employees?highlight=${n.data.employee_id}`;

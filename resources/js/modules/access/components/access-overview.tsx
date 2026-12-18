@@ -5,6 +5,7 @@ import { OverviewHeader, useOverviewPeriod, usePeriodWords, useShownPeriod } fro
 import { StatCard } from '@/shared/components/stat-card';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { usePageDialogs } from '@/shared/hooks/use-page-dialogs';
 import { localPair } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { rowDelay } from '@/shared/lib/row-in';
@@ -32,7 +33,7 @@ import {
     UserMinus,
     Users,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAccessSummary, useRevokeGrant } from '../hooks/use-access';
 
 /** Per-channel identity: brand-neutral colour (same hexes the registry NameCell uses) + icon + label key. */
@@ -83,8 +84,7 @@ function StatusRow({
         green: 'text-emerald-700 dark:text-emerald-400',
         ink: 'text-muted-foreground',
     }[tone];
-    // Alert rows (amber/red) get a soft tinted background + a count pill so they
-    // stand out from the all-clear rows; same paddings, so the card height is unchanged.
+    // Alert rows get a soft tint and a count pill; same paddings, so the card height is unchanged
     const isAlert = tone === 'amber' || tone === 'red';
     const rowTint = {
         amber: 'bg-amber-500/[0.05] hover:bg-amber-500/10',
@@ -165,8 +165,7 @@ function IssueSection({
     const toneText = tone === 'red' ? 'text-destructive' : 'text-amber-700 dark:text-amber-400';
     const toneRail = tone === 'red' ? 'border-l-destructive' : 'border-l-amber-500';
     return (
-        // Severity is carried by the rail and the header icon together — one treatment, read
-        // as a unit. The count badge stays neutral: how many is information, not a warning.
+        // Severity rides the rail and the header icon; the count badge stays neutral
         <div className={cn('border-border overflow-clip rounded-lg border border-l-2', toneRail)}>
             <div className={cn(CARD_HEADING, 'border-border/60 flex items-center gap-2 border-b px-3.5 py-2.5')}>
                 <Icon className={cn('h-4 w-4 shrink-0', toneText)} />
@@ -178,9 +177,7 @@ function IssueSection({
                     const meta = CHANNEL[item.kind];
                     const ChannelIcon = meta.icon;
                     return (
-                        // A row is two controls, not one: open the resource, or clear the grant
-                        // here. Nesting the second button inside the first would be invalid, so
-                        // the hover tint moves to the wrapper and both children sit inside it.
+                        // Two sibling buttons (open, clear) under one hover wrapper: a button inside a button is invalid
                         <div
                             key={`${item.kind}-${item.id}-${i}`}
                             className="hover:bg-muted/40 flex w-full items-center gap-1 rounded-md pr-1.5 transition-colors"
@@ -253,6 +250,7 @@ function IssuesDrawer({
     /** Per-registry edit permission — the same gate the revoke endpoint enforces server-side. */
     canEdit: Record<AccessKind, boolean>;
     onClose: () => void;
+    /** Opens a resource's manage drawer; the same step drops ?issues, which closes this drawer. */
     onOpenResource: (kind: AccessKind, id: number) => void;
     t: (k: string) => string;
 }) {
@@ -262,16 +260,7 @@ function IssuesDrawer({
     const confirm = useConfirm();
     const revoke = useRevokeGrant();
     const total = issues.resigned.length + issues.no_owner.length + issues.empty.length;
-    const pick = (kind: AccessKind, id: number) => {
-        onClose();
-        onOpenResource(kind, id);
-    };
-
-    // Clearing a grant is destructive, so it confirms with the person's name first — the same
-    // flow the members drawer uses. The default danger copy is overridden because it is not
-    // true here: nothing is deleted and nothing is permanent — the grant is soft-revoked and
-    // the person can be added back from the resource. The queue stays open afterwards, so a
-    // run of leftovers can be worked down without leaving.
+    // Clearing a grant confirms with the person's name; the grant is only soft-revoked, so the danger copy is overridden and the list stays open
     const askRevoke = (item: AccessIssueItem & { employee?: string | null; membership_id?: number }) =>
         confirm({
             variant: 'danger',
@@ -313,7 +302,7 @@ function IssuesDrawer({
                                 title={t('access_dash_resigned_bad')}
                                 hint=""
                                 items={issues.resigned}
-                                onPick={pick}
+                                onPick={onOpenResource}
                                 onRevoke={askRevoke}
                                 canEdit={canEdit}
                                 t={t}
@@ -324,7 +313,7 @@ function IssuesDrawer({
                                 title={t('access_dash_owners_missing')}
                                 hint={t('access_issue_no_owner_hint')}
                                 items={issues.no_owner}
-                                onPick={pick}
+                                onPick={onOpenResource}
                                 t={t}
                             />
                             <IssueSection
@@ -333,7 +322,7 @@ function IssuesDrawer({
                                 title={t('access_dash_empty_shares')}
                                 hint={t('access_issue_empty_hint')}
                                 items={issues.empty}
-                                onPick={pick}
+                                onPick={onOpenResource}
                                 t={t}
                             />
                         </>
@@ -368,8 +357,11 @@ export function AccessOverview({
     const { data, isLoading, isError, isPlaceholderData, refetch } = useAccessSummary(period);
     const shownPeriod = useShownPeriod(period, isPlaceholderData);
     const periodWords = usePeriodWords();
-    // Whether the governance triage drawer is open (every issue group in one panel).
-    const [issuesOpen, setIssuesOpen] = useState(false);
+    // The triage drawer is held in ?issues=1, so Back closes it and a bell or a link opens it
+    const [searchParams] = useSearchParams();
+    const issuesOpen = searchParams.get('issues') != null;
+    const dialogs = usePageDialogs();
+    const openIssues = () => dialogs.open({ issues: '1' });
 
     const header = <OverviewHeader value={period} onChange={setPeriod} />;
     if (isError && !data) {
@@ -493,7 +485,7 @@ export function AccessOverview({
                                               title={t('access_dash_resigned_bad')}
                                               sub={t('access_dash_resigned_bad_sub')}
                                               value={gov.resigned_holders}
-                                              onClick={() => setIssuesOpen(true)}
+                                              onClick={openIssues}
                                           />
                                       ),
                                   }
@@ -521,7 +513,7 @@ export function AccessOverview({
                                               title={t('access_dash_empty_shares')}
                                               sub={`“${gov.empty_sample ?? ''}” ${t('access_dash_no_access_yet')}`}
                                               value={gov.empty_resources}
-                                              onClick={() => setIssuesOpen(true)}
+                                              onClick={openIssues}
                                           />
                                       ),
                                   }
@@ -562,7 +554,7 @@ export function AccessOverview({
                                               title={t('access_dash_owners_missing')}
                                               sub={t('access_dash_owners_missing_sub')}
                                               value={gov.no_owner}
-                                              onClick={() => setIssuesOpen(true)}
+                                              onClick={openIssues}
                                           />
                                       ),
                                   },
@@ -677,7 +669,7 @@ export function AccessOverview({
                 open={issuesOpen}
                 governance={gov}
                 canEdit={canEdit}
-                onClose={() => setIssuesOpen(false)}
+                onClose={() => dialogs.close(['issues'])}
                 onOpenResource={onOpenResource}
                 t={t}
             />
