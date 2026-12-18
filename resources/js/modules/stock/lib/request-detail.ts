@@ -16,6 +16,23 @@ export function shownRequest<T extends { id: number }>(row: T | null, rowReadAt:
     return row && fresh && fresh.id === row.id && freshReadAt >= rowReadAt ? fresh : row;
 }
 
+/**
+ * The request a detail open on `id` (?request=<id>) shows: the row it opened from, until a fresher read of it lands.
+ * A link, a reload or a bell has no row, so it shows the read alone; null until something of that id is at hand,
+ * so a row or a read of another request never shows under this id.
+ */
+export function requestOnView<T extends { id: number }>(
+    id: number | null,
+    row: T | null,
+    rowReadAt: number,
+    fresh: T | undefined,
+    freshReadAt: number,
+): T | null {
+    if (id === null) return null;
+    const read = fresh?.id === id ? fresh : undefined;
+    return shownRequest(row?.id === id ? row : null, rowReadAt, read, freshReadAt) ?? read ?? null;
+}
+
 export type RequestStepState = 'done' | 'now' | 'wait' | 'closed';
 export type RequestStepKey = 'asked' | 'approve' | 'fulfil';
 

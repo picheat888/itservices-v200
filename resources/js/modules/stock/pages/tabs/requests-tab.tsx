@@ -17,6 +17,7 @@ import { useListParams } from '@/shared/hooks/use-list-params';
 import { useLocalPair } from '@/shared/hooks/use-local-name';
 import { useNewRows } from '@/shared/hooks/use-new-rows';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { usePageDialogs } from '@/shared/hooks/use-page-dialogs';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { followRowOnRemoval, rowSpotOf, type RowSpot } from '@/shared/lib/menu-return-focus';
@@ -24,7 +25,7 @@ import { digitsOnly } from '@/shared/lib/number';
 import { REQUEST_APPROVE_BUTTON } from '@/shared/lib/request-meta';
 import { searchLabel } from '@/shared/lib/search-words';
 import { CARD_HEADING } from '@/shared/lib/surface';
-import { cn } from '@/shared/lib/utils';
+import { cn, toRecordId } from '@/shared/lib/utils';
 import type { IssueResult, StockRequest, StockRequestStatus } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { useConfirm } from '@/shared/ui/confirm-dialog';
@@ -119,11 +120,16 @@ export function RequestsTab({
     const [fulfilDone, setFulfilDone] = useState<{ issue: IssueResult; prevStock: number; at: number } | null>(null);
     const fulfillItem = fulfillItemQuery.data;
     useRefetchOnOpen(fulfillOpen, fulfillItemQuery);
-    // Request detail (board 12): the row it opened from stays shown through the close animation
+    // Request detail (board 12): the open request is in the URL (?request=<id>) so Back closes it and a reload, a link or a bell reopens it
+    const detailId = toRecordId(list.get('request') || null);
+    const dialogs = usePageDialogs();
+    const closeDetail = () => {
+        if (detailId !== null) dialogs.close(['request']);
+    };
+    // The row it opened from shows until the request itself is read
     const [detailReq, setDetailReq] = useState<StockRequest | null>(null);
     // When the row was read: the detail's own copy shows only once read at or after it
     const [detailReadAt, setDetailReadAt] = useState(0);
-    const [detailOpen, setDetailOpen] = useState(false);
 
     // Seed once per request, when its item first loads: greedy allocation (largest warehouse first); a refresh only updates what is shown
     useSeedOnce(fulfillOpen && fulfillReq && fulfillItem ? fulfillReq.id : null, () => {
@@ -232,12 +238,12 @@ export function RequestsTab({
         rememberOrigin();
         setDetailReq(r);
         setDetailReadAt(readAt);
-        setDetailOpen(true);
+        dialogs.open({ request: String(r.id) });
     };
 
     const openFulfil = (r: StockRequest) => {
         rememberOrigin();
-        setDetailOpen(false);
+        closeDetail();
         setFulfillReq(r);
         setFulfilDone(null);
         setFulfillOpen(true);
@@ -250,7 +256,7 @@ export function RequestsTab({
     };
 
     const returnFrom = (requestId: number) => {
-        setDetailOpen(false);
+        closeDetail();
         onReturn?.(requestId, returnFocus);
     };
 
@@ -540,10 +546,10 @@ export function RequestsTab({
             />
 
             <RequestDetailDialog
-                open={detailOpen}
-                onClose={() => setDetailOpen(false)}
-                request={detailReq}
+                requestId={detailId}
+                row={detailReq}
                 readAt={detailReadAt}
+                onClose={closeDetail}
                 requestNo={requestNo}
                 canViewStock={can('view')}
                 onApprove={confirmApprove}

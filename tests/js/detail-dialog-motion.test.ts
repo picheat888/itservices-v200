@@ -23,8 +23,9 @@ test('detail dialogs keep one fixed height and stay centered, so arriving data n
 });
 
 test('request and movement details are 720 high; both count sheets share the fixed 860 focus frame', () => {
-    assert.match(requestDetail, /className=\{cn\(mediumDialogContentClass, detailDialogHeightClass\)\}/);
-    assert.match(movements, /<FormDialogContent className=\{detailDialogHeightClass\}>/);
+    // Only the not-found panel drops the fixed height
+    assert.match(requestDetail, /className=\{cn\(mediumDialogContentClass, detailDialogHeightClass, missing && recordMissingContentClass\)\}/);
+    assert.match(movements, /<FormDialogContent className=\{cn\(detailDialogHeightClass, moveMissing && recordMissingContentClass\)\}>/);
     assert.match(countDone, /cn\(focusDialogContentClass, !shown && pendingFrameClass\(missing\)\)/);
     assert.match(countSheet, /cn\(focusDialogContentClass, !shown && pendingFrameClass\(missing\)\)/);
     assert.doesNotMatch(countDone, /largeDialogContentClass/);

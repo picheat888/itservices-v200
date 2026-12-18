@@ -6,11 +6,14 @@ import { EmptyState } from '@/shared/components/empty-state';
 import { LoadFailedPanel } from '@/shared/components/load-failed';
 import { ModelPhoto } from '@/shared/components/model-photo';
 import { ModelPhotoLightbox, type LightboxPhoto } from '@/shared/components/model-photo-lightbox';
+import { RecordMissing, recordMissingContentClass } from '@/shared/components/record-missing';
 import { ScrollTable } from '@/shared/components/scroll-table';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useLocalPair } from '@/shared/hooks/use-local-name';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { useRecordView } from '@/shared/hooks/use-record-view';
+import { isRecordMissing } from '@/shared/lib/http-errors';
 import { REQUEST_APPROVE_BUTTON } from '@/shared/lib/request-meta';
 import { TABLE_HEAD } from '@/shared/lib/surface';
 import { cn } from '@/shared/lib/utils';
@@ -21,7 +24,9 @@ import {
     Dialog,
     DialogBody,
     DialogContent,
+    DialogDescription,
     DialogFooterBar,
+    DialogTitle,
     focusDialogOnOpen,
     mediumDialogContentClass,
 } from '@/shared/ui/dialog';
@@ -32,7 +37,7 @@ import { issuePdfUrl } from '../api/stockApi';
 import { useRequestTrail, useStockItem, useStockRequest } from '../hooks/use-stock';
 import { LOT_INK } from '../lib/lot-accent';
 import { toPickableLots } from '../lib/lot-pick';
-import { previewLotPicks, REQ_TONE, requestSteps, shownRequest, type RequestStep } from '../lib/request-detail';
+import { previewLotPicks, REQ_TONE, requestOnView, requestSteps, type RequestStep } from '../lib/request-detail';
 import { warehouseLabel } from '../lib/warehouse-label';
 import { LotLink } from './lot-link';
 
@@ -57,12 +62,13 @@ export interface RequestDetailActions {
 }
 
 interface RequestDetailDialogProps extends RequestDetailActions {
-    open: boolean;
-    onClose: () => void;
-    /** The row the dialog opened from; the fresh request replaces it once read. */
-    request: StockRequest | null;
+    /** The request in the URL (?request=<id>); null once closing. */
+    requestId: number | null;
+    /** The row the dialog opened from, if any; the fresh request replaces it once read. */
+    row: StockRequest | null;
     /** When that row was read (ms). */
     readAt: number;
+    onClose: () => void;
     requestNo: (r: StockRequest) => string;
     /** Stock per warehouse and the Lot preview read the item, which needs stock.view. */
     canViewStock: boolean;
@@ -71,30 +77,40 @@ interface RequestDetailDialogProps extends RequestDetailActions {
 }
 
 export function RequestDetailDialog({
-    open,
-    onClose,
-    request,
+    requestId,
+    row,
     readAt,
+    onClose,
     requestNo,
     canViewStock,
     onCloseAutoFocus,
     ...actions
 }: RequestDetailDialogProps) {
     const t = useT();
-    const freshQuery = useStockRequest(request?.id ?? null, open);
-    const r = shownRequest(request, readAt, freshQuery.data, freshQuery.dataUpdatedAt);
+    const open = requestId !== null;
+    const freshQuery = useStockRequest(requestId, open);
+    const live = requestOnView(requestId, row, readAt, freshQuery.data, freshQuery.dataUpdatedAt);
+    // The id resolved to nothing: the request is gone, or not this account's to open
+    const missing = isRecordMissing(freshQuery.error, live !== null);
+    // Last request retained for the exit animation, never rendered under another id
+    const { record: r } = useRecordView(requestId, live);
     const readsStock = !!r && canViewStock && (r.status === 'pending' || r.status === 'approved');
     const itemQuery = useStockItem(readsStock && r ? r.stock_item_id : null, open);
     const trailQuery = useRequestTrail(r?.status === 'fulfilled' ? r.id : null, open);
 
     return (
         <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+            {/* The not-found panel drops the fixed detail height */}
             <DialogContent
-                className={cn(mediumDialogContentClass, detailDialogHeightClass)}
+                className={cn(mediumDialogContentClass, detailDialogHeightClass, missing && recordMissingContentClass)}
                 onOpenAutoFocus={focusDialogOnOpen}
                 onCloseAutoFocus={onCloseAutoFocus}
             >
-                {r && (
+                {missing ? (
+                    <RecordMissing onClose={onClose} />
+                ) : !r ? (
+                    <RequestDetailLoading />
+                ) : (
                     <>
                         <FocusDialogHeader
                             icon={ClipboardList}
@@ -136,6 +152,55 @@ export function RequestDetailDialog({
 }
 
 // Step bar: ขอเบิก → อนุมัติ → จ่ายของ
+/** The detail's own shape while a request opened by a link, a reload or a bell loads: header, step bar, item and facts. */
+function RequestDetailLoading() {
+    const t = useT();
+    return (
+        <div className="flex min-h-0 flex-col" aria-busy="true">
+            <DialogTitle className="sr-only">{t('stock_rq_detail_title')}</DialogTitle>
+            <DialogDescription className="sr-only">{t('loading')}</DialogDescription>
+            {/* Header: icon, eyebrow and request number, status */}
+            <div className="flex items-center gap-3.5 px-6 pt-5 pb-4" aria-hidden>
+                <Skeleton className="h-11 w-11 rounded-xl" />
+                <div className="min-w-0 flex-1 space-y-2">
+                    <Skeleton className="h-2.5 w-24" />
+                    <Skeleton className="h-4 w-40" />
+                </div>
+                <Skeleton className="h-6 w-20 rounded-full" />
+            </div>
+            <div className="border-border/60 flex flex-col gap-4 border-t px-6 py-4" aria-hidden>
+                {/* Step bar */}
+                <div className="grid grid-cols-3 gap-3">
+                    {[0, 1, 2].map((i) => (
+                        <div key={i} className="flex items-start gap-2">
+                            <Skeleton className="h-5 w-5 shrink-0 rounded-full" />
+                            <div className="min-w-0 flex-1 space-y-1.5">
+                                <Skeleton className="h-3.5 w-20" />
+                                <Skeleton className="h-3 w-28" />
+                            </div>
+                        </div>
+                    ))}
+                </div>
+                {/* Item and quantity */}
+                <Skeleton className="h-16 w-full rounded-lg" />
+                {/* Requester, date and reason */}
+                <div className="grid grid-cols-2 gap-x-6 gap-y-3">
+                    {[0, 1].map((i) => (
+                        <div key={i} className="space-y-1.5">
+                            <Skeleton className="h-3 w-16" />
+                            <Skeleton className="h-4 w-32" />
+                        </div>
+                    ))}
+                    <div className="col-span-2 space-y-1.5">
+                        <Skeleton className="h-3 w-16" />
+                        <Skeleton className="h-4 w-3/4" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 function StepBar({ request }: { request: StockRequest }) {
     const t = useT();
     const fmt = useDateFormat();

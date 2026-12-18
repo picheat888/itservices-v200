@@ -195,7 +195,7 @@ export function notificationTarget(n: AppNotification): string {
     if (mod === 'requests') return `/requests?tab=${requestBellTab(n.data.subtype, n.data.request_status)}&view=${n.data.service_request_id}`;
     if (mod === 'contracts') return `/contracts?tab=all&view=${n.data.contract_id}`;
     if (mod === 'stock') {
-        if (n.data.type === 'stock_request') return '/stock?tab=requests';
+        if (n.data.type === 'stock_request') return `/stock?tab=requests&request=${n.data.stock_request_id}`;
         if (n.data.type === 'stock_count') return n.data.stock_count_id ? `/stock?tab=audit&count=${n.data.stock_count_id}` : '/stock?tab=audit';
         return '/stock?tab=items';
     }

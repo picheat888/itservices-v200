@@ -5,6 +5,7 @@ import { DateTimeCell } from '@/shared/components/date-time-cell';
 import { FocusDialogHeader } from '@/shared/components/dialog-header';
 import { LoadFailedPanel } from '@/shared/components/load-failed';
 import { NEW_ROW_CLASS, NewBadge } from '@/shared/components/new-badge';
+import { RecordMissing, recordMissingContentClass } from '@/shared/components/record-missing';
 import { ScrollTable } from '@/shared/components/scroll-table';
 import { SearchableSelect } from '@/shared/components/searchable-select';
 import { StatusBadge } from '@/shared/components/status-badge';
@@ -16,18 +17,29 @@ import { useListParams } from '@/shared/hooks/use-list-params';
 import { useLocalPair } from '@/shared/hooks/use-local-name';
 import { useNewRows } from '@/shared/hooks/use-new-rows';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { usePageDialogs } from '@/shared/hooks/use-page-dialogs';
+import { useRecordView } from '@/shared/hooks/use-record-view';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
+import { isRecordMissing } from '@/shared/lib/http-errors';
 import { searchLabel } from '@/shared/lib/search-words';
-import { cn } from '@/shared/lib/utils';
-import type { StockMovementType } from '@/shared/types';
+import { cn, toRecordId } from '@/shared/lib/utils';
+import type { StockMovement, StockMovementType } from '@/shared/types';
 import { buttonVariants } from '@/shared/ui/button';
-import { detailDialogHeightClass, Dialog, DialogBody, FormDialogContent } from '@/shared/ui/dialog';
+import { detailDialogHeightClass, Dialog, DialogBody, DialogDescription, DialogTitle, FormDialogContent } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
+import { Skeleton } from '@/shared/ui/skeleton';
 import { ArrowRight, Filter, Printer, Search } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { LotCard, LotCardSkeleton } from '../../components/lot-card';
 import { LotsDrawnCard, LotsDrawnSkeleton } from '../../components/lots-drawn-card';
-import { NEW_MOVEMENT_DETAIL, useMovementLots, useMovementSerials, useStockMovements, useStockPrefetch } from '../../hooks/use-stock';
+import {
+    NEW_MOVEMENT_DETAIL,
+    useMovementLots,
+    useMovementSerials,
+    useStockMovement,
+    useStockMovements,
+    useStockPrefetch,
+} from '../../hooks/use-stock';
 import { movementNote } from '../../lib/movement-note';
 import { MV_META, MV_TONE_HEX } from '../shared';
 
@@ -69,9 +81,18 @@ export function MovementsTab() {
         detail: NEW_MOVEMENT_DETAIL,
         waiting: movementsFetching,
     });
-    const [viewMove, setViewMove] = useState<(typeof movements)[number] | null>(null);
-    // Open state is separate from the data so the detail stays mounted during the close animation.
-    const [moveOpen, setMoveOpen] = useState(false);
+    // The open movement is in the URL (?movement=<id>) so Back closes it and a reload or a link reopens it
+    const moveId = toRecordId(list.get('movement') || null);
+    const moveOpen = moveId !== null;
+    const dialogs = usePageDialogs();
+    const closeMove = () => dialogs.close(['movement']);
+    // The row it opened from; with none (a link or a reload) the movement is read by id
+    const [clicked, setClicked] = useState<StockMovement | null>(null);
+    const seed = clicked?.id === moveId ? clicked : undefined;
+    const moveQuery = useStockMovement(moveId, moveOpen && !seed);
+    const moveMissing = isRecordMissing(moveQuery.error, (seed ?? moveQuery.data) !== undefined);
+    // Last movement retained for the exit animation, never rendered under another id
+    const { record: viewMove } = useRecordView(moveId, seed ?? moveQuery.data);
     const prefetch = useStockPrefetch();
     // Serial codes for the movement being viewed (fetched on demand for the detail dialog).
     const moveSerialsQuery = useMovementSerials(viewMove?.id ?? null, moveOpen);
@@ -223,8 +244,8 @@ export function MovementsTab() {
                 rowKey={(m) => m.id}
                 rowClassName={(m) => (newMoves.isNew(m) ? NEW_ROW_CLASS : undefined)}
                 onRowClick={(m) => {
-                    setViewMove(m);
-                    setMoveOpen(true);
+                    setClicked(m);
+                    dialogs.open({ movement: String(m.id) });
                 }}
                 onRowIntent={prefetch.movement}
                 loading={movementsLoading || (movementsFetching && movementsPlaceholder)}
@@ -237,9 +258,14 @@ export function MovementsTab() {
             />
 
             {/* Movement detail — the per-entry audit-log view. */}
-            <Dialog open={moveOpen} onOpenChange={(o) => !o && setMoveOpen(false)}>
-                <FormDialogContent className={detailDialogHeightClass}>
-                    {viewMove &&
+            <Dialog open={moveOpen} onOpenChange={(o) => !o && closeMove()}>
+                {/* The not-found panel drops the fixed detail height */}
+                <FormDialogContent className={cn(detailDialogHeightClass, moveMissing && recordMissingContentClass)}>
+                    {moveMissing ? (
+                        <RecordMissing onClose={closeMove} />
+                    ) : !viewMove ? (
+                        <MovementDetailLoading />
+                    ) : (
                         (() => {
                             const meta = MV_META[viewMove.type];
                             const inbound = ['receive', 'return', 'adjust_up'].includes(viewMove.type);
@@ -436,9 +462,40 @@ export function MovementsTab() {
                                     </DialogBody>
                                 </>
                             );
-                        })()}
+                        })()
+                    )}
                 </FormDialogContent>
             </Dialog>
+        </div>
+    );
+}
+
+/** The detail's own shape while a movement opened by a link or a reload loads: header, item and quantity, then its facts. */
+function MovementDetailLoading() {
+    const t = useT();
+    return (
+        <div className="flex min-h-0 flex-col" aria-busy="true">
+            <DialogTitle className="sr-only">{t('stock_movements_tab')}</DialogTitle>
+            <DialogDescription className="sr-only">{t('loading')}</DialogDescription>
+            {/* Header: icon, document number and type, date */}
+            <div className="flex items-center gap-3.5 px-6 pt-5 pb-4" aria-hidden>
+                <Skeleton className="h-11 w-11 rounded-xl" />
+                <div className="min-w-0 flex-1 space-y-2">
+                    <Skeleton className="h-2.5 w-24" />
+                    <Skeleton className="h-4 w-32" />
+                </div>
+                <Skeleton className="h-3 w-24" />
+            </div>
+            <div className="border-border/60 flex flex-col gap-6 border-t px-6 py-5" aria-hidden>
+                {/* Item and signed quantity */}
+                <Skeleton className="h-16 w-full rounded-xl" />
+                {[0, 1, 2].map((i) => (
+                    <div key={i} className="space-y-1.5">
+                        <Skeleton className="h-3 w-20" />
+                        <Skeleton className="h-4 w-48" />
+                    </div>
+                ))}
+            </div>
         </div>
     );
 }

@@ -108,6 +108,15 @@ export const useStockMovements = (params: { type?: string; search?: string; page
         ...FRESH_VIEW,
     });
 
+/** One movement, for a detail opened by a link or a reload (?movement=<id>) with no row to start from. */
+export const useStockMovement = (id: number | null, enabled = true) =>
+    useQuery({
+        queryKey: NEW_MOVEMENT_DETAIL.key(id ?? 0),
+        queryFn: () => stockMovementApi.get(id as number),
+        enabled: id !== null && enabled,
+        ...FRESH_VIEW,
+    });
+
 /** Serial codes tied to a single movement (for the movement detail dialog). */
 export const useMovementSerials = (id: number | null, enabled = true) =>
     useQuery({
