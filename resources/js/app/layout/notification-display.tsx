@@ -165,9 +165,12 @@ export function notificationMessage(n: AppNotification, t: Translate): string {
     return notificationMessageIn(n, t, useUiStore.getState().lang);
 }
 
-/** Opens a notification's target: a path navigates, a `?…` target opens its dialog over the current page. */
-export function openNotificationTarget(navigate: NavigateFunction, n: AppNotification, currentSearch: string): void {
-    const resolved = resolveNotificationTarget(notificationTarget(n), currentSearch);
+/**
+ * Opens a notification's target: a path navigates; a `?…` target, or a record on the page already open, opens its
+ * dialog over the current page (its tab and filters kept), so closing the dialog steps Back to where the reader was.
+ */
+export function openNotificationTarget(navigate: NavigateFunction, n: AppNotification, currentSearch: string, currentPath: string): void {
+    const resolved = resolveNotificationTarget(notificationTarget(n), currentSearch, currentPath);
     if (typeof resolved === 'string') guardNavigation(resolved, () => navigate(resolved));
-    else navigate(resolved, { state: dialogPushedState() });
+    else guardNavigation(`${currentPath}${resolved.search}`, () => navigate(resolved, { state: dialogPushedState() }));
 }

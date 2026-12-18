@@ -287,7 +287,7 @@ export function useNotificationToasts(openChangePassword: () => void): void {
                         if (n.data.type === 'password_expiring') {
                             openChangePasswordRef.current();
                         } else {
-                            openNotificationTarget(navigateRef.current, n, searchRef.current);
+                            openNotificationTarget(navigateRef.current, n, searchRef.current, pathnameRef.current);
                         }
                     },
                 });

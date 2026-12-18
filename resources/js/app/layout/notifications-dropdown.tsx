@@ -236,7 +236,7 @@ export function NotificationsDropdown({
             onChangePassword();
             close(false);
         } else {
-            openNotificationTarget(navigate, n, location.search);
+            openNotificationTarget(navigate, n, location.search, location.pathname);
             close(true);
         }
     };

@@ -23,14 +23,28 @@ export function dialogCloseParams(params: URLSearchParams, companions: readonly 
     return next;
 }
 
-/** A notification target to navigate to: a `?…` target opens over the current page minus its own modal, a path passes through. */
-export function resolveNotificationTarget(target: string, currentSearch: string): string | { search: string } {
-    if (!target.startsWith('?')) {
-        return target;
+/**
+ * A notification target to navigate to. A `?…` target opens over the current page minus its own modal. A path to the
+ * page already open that opens a record (view / add / edit) does the same, so the reader keeps their tab, search and
+ * page; unless it names another tab, which then opens fresh. Any other path passes through.
+ */
+export function resolveNotificationTarget(target: string, currentSearch: string, currentPath = ''): string | { search: string } {
+    if (target.startsWith('?')) {
+        return overCurrentPage(target, currentSearch);
     }
+    const [path, query = ''] = target.split('?', 2);
+    const wanted = new URLSearchParams(query);
+    const opensRecord = PAGE_DIALOG_PARAMS.some((key) => wanted.has(key));
+    const tab = wanted.get('tab');
+    const keepsTab = tab === null || tab === new URLSearchParams(currentSearch).get('tab');
+    return path === currentPath && opensRecord && keepsTab ? overCurrentPage(query, currentSearch) : target;
+}
+
+/** The current page's query minus its own modal, with the target's params set over it. */
+function overCurrentPage(targetQuery: string, currentSearch: string): { search: string } {
     const pageSearch = new URLSearchParams(currentSearch);
     PAGE_DIALOG_PARAMS.forEach((key) => pageSearch.delete(key));
-    return { search: mergeDialogSearch(pageSearch.toString(), Object.fromEntries(new URLSearchParams(target))) };
+    return { search: mergeDialogSearch(pageSearch.toString(), Object.fromEntries(new URLSearchParams(targetQuery))) };
 }
 
 /** Closing a page modal: step Back when this history entry was pushed to open only `keys`, else drop them in place. */
