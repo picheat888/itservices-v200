@@ -17,9 +17,10 @@ test('a bell for the IT step opens under "Waiting for IT"', () => {
     assert.equal(requestBellTab('waiting', 'approved'), 'queue');
 });
 
-test('a stalled bell sent before it carried a status opens under "Waiting for me"', () => {
-    assert.equal(requestBellTab('stalled', undefined), 'approvals');
-    assert.equal(requestBellTab('stalled', null), 'approvals');
+test('a step bell sent before it carried a status opens the whole list, which always holds the request', () => {
+    assert.equal(requestBellTab('stalled', undefined), 'all');
+    assert.equal(requestBellTab('stalled', null), 'all');
+    assert.equal(requestBellTab('waiting', undefined), 'all');
 });
 
 test('news for the requester, a cancellation and a stuck request open the whole list', () => {
