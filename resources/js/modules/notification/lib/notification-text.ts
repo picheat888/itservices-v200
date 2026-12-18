@@ -65,8 +65,11 @@ export function notificationTitle(n: AppNotification, t: Translate, lang: Lang):
     // Nothing to name but the reader's own account
     if (n.data.type === 'password_expiring') return t('notif_password_title');
     if (n.data.type === 'sla_holidays') return t('notif_sla_holidays_title').replaceAll('{year}', () => String(n.data.year ?? ''));
-    // Named by the report, as the Report Center lists it (rep_<stem>_title)
-    if (n.data.type === 'report_export' || n.data.type === 'report_schedule') return t(`rep_${(n.data.report_key ?? '').replace('.', '_')}_title`);
+    // Named by the report, as the Report Center lists it (rep_<stem>_title), inside the report heading
+    if (n.data.type === 'report_export' || n.data.type === 'report_schedule') {
+        const report = t(`rep_${(n.data.report_key ?? '').replace('.', '_')}_title`);
+        return t('notif_report_title').replaceAll('{report}', () => report);
+    }
     return `${n.data.employee_name} (${n.data.employee_code})`;
 }
 
