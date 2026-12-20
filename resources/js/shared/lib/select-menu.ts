@@ -7,6 +7,29 @@ export function menuMinWidth(triggerWidth: number, reloading: boolean): number {
     return reloading ? Math.max(triggerWidth, RELOAD_MENU_MIN_PX) : triggerWidth;
 }
 
+/** Where the open menu sits: `top` when it drops down, `bottom` when it opens upward, in the coordinates of the box it portals into. */
+export type MenuCoords = { left: number; width: number; top?: number; bottom?: number };
+
+/** Space between the trigger and the menu. */
+const MENU_GAP = 4;
+
+/**
+ * The menu's spot against its trigger, measured from the box it portals into:
+ * the dialog box inside a dialog, or the window (`{ left: 0, top: 0, bottom: innerHeight }`) on a page.
+ */
+export function menuCoords(
+    trigger: { left: number; top: number; bottom: number; width: number },
+    box: { left: number; top: number; bottom: number },
+    up: boolean,
+): MenuCoords {
+    return {
+        left: trigger.left - box.left,
+        width: trigger.width,
+        top: up ? undefined : trigger.bottom - box.top + MENU_GAP,
+        bottom: up ? box.bottom - trigger.top + MENU_GAP : undefined,
+    };
+}
+
 /** Whether the search box takes focus on open; on a touch screen it never does, so the keyboard stays down until the search box is tapped. */
 export function searchGetsFocus(s: { coarsePointer: boolean; isAsync: boolean; optionCount: number }): boolean {
     return !s.coarsePointer;

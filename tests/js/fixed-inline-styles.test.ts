@@ -7,10 +7,11 @@ import { test } from 'node:test';
 const root = join(import.meta.dirname, '../../resources/js');
 const read = (file: string) => readFileSync(join(root, file), 'utf8');
 
-test('dialog-portal menu of SearchableSelect uses classes for its fixed box', () => {
+test('the portaled menu of SearchableSelect uses classes for its fixed box', () => {
     const src = read('shared/components/searchable-select.tsx');
-    assert.doesNotMatch(src, /position: 'absolute'|maxWidth: 320|width: 'max-content'|zIndex: 50/);
-    assert.equal(src.match(/absolute z-50 w-max max-w-\[320px\]/g)?.length, 2);
+    assert.doesNotMatch(src, /position: 'absolute'|position: 'fixed'|maxWidth: 320|width: 'max-content'|zIndex:/);
+    assert.equal(src.match(/w-max max-w-\[320px\]/g)?.length, 1);
+    assert.match(src, /dialogEl \? 'absolute z-50' : 'fixed z-\[9999\]'/);
     assert.match(src, /left: coords\.left/);
 });
 

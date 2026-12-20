@@ -4,7 +4,7 @@ import { UserAvatar } from '@/shared/components/user-avatar';
 import { usePresence } from '@/shared/hooks/use-presence';
 import type { SelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { matchesAllWords, searchLabel } from '@/shared/lib/search-words';
-import { firstEnabled, menuMinWidth, searchGetsFocus, stepActive } from '@/shared/lib/select-menu';
+import { firstEnabled, menuCoords, menuMinWidth, searchGetsFocus, stepActive, type MenuCoords } from '@/shared/lib/select-menu';
 import { isRemovedValue, menuBody, nextActiveIndex, tabLeavesMenu } from '@/shared/lib/select-refresh';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
@@ -118,14 +118,12 @@ export function SearchableSelect({
     const [keyboardNav, setKeyboardNav] = useState(false);
     // Off for a short list on a touch screen, so opening it doesn't raise the on-screen keyboard
     const [focusSearch, setFocusSearch] = useState(true);
-    // Open upward when the trigger sits too close to the bottom.
-    const [dropUp, setDropUp] = useState(false);
     // Option-list max height, capped to the room available so the menu is never clipped.
     const [listMaxH, setListMaxH] = useState<number>(LIST_MAX);
     const [rowsMaxH, setRowsMaxH] = useState<number | null>(null);
-    // Inside a dialog the menu portals into the dialog content; outside it stays inline
+    // The menu portals into the dialog content inside a dialog, else to <body>, so no card or scroll box clips it
     const [dialogEl, setDialogEl] = useState<HTMLElement | null>(null);
-    const [coords, setCoords] = useState<{ left: number; width: number; top?: number; bottom?: number }>({ left: 0, width: 0 });
+    const [coords, setCoords] = useState<MenuCoords>({ left: 0, width: 0 });
     const ref = useRef<HTMLDivElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
@@ -252,7 +250,7 @@ export function SearchableSelect({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeIndex, keyboardNav, open]);
 
-    // Measure the trigger, pick drop direction and portal target (coords relative to the dialog box inside one)
+    // Measure the trigger, pick drop direction and portal target (coords relative to the dialog box, or the window)
     const place = () => {
         const el = ref.current;
         if (!el) {
@@ -275,16 +273,8 @@ export function SearchableSelect({
         // Cap the list to the room in the chosen direction so it never spills past the dialog/footer.
         const room = (up ? spaceAbove : spaceBelow) - LIST_CHROME - 8;
         setListMaxH(Math.max(120, Math.min(LIST_MAX, room)));
-        setDropUp(up);
         setDialogEl(dlg);
-        if (dlg && c) {
-            setCoords({
-                left: rect.left - c.left,
-                width: rect.width,
-                top: up ? undefined : rect.bottom - c.top + 4,
-                bottom: up ? c.bottom - rect.top + 4 : undefined,
-            });
-        }
+        setCoords(menuCoords(rect, c ?? { left: 0, top: 0, bottom: window.innerHeight }, up));
     };
 
     // Decide the open direction / placement at click time.
@@ -311,9 +301,9 @@ export function SearchableSelect({
         }
     }, [open, focusSearch]);
 
-    // Keep the portaled menu glued to the trigger while the dialog body scrolls or the window resizes.
+    // Keep the portaled menu glued to the trigger while the page or dialog body scrolls or the window resizes.
     useEffect(() => {
-        if (!open || !dialogEl) {
+        if (!open) {
             return;
         }
         const onScroll = (e: Event) => {
@@ -330,7 +320,7 @@ export function SearchableSelect({
             window.removeEventListener('resize', place);
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [open, dialogEl]);
+    }, [open]);
 
     const choose = (option: SearchOption) => {
         if (option.disabled || disabled) {
@@ -605,45 +595,30 @@ export function SearchableSelect({
                     </button>
                 )}
                 {mounted &&
-                    (dialogEl ? (
-                        // Portaled into the dialog content: escapes the body's overflow clip, stays in Radix's layer
-                        createPortal(
-                            <div
-                                ref={menuRef}
-                                tabIndex={-1}
-                                onKeyDown={onMenuKeyDown}
-                                style={{
-                                    left: coords.left,
-                                    // Trigger width is a floor, so a narrow column doesn't cut option labels
-                                    minWidth: menuMinWidth(coords.width, reloading),
-                                    top: coords.top,
-                                    bottom: coords.bottom,
-                                }}
-                                className={cn(
-                                    'border-border bg-popover absolute z-50 w-max max-w-[320px] overflow-hidden rounded-md border shadow-md outline-none',
-                                    coords.bottom !== undefined ? 'origin-bottom' : 'origin-top',
-                                    closing ? 'motion-pop-out' : 'motion-pop-in',
-                                )}
-                            >
-                                {menu}
-                            </div>,
-                            dialogEl,
-                        )
-                    ) : (
+                    // In a dialog it stays inside Radix's layer; on a page it floats over the card like FilterPopover
+                    createPortal(
                         <div
                             ref={menuRef}
                             tabIndex={-1}
                             onKeyDown={onMenuKeyDown}
+                            style={{
+                                left: coords.left,
+                                // Trigger width is a floor, so a narrow column doesn't cut option labels
+                                minWidth: menuMinWidth(coords.width, reloading),
+                                top: coords.top,
+                                bottom: coords.bottom,
+                            }}
                             className={cn(
-                                'border-border bg-popover absolute z-50 w-max max-w-[320px] overflow-hidden rounded-md border shadow-md outline-none',
-                                reloading ? 'min-w-[max(100%,18rem)]' : 'min-w-full',
-                                dropUp ? 'bottom-full mb-1 origin-bottom' : 'top-full mt-1 origin-top',
+                                'border-border bg-popover w-max max-w-[320px] overflow-hidden rounded-md border shadow-md outline-none',
+                                dialogEl ? 'absolute z-50' : 'fixed z-[9999]',
+                                coords.bottom !== undefined ? 'origin-bottom' : 'origin-top',
                                 closing ? 'motion-pop-out' : 'motion-pop-in',
                             )}
                         >
                             {menu}
-                        </div>
-                    ))}
+                        </div>,
+                        dialogEl ?? document.body,
+                    )}
             </div>
             {showRemovedNote && (
                 <p id={removedNoteId} className="mt-1.5 flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
