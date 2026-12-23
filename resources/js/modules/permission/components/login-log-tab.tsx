@@ -1,6 +1,7 @@
 // Login tab: the server-paged sign-in log on the shared DataTable, with an event filter and a date range.
 import { useT } from '@/lang';
 import { deviceLine, loginEventWords, type LoginEventRow } from '@/modules/auth';
+import { ClearFiltersButton } from '@/shared/components/clear-filters-button';
 import { DataTable, type Column } from '@/shared/components/data-table';
 import { LoadFailed } from '@/shared/components/load-failed';
 import { SearchableSelect } from '@/shared/components/searchable-select';
@@ -13,7 +14,6 @@ import { localName } from '@/shared/lib/local-name';
 import { cn } from '@/shared/lib/utils';
 import { DateRangeInput } from '@/shared/ui/date-range-input';
 import { useUiStore } from '@/stores/ui';
-import { X } from 'lucide-react';
 import { useLoginEvents } from '../hooks/use-permissions';
 import { LOGIN_EVENT_FILTERS, readLoginEvent, readLoginRange } from '../lib/login-log-params';
 
@@ -179,16 +179,7 @@ export function LoginLogTab() {
                                 className={cn('min-w-44', range && RANGE_ACTIVE)}
                             />
                         </div>
-                        {hasFilter && (
-                            <button
-                                type="button"
-                                onClick={clearFilters}
-                                className="border-border text-muted-foreground hover:bg-accent hover:text-foreground inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors"
-                            >
-                                <X className="h-3 w-3" />
-                                {t('reset_filters')}
-                            </button>
-                        )}
+                        <ClearFiltersButton active={hasFilter} onClear={clearFilters} />
                     </>
                 }
                 emptyState={failed ? <LoadFailed onRetry={() => void refetch()} /> : undefined}

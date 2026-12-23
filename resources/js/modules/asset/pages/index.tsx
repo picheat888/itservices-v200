@@ -1,6 +1,7 @@
 import { useT } from '@/lang';
 import { useAuth } from '@/modules/auth';
 import { useCategories, useWarehouses } from '@/modules/settings';
+import { ClearFiltersButton } from '@/shared/components/clear-filters-button';
 import { DataTable, PAGE_SIZES, type Column } from '@/shared/components/data-table';
 import { DateTimeCell } from '@/shared/components/date-time-cell';
 import { EmptyState } from '@/shared/components/empty-state';
@@ -1073,16 +1074,7 @@ export default function AssetsPage() {
                                     </div>
                                 )}
                             </FilterPopover>
-                            {hasActiveFilters && (
-                                <button
-                                    type="button"
-                                    onClick={clearFilters}
-                                    className="border-border text-muted-foreground hover:bg-accent hover:text-foreground inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors"
-                                >
-                                    <X className="h-3 w-3" />
-                                    {t('reset_filters')}
-                                </button>
-                            )}
+                            <ClearFiltersButton active={hasActiveFilters} onClear={clearFilters} />
                         </div>
 
                         {activeChips.length > 0 && (

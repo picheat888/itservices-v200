@@ -2,6 +2,7 @@ import { useT } from '@/lang';
 import { useAuth } from '@/modules/auth';
 import { useCategories, useCurrency, useWarehouses } from '@/modules/settings';
 import { AlertButton, type AlertTone } from '@/shared/components/alert-button';
+import { ClearFiltersButton } from '@/shared/components/clear-filters-button';
 import { Column, DataTable } from '@/shared/components/data-table';
 import { DisabledReason } from '@/shared/components/disabled-reason';
 import { FilterPopover } from '@/shared/components/filter-popover';
@@ -743,16 +744,7 @@ export default function StockPage() {
                                         </div>
                                     )}
                                 </FilterPopover>
-                                {activeItemFilterCount > 0 && (
-                                    <button
-                                        type="button"
-                                        onClick={resetItemFilters}
-                                        className="border-border text-muted-foreground hover:bg-accent hover:text-foreground inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors"
-                                    >
-                                        <X className="h-3 w-3" aria-hidden />
-                                        {t('reset_filters')}
-                                    </button>
-                                )}
+                                <ClearFiltersButton active={activeItemFilterCount > 0} onClear={resetItemFilters} />
                                 {/* Below lg the actions take their own row: movements left, New SKU at the right edge */}
                                 <div className="ml-auto flex flex-wrap items-center gap-2 max-lg:w-full">
                                     {can('receive') && (

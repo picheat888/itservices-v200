@@ -1,9 +1,11 @@
 import { useT } from '@/lang';
 import { ClearFiltersButton } from '@/shared/components/clear-filters-button';
 import { Column, DataTable } from '@/shared/components/data-table';
+import { FilterPopover } from '@/shared/components/filter-popover';
 import { LoadFailed } from '@/shared/components/load-failed';
 import { NEW_ROW_CLASS, NewBadge } from '@/shared/components/new-badge';
 import { SearchableSelect } from '@/shared/components/searchable-select';
+import { ToneDot } from '@/shared/components/status-badge';
 import { useListParams } from '@/shared/hooks/use-list-params';
 import { useNewRows } from '@/shared/hooks/use-new-rows';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
@@ -13,10 +15,9 @@ import { cn } from '@/shared/lib/utils';
 import type { Section } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { useConfirm } from '@/shared/ui/confirm-dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { useUiStore } from '@/stores/ui';
-import { ArrowUpDown, Plus, SquarePen, Trash2, Users } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ArrowUpDown, Building2, Plus, SquarePen, Trash2, Users } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
 import { useDepartments } from '../hooks/use-departments';
 import { useSectionMutations, useSections } from '../hooks/use-sections';
 import { blockedMembersLine, memberWords } from '../lib/member-counts';
@@ -26,6 +27,7 @@ import { SectionModal } from './section-modal';
 const SORT_KEYS = ['dept', 'name', 'members', 'code'] as const;
 type SortKey = (typeof SORT_KEYS)[number];
 const DEFAULT_SORT: SortKey = 'dept';
+const SORT_LABEL = { dept: 'department', name: 'order_name', members: 'section_members', code: 'section_code' } as const;
 const isSortKey = (v: string): v is SortKey => (SORT_KEYS as readonly string[]).includes(v);
 
 // Icon-only row action buttons
@@ -54,6 +56,9 @@ export function SectionsTab({ canAdd, canEdit, canDelete }: { canAdd: boolean; c
     const sort: SortKey = isSortKey(sortParam) ? sortParam : DEFAULT_SORT;
     const setDeptFilter = (value: string) => list.setFilter('dept', value);
     const setSort = (value: SortKey) => list.setFilter('sort', value === DEFAULT_SORT ? '' : value);
+    const activeFilterCount = (deptFilter ? 1 : 0) + (sort !== DEFAULT_SORT ? 1 : 0);
+    const deptFieldId = useId();
+    const sortFieldId = useId();
     const clearFilters = () => list.setParams({ dept: null, sort: null, page: null });
     // A section the user just added stays on top for a minute, whatever the department filter
     const newSections = useNewRows({ scope: 'sections', rows: sections, rowKey: (s) => s.id, view: list.view('dept', 'sort') });
@@ -65,7 +70,7 @@ export function SectionsTab({ canAdd, canEdit, canDelete }: { canAdd: boolean; c
 
     const deptOptions = useMemo(
         () => [
-            { value: '', label: t('all_departments'), search: t('all_departments') },
+            { value: '', label: t('all_departments'), search: t('all_departments'), icon: <ToneDot tone="gray" /> },
             ...departments.map((d) => ({
                 value: String(d.id),
                 label: localName(d, lang),
@@ -203,40 +208,47 @@ export function SectionsTab({ canAdd, canEdit, canDelete }: { canAdd: boolean; c
                 paging={list.table.paging}
                 filters={
                     <>
-                        {/* Filter by department */}
-                        <div className="w-44">
-                            <SearchableSelect
-                                value={deptFilter}
-                                onChange={setDeptFilter}
-                                options={deptOptions}
-                                placeholder={t('all_departments')}
-                                refresh={refreshDepartments}
-                            />
-                        </div>
-                        {/* Order by */}
-                        <Select value={sort} onValueChange={(v) => setSort(v as SortKey)}>
-                            <SelectTrigger className="w-52">
-                                <div className="flex min-w-0 flex-1 items-center gap-2">
-                                    <ArrowUpDown className="text-muted-foreground h-4 w-4 shrink-0" />
-                                    <SelectValue />
+                        <FilterPopover count={activeFilterCount} width={460} onClear={clearFilters} resultCount={view.length}>
+                            {() => (
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label
+                                            htmlFor={deptFieldId}
+                                            className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium"
+                                        >
+                                            <Building2 className="h-3.5 w-3.5" />
+                                            {t('department')}
+                                        </label>
+                                        <SearchableSelect
+                                            id={deptFieldId}
+                                            refresh={refreshDepartments}
+                                            active={deptFilter !== ''}
+                                            value={deptFilter}
+                                            onChange={setDeptFilter}
+                                            options={deptOptions}
+                                            placeholder={t('all_departments')}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label
+                                            htmlFor={sortFieldId}
+                                            className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium"
+                                        >
+                                            <ArrowUpDown className="h-3.5 w-3.5" />
+                                            {t('order_by')}
+                                        </label>
+                                        <SearchableSelect
+                                            id={sortFieldId}
+                                            active={sort !== DEFAULT_SORT}
+                                            value={sort}
+                                            onChange={(v) => setSort(v as SortKey)}
+                                            options={SORT_KEYS.map((key) => ({ value: key, label: t(SORT_LABEL[key]), search: t(SORT_LABEL[key]) }))}
+                                        />
+                                    </div>
                                 </div>
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="code">
-                                    {t('order_by')}: {t('section_code')}
-                                </SelectItem>
-                                <SelectItem value="dept">
-                                    {t('order_by')}: {t('department')}
-                                </SelectItem>
-                                <SelectItem value="name">
-                                    {t('order_by')}: {t('order_name')}
-                                </SelectItem>
-                                <SelectItem value="members">
-                                    {t('order_by')}: {t('section_members')}
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <ClearFiltersButton active={deptFilter !== '' || sort !== DEFAULT_SORT} onClear={clearFilters} />
+                            )}
+                        </FilterPopover>
+                        <ClearFiltersButton active={activeFilterCount > 0} onClear={clearFilters} />
                     </>
                 }
                 actions={

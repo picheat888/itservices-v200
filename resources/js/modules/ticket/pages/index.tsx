@@ -1,5 +1,6 @@
 import { useT } from '@/lang';
 import { useAuth } from '@/modules/auth';
+import { ClearFiltersButton } from '@/shared/components/clear-filters-button';
 import { Column, DataTable } from '@/shared/components/data-table';
 import { DateTimeCell } from '@/shared/components/date-time-cell';
 import { EmptyState, type EmptyStateProps } from '@/shared/components/empty-state';
@@ -36,7 +37,7 @@ import { Card } from '@/shared/ui/card';
 import { Input } from '@/shared/ui/input';
 import { useUiStore } from '@/stores/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUpDown, ChevronRight, CircleDot, Flag, Gauge, History, LayoutGrid, Plus, Search, Tag, X } from 'lucide-react';
+import { ArrowUpDown, ChevronRight, CircleDot, Flag, Gauge, History, LayoutGrid, Plus, Search, Tag } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ticketApi } from '../api/ticketApi';
@@ -721,16 +722,7 @@ export default function TicketsPage() {
                                     </div>
                                 )}
                             </FilterPopover>
-                            {activeFilterCount > 0 && (
-                                <button
-                                    type="button"
-                                    onClick={resetFilters}
-                                    className="border-border text-muted-foreground hover:bg-accent hover:text-foreground inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors"
-                                >
-                                    <X className="h-3 w-3" />
-                                    {t('reset_filters')}
-                                </button>
-                            )}
+                            <ClearFiltersButton active={activeFilterCount > 0} onClear={resetFilters} />
                         </div>
 
                         <DataTable

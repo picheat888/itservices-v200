@@ -1,14 +1,16 @@
 import { useT } from '@/lang';
 import { useCurrency } from '@/modules/settings';
+import { ClearFiltersButton } from '@/shared/components/clear-filters-button';
 import { Column, DataTable } from '@/shared/components/data-table';
 import { DateTimeCell } from '@/shared/components/date-time-cell';
 import { FocusDialogHeader } from '@/shared/components/dialog-header';
+import { FilterPopover } from '@/shared/components/filter-popover';
 import { LoadFailedPanel } from '@/shared/components/load-failed';
 import { NEW_ROW_CLASS, NewBadge } from '@/shared/components/new-badge';
 import { RecordMissing, recordMissingContentClass } from '@/shared/components/record-missing';
 import { ScrollTable } from '@/shared/components/scroll-table';
 import { SearchableSelect } from '@/shared/components/searchable-select';
-import { StatusBadge } from '@/shared/components/status-badge';
+import { StatusBadge, ToneDot } from '@/shared/components/status-badge';
 import { TruncText } from '@/shared/components/trunc-text';
 import { useDateColumnWidth } from '@/shared/hooks/use-date-column-width';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
@@ -28,7 +30,7 @@ import { buttonVariants } from '@/shared/ui/button';
 import { detailDialogHeightClass, Dialog, DialogBody, DialogDescription, DialogTitle, FormDialogContent } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { ArrowRight, Filter, Printer, Search } from 'lucide-react';
+import { ArrowRight, Printer, Search, Tag } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { LotCard, LotCardSkeleton } from '../../components/lot-card';
 import { LotsDrawnCard, LotsDrawnSkeleton } from '../../components/lots-drawn-card';
@@ -63,6 +65,7 @@ export function MovementsTab() {
     const typeParam = list.get('type');
     const type = MOVEMENT_TYPES.includes(typeParam as StockMovementType) ? typeParam : 'all';
     const setType = (value: string) => list.setFilter('type', value === 'all' ? '' : value);
+    const clearFilters = () => setType('all');
     // Search lives in ?search; the list asks the server once typing pauses.
     const search = list.get('search');
     const sentSearch = useDebouncedSearch(search);
@@ -214,28 +217,31 @@ export function MovementsTab() {
                         className="pl-9 text-ellipsis"
                     />
                 </div>
-                {/* Inline type filter: icon + label + dropdown (no popover). */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                    <Filter className="text-muted-foreground h-3.5 w-3.5 shrink-0" aria-hidden />
-                    <label htmlFor={typeFilterId} className="text-muted-foreground shrink-0 text-sm font-medium">
-                        {t('stock_mv_type')}
-                    </label>
-                    <div className="w-44">
-                        <SearchableSelect
-                            id={typeFilterId}
-                            value={type}
-                            onChange={setType}
-                            options={[
-                                { value: 'all', label: t('stock_all_types'), search: t('stock_all_types') },
-                                ...MOVEMENT_TYPES.map((k) => ({
-                                    value: k,
-                                    label: t(`stock_mv_${k}` as Parameters<typeof t>[0]),
-                                    search: t(`stock_mv_${k}` as Parameters<typeof t>[0]),
-                                })),
-                            ]}
-                        />
-                    </div>
-                </div>
+                <FilterPopover count={type !== 'all' ? 1 : 0} onClear={clearFilters} resultCount={movementsPage?.meta.total}>
+                    {() => (
+                        <div>
+                            <label htmlFor={typeFilterId} className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium">
+                                <Tag className="h-3.5 w-3.5" aria-hidden />
+                                {t('stock_mv_type')}
+                            </label>
+                            <SearchableSelect
+                                id={typeFilterId}
+                                active={type !== 'all'}
+                                value={type}
+                                onChange={setType}
+                                options={[
+                                    { value: 'all', label: t('stock_all_types'), search: t('stock_all_types'), icon: <ToneDot tone="gray" /> },
+                                    ...MOVEMENT_TYPES.map((k) => ({
+                                        value: k,
+                                        label: t(`stock_mv_${k}` as Parameters<typeof t>[0]),
+                                        search: t(`stock_mv_${k}` as Parameters<typeof t>[0]),
+                                    })),
+                                ]}
+                            />
+                        </div>
+                    )}
+                </FilterPopover>
+                <ClearFiltersButton active={type !== 'all'} onClear={clearFilters} />
             </div>
             <DataTable
                 columns={columns}

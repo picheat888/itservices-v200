@@ -2,6 +2,7 @@ import { useT } from '@/lang';
 import { useAuth } from '@/modules/auth';
 import { useCurrency } from '@/modules/settings';
 import { AlertButton } from '@/shared/components/alert-button';
+import { ClearFiltersButton } from '@/shared/components/clear-filters-button';
 import { DataTable, type Column } from '@/shared/components/data-table';
 import { EmptyState } from '@/shared/components/empty-state';
 import { FilterPopover } from '@/shared/components/filter-popover';
@@ -52,7 +53,6 @@ import {
     Plus,
     Search,
     TrendingUp,
-    X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -459,16 +459,7 @@ export default function ContractsPage() {
                                     );
                                 }}
                             </FilterPopover>
-                            {hasActiveFilters && (
-                                <button
-                                    type="button"
-                                    onClick={clearFilters}
-                                    className="border-border text-muted-foreground hover:bg-accent hover:text-foreground inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors"
-                                >
-                                    <X className="h-3 w-3" />
-                                    {t('reset_filters')}
-                                </button>
-                            )}
+                            <ClearFiltersButton active={hasActiveFilters} onClear={clearFilters} />
                         </div>
 
                         <DataTable

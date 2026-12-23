@@ -1,10 +1,12 @@
 import { useT } from '@/lang';
+import { ClearFiltersButton } from '@/shared/components/clear-filters-button';
 import { Column, DataTable } from '@/shared/components/data-table';
 import { DateTimeCell } from '@/shared/components/date-time-cell';
 import { FocusDialogHeader } from '@/shared/components/dialog-header';
 import { DisabledReason } from '@/shared/components/disabled-reason';
 import { EmptyState } from '@/shared/components/empty-state';
 import { FormErrorBanner } from '@/shared/components/field';
+import { FilterPopover } from '@/shared/components/filter-popover';
 import { NEW_ROW_CLASS, NewBadge } from '@/shared/components/new-badge';
 import { SearchableSelect } from '@/shared/components/searchable-select';
 import { StatusBadge, ToneDot } from '@/shared/components/status-badge';
@@ -32,7 +34,7 @@ import { useConfirm } from '@/shared/ui/confirm-dialog';
 import { Dialog, DialogBody, DialogFooterBar, FormDialogContent } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { useToastStore } from '@/stores/toast';
-import { ArrowUpFromLine, Ban, Check, FilePlus2, Filter, Search, TriangleAlert, X } from 'lucide-react';
+import { ArrowUpFromLine, Ban, Check, CircleDot, FilePlus2, Search, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { FulfilDone } from '../../components/fulfil-done';
 import { LotPickBox } from '../../components/lot-pick-box';
@@ -81,6 +83,7 @@ export function RequestsTab({
     const statusParam = list.get('status');
     const status = REQUEST_STATUS_FILTERS.includes(statusParam as StockRequestStatus) ? statusParam : 'all';
     const setStatus = (value: string) => list.setFilter('status', value === 'all' ? '' : value);
+    const clearFilters = () => setStatus('all');
     // Search lives in ?search; the list asks the server once typing pauses.
     const search = list.get('search');
     const sentSearch = useDebouncedSearch(search);
@@ -497,29 +500,37 @@ export function RequestsTab({
                             className="pl-9 text-ellipsis"
                         />
                     </div>
-                    {/* Inline status filter: icon + label + dropdown (same as the Movements type filter). */}
-                    <div className="flex items-center gap-1.5">
-                        <Filter className="text-muted-foreground h-3.5 w-3.5 shrink-0" aria-hidden />
-                        <label htmlFor={statusFilterId} className="text-muted-foreground shrink-0 text-sm font-medium">
-                            {t('status')}
-                        </label>
-                        <div className="w-44">
-                            <SearchableSelect
-                                id={statusFilterId}
-                                value={status}
-                                onChange={setStatus}
-                                options={[
-                                    { value: 'all', label: t('stock_all_statuses'), search: t('stock_all_statuses'), icon: <ToneDot tone="gray" /> },
-                                    ...REQUEST_STATUS_FILTERS.map((k) => ({
-                                        value: k,
-                                        label: t(`stock_rq_${k}` as Parameters<typeof t>[0]),
-                                        search: t(`stock_rq_${k}` as Parameters<typeof t>[0]),
-                                        icon: <ToneDot tone={REQ_TONE[k]} />,
-                                    })),
-                                ]}
-                            />
-                        </div>
-                    </div>
+                    <FilterPopover count={status !== 'all' ? 1 : 0} onClear={clearFilters} resultCount={requestsPage?.meta.total}>
+                        {() => (
+                            <div>
+                                <label htmlFor={statusFilterId} className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium">
+                                    <CircleDot className="h-3.5 w-3.5" aria-hidden />
+                                    {t('status')}
+                                </label>
+                                <SearchableSelect
+                                    id={statusFilterId}
+                                    active={status !== 'all'}
+                                    value={status}
+                                    onChange={setStatus}
+                                    options={[
+                                        {
+                                            value: 'all',
+                                            label: t('stock_all_statuses'),
+                                            search: t('stock_all_statuses'),
+                                            icon: <ToneDot tone="gray" />,
+                                        },
+                                        ...REQUEST_STATUS_FILTERS.map((k) => ({
+                                            value: k,
+                                            label: t(`stock_rq_${k}` as Parameters<typeof t>[0]),
+                                            search: t(`stock_rq_${k}` as Parameters<typeof t>[0]),
+                                            icon: <ToneDot tone={REQ_TONE[k]} />,
+                                        })),
+                                    ]}
+                                />
+                            </div>
+                        )}
+                    </FilterPopover>
+                    <ClearFiltersButton active={status !== 'all'} onClear={clearFilters} />
                 </div>
                 {can('request') && (
                     <Button onClick={onNew}>
