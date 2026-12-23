@@ -30,6 +30,7 @@ import { refusalReason } from '@/shared/lib/api-errors';
 import { localPair, nameSearch } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { searchLabel } from '@/shared/lib/search-words';
+import { parseSort, sortParam, type TableSort } from '@/shared/lib/table-sort';
 import { toRecordId } from '@/shared/lib/utils';
 import type { StockItem, StockItemStatus } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -42,7 +43,6 @@ import {
     Archive,
     ArrowDownToLine,
     ArrowLeftRight,
-    ArrowUpDown,
     Boxes,
     CircleDot,
     FilePlus2,
@@ -88,8 +88,9 @@ const isStockTab = (v: string | null): v is StockTab => STOCK_TABS.includes(v as
 const STOCK_FILTER_KEY = 'stock.item-filters';
 
 // Default sort for the Items table — alphabetical by name.
-const DEFAULT_ITEM_SORT = 'name_asc';
-const ITEM_SORTS = ['name_asc', 'name_desc', 'stock_desc', 'stock_asc', 'value_desc', 'value_asc'];
+const ITEM_SORT_FALLBACK: TableSort = { key: 'name', dir: 'asc' };
+const DEFAULT_ITEM_SORT = sortParam(ITEM_SORT_FALLBACK);
+const ITEM_SORT_KEYS = ['sku', 'name', 'category', 'stock', 'unit', 'cost', 'value', 'status', 'last_move', 'warranty'];
 const ITEM_STATUSES = ['alerts', 'ok', 'low', 'out', 'over', 'dead'];
 // Every tab's list keys and its open sheet or detail (?count, ?request, ?movement) in the URL; a tab switch clears them (rows-per-page stays).
 const LIST_KEYS = ['search', 'cat', 'wh', 'status', 'sort', 'type', 'page', 'count', 'request', 'movement'];
@@ -102,7 +103,7 @@ const toItemFilters = (raw: Partial<Record<keyof ItemFilters, unknown>>): ItemFi
     cat: typeof raw.cat === 'string' && raw.cat ? raw.cat : 'all',
     wh: typeof raw.wh === 'string' && raw.wh ? raw.wh : 'all',
     status: ITEM_STATUSES.includes(raw.status as string) ? (raw.status as string) : 'all',
-    sort: ITEM_SORTS.includes(raw.sort as string) ? (raw.sort as string) : DEFAULT_ITEM_SORT,
+    sort: typeof raw.sort === 'string' && parseSort(raw.sort, ITEM_SORT_KEYS) ? raw.sort : DEFAULT_ITEM_SORT,
 });
 
 const readSavedItemFilters = (): ItemFilters => {
@@ -147,7 +148,7 @@ export default function StockPage() {
     const nameOf = useLocalName();
     const lang = useUiStore((s) => s.lang);
     const confirm = useConfirm();
-    const filterIds = { cat: useId(), wh: useId(), status: useId(), sort: useId() };
+    const filterIds = { cat: useId(), wh: useId(), status: useId() };
     // Every gate on this page lives under the stock.* prefix.
     const { can: hasPermission } = useAuth();
     const can = (p: string) => hasPermission(`stock.${p}`);
@@ -193,7 +194,7 @@ export default function StockPage() {
     const setCat = (value: string) => setItemFilters({ cat: value });
     const setWh = (value: string) => setItemFilters({ wh: value });
     const setStatusFilter = (value: string) => setItemFilters({ status: value });
-    const setItemSort = (value: string) => setItemFilters({ sort: value });
+    const setItemSort = (next: TableSort | null) => setItemFilters({ sort: next ? sortParam(next) : DEFAULT_ITEM_SORT });
 
     // Open the Items tab in one URL write: coming from another tab starts from the remembered filters.
     const openItems = (patch: Partial<ItemFilters> = {}) => {
@@ -342,6 +343,8 @@ export default function StockPage() {
     const columns: Column<StockItem>[] = [
         {
             key: 'sku',
+            sortable: 'asc',
+            resizeMin: 90,
             sticky: 'left',
             header: t('stock_sku'),
             width: '110px',
@@ -354,6 +357,8 @@ export default function StockPage() {
         },
         {
             key: 'name',
+            sortable: 'asc',
+            resizeMin: 140,
             header: t('stock_item'),
             minWidth: '14rem',
             render: (i) => (
@@ -365,21 +370,26 @@ export default function StockPage() {
         },
         {
             key: 'category',
+            sortable: 'asc',
+            resizeMin: 90,
             header: t('stock_category'),
             width: '180px',
             render: (i) => <span className="text-sm">{localPair(i.category, i.category_th, lang) ?? '—'}</span>,
         },
         {
             key: 'bar',
+            resizeMin: 120,
             header: `${t('stock_stock')} (Min / Max)`,
             width: '170px',
             render: (i) => <StockLevelBar current={i.current_stock} min={i.min_stock} max={i.max_stock} status={i.status} unit={i.unit ?? ''} />,
         },
         {
-            key: 'current',
+            key: 'stock',
+            sortable: 'desc',
+            resizeMin: 90,
             header: t('stock_current'),
             align: 'right',
-            width: '120px',
+            width: '140px',
             render: (i) => (
                 <div>
                     <span className="text-sm font-bold tabular-nums">{formatNumber(i.current_stock, lang)}</span>
@@ -398,12 +408,16 @@ export default function StockPage() {
         },
         {
             key: 'unit',
+            sortable: 'asc',
+            resizeMin: 72,
             header: t('stock_unit'),
-            width: '64px',
+            width: '80px',
             render: (i) => <TruncText text={i.unit} className="text-muted-foreground text-xs lowercase" />,
         },
         {
             key: 'cost',
+            sortable: 'desc',
+            resizeMin: 90,
             header: t('stock_unit_cost_short'),
             align: 'right',
             width: '110px',
@@ -411,23 +425,37 @@ export default function StockPage() {
         },
         {
             key: 'value',
+            sortable: 'desc',
+            resizeMin: 90,
             header: t('stock_value'),
             align: 'right',
             width: '120px',
             render: (i) => <span className="text-xs tabular-nums">{format(i.total_value)}</span>,
         },
-        { key: 'status', header: t('status'), width: '110px', className: 'whitespace-nowrap', render: (i) => statusBadge(i.status) },
+        {
+            key: 'status',
+            sortable: 'asc',
+            resizeMin: 100,
+            header: t('status'),
+            width: '110px',
+            className: 'whitespace-nowrap',
+            render: (i) => statusBadge(i.status),
+        },
         {
             key: 'last_move',
+            sortable: 'desc',
+            resizeMin: 100,
             header: t('stock_last_move'),
-            width: dateWidth,
+            width: `max(120px, ${dateWidth})`,
             className: 'whitespace-nowrap',
             render: (i) => <span className="text-muted-foreground text-xs">{i.last_move_at ? fmt.date(i.last_move_at) : '—'}</span>,
         },
         {
             key: 'warranty',
+            sortable: 'asc',
+            resizeMin: 80,
             header: t('stock_warranty'),
-            width: '110px',
+            width: '114px',
             render: (i) => <TruncText text={i.warranty} className="text-xs" />,
         },
         {
@@ -542,9 +570,8 @@ export default function StockPage() {
         wh !== 'all' ? { key: 'wh', label: wh, clear: () => setWh('all') } : null,
         statusFilter !== 'all' ? { key: 'status', label: statusChipLabel, clear: () => setStatusFilter('all') } : null,
     ].filter((c): c is { key: string; label: string; clear: () => void } => c !== null);
-    // Anything to clear = an active chip filter OR a non-default sort order (drives the popover badge).
-    const activeItemFilterCount = activeChips.length + (itemSort !== DEFAULT_ITEM_SORT ? 1 : 0);
-    const resetItemFilters = () => setItemFilters({ cat: 'all', wh: 'all', status: 'all', sort: DEFAULT_ITEM_SORT });
+    const activeItemFilterCount = activeChips.length;
+    const resetItemFilters = () => setItemFilters({ cat: 'all', wh: 'all', status: 'all' });
 
     return (
         <div className="space-y-6">
@@ -710,37 +737,6 @@ export default function StockPage() {
                                                     ]}
                                                 />
                                             </div>
-                                            <div>
-                                                <label
-                                                    htmlFor={filterIds.sort}
-                                                    className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium"
-                                                >
-                                                    <ArrowUpDown className="h-3.5 w-3.5" aria-hidden />
-                                                    {t('stock_sort_by')}
-                                                </label>
-                                                <SearchableSelect
-                                                    id={filterIds.sort}
-                                                    active={itemSort !== DEFAULT_ITEM_SORT}
-                                                    value={itemSort}
-                                                    onChange={setItemSort}
-                                                    options={[
-                                                        { value: 'name_asc', label: t('stock_sort_name_asc'), search: t('stock_sort_name_asc') },
-                                                        { value: 'name_desc', label: t('stock_sort_name_desc'), search: t('stock_sort_name_desc') },
-                                                        {
-                                                            value: 'stock_desc',
-                                                            label: t('stock_sort_stock_desc'),
-                                                            search: t('stock_sort_stock_desc'),
-                                                        },
-                                                        { value: 'stock_asc', label: t('stock_sort_stock_asc'), search: t('stock_sort_stock_asc') },
-                                                        {
-                                                            value: 'value_desc',
-                                                            label: t('stock_sort_value_desc'),
-                                                            search: t('stock_sort_value_desc'),
-                                                        },
-                                                        { value: 'value_asc', label: t('stock_sort_value_asc'), search: t('stock_sort_value_asc') },
-                                                    ]}
-                                                />
-                                            </div>
                                         </div>
                                     )}
                                 </FilterPopover>
@@ -802,6 +798,12 @@ export default function StockPage() {
                                 loading={itemsLoading || (itemsFetching && itemsPlaceholder)}
                                 caption={t('stock_items_tab')}
                                 server={{ ...list.table.paging, total: itemsTotal }}
+                                sort={{
+                                    value: itemSort === DEFAULT_ITEM_SORT ? null : parseSort(itemSort, ITEM_SORT_KEYS),
+                                    fallback: ITEM_SORT_FALLBACK,
+                                    onChange: setItemSort,
+                                }}
+                                resizeKey="stock-items"
                                 empty={
                                     search.trim() !== '' || activeItemFilterCount > 0
                                         ? { kind: 'search', title: t('stock_empty_items_search'), hint: t('stock_empty_items_search_hint') }

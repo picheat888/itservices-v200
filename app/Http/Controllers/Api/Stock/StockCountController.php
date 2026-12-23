@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Stock\StockCountResource;
 use App\Models\Stock\StockCount;
 use App\Models\Stock\Warehouse;
+use App\Services\Stock\StockCountListService;
 use App\Services\Stock\StockCountPdf;
 use App\Services\Stock\StockCountService;
 use App\Support\PerPage;
@@ -20,7 +21,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StockCountController extends Controller
 {
-    public function __construct(private readonly StockCountService $service) {}
+    public function __construct(
+        private readonly StockCountService $service,
+        private readonly StockCountListService $lists,
+    ) {}
 
     /** Read access to count sessions (list / show). */
     private function gateView(Request $request): void
@@ -38,14 +42,7 @@ class StockCountController extends Controller
     {
         $this->gateView($request);
 
-        $perPage = PerPage::from($request);
-        $paginator = StockCount::with('countedBy.employee')
-            ->withCount([
-                'lines',
-                'lines as counted_lines_count' => fn ($q) => $q->whereNotNull('counted_qty'),
-                'lines as differing_lines_count' => fn ($q) => $q->whereNotNull('counted_qty')->whereColumn('counted_qty', '!=', 'system_qty'),
-            ])
-            ->latest('id')->paginate($perPage);
+        $paginator = $this->lists->page($request->query('sort'), PerPage::from($request));
 
         return response()->json([
             'data' => StockCountResource::collection($paginator->items()),

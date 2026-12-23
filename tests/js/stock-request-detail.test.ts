@@ -204,11 +204,11 @@ test('requests tab: the three name columns are wide enough for a full name', () 
     assert.equal(col('requester'), '180');
     assert.equal(col('decided'), '176');
     assert.equal(col('fulfilled'), '176');
-    assert.equal(col('qty'), '64');
+    assert.equal(col('qty'), '108');
     assert.equal(col('unit'), '80');
     assert.equal(col('status'), '96');
     assert.match(tab, /key: 'item',[^}]*minWidth: '11rem'/);
-    assert.match(tab, /key: 'reason', header: t\('stock_reason'\), minWidth: '9rem'/);
+    assert.match(tab, /key: 'reason',[^}]*minWidth: '9rem'/);
 });
 
 test('approve is the shared green in both the row and the request detail', () => {

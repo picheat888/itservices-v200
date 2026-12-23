@@ -13,6 +13,7 @@ use App\Models\Stock\StockRequest;
 use App\Models\User;
 use App\Support\DateDisplay;
 use App\Support\DocumentName;
+use App\Support\ListSort;
 use App\Support\SearchTerms;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -33,11 +34,16 @@ class StockMovementService
     /**
      * The movement log, newest first, by type and item, searched across document, reference, recorder and item.
      *
-     * @param  array{type: ?string, stock_item_id: mixed, search: mixed}  $filters
+     * @param  array{type: ?string, stock_item_id: mixed, search: mixed, sort?: mixed}  $filters
      */
     public function page(array $filters, int $perPage): LengthAwarePaginator
     {
-        $query = StockMovement::with(['item', 'user.employee'])->orderByDesc('moved_at')->orderByDesc('id');
+        $query = StockMovement::with(['item', 'user.employee']);
+
+        if (! ListSort::apply($query, $filters['sort'] ?? null, $this->sortColumns())) {
+            $query->orderByDesc('moved_at');
+        }
+        $query->orderByDesc('id');
 
         if ($filters['type'] !== null) {
             $query->where('type', $filters['type']);
@@ -53,6 +59,24 @@ class StockMovementService
         ]);
 
         return $query->paginate($perPage);
+    }
+
+    /** @return array<string, string> */
+    private function sortColumns(): array
+    {
+        return [
+            'doc_no' => ListSort::text('stock_movements.doc_no'),
+            'moved_at' => 'stock_movements.moved_at',
+            'type' => ListSort::rank('stock_movements.type', ['receive', 'issue', 'return', 'transfer', 'adjust_up', 'adjust_down']),
+            'item' => ListSort::text('(SELECT stock_items.name FROM stock_items WHERE stock_items.id = stock_movements.stock_item_id)'),
+            'qty' => 'stock_movements.qty',
+            'unit_cost' => 'stock_movements.unit_cost',
+            'value' => 'stock_movements.qty * stock_movements.unit_cost',
+            'from' => ListSort::text('stock_movements.from_label'),
+            'to' => ListSort::text('stock_movements.to_label'),
+            'reference' => ListSort::text('stock_movements.reference'),
+            'recorded_by' => ListSort::text(ListSort::personName('stock_movements.recorded_by', 'stock_movements.user_id')),
+        ];
     }
 
     /** @param  array<string, mixed>  $data  validated by StoreStockMovementRequest */

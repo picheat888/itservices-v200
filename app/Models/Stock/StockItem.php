@@ -247,4 +247,16 @@ class StockItem extends Model
             default => $query,
         };
     }
+
+    /** SQL placing a row by its derived status, most urgent first: out, low, over, dead, ok. Same branch order as status(). */
+    public static function statusRankSql(): string
+    {
+        $deadCutoff = now()->subDays(self::DEAD_STOCK_DAYS)->toDateString();
+
+        return 'CASE WHEN stock_items.current_stock = 0 THEN 0'
+            .' WHEN stock_items.current_stock < stock_items.min_stock THEN 1'
+            .' WHEN stock_items.current_stock > stock_items.max_stock THEN 2'
+            ." WHEN DATE(stock_items.last_move_at) < '{$deadCutoff}' THEN 3"
+            .' ELSE 4 END';
+    }
 }

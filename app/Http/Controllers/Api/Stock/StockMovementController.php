@@ -27,6 +27,7 @@ class StockMovementController extends Controller
             'type' => $request->filled('type') ? $request->query('type') : null,
             'stock_item_id' => $request->filled('stock_item_id') ? $request->query('stock_item_id') : null,
             'search' => $request->query('search'),
+            'sort' => $request->query('sort'),
         ], PerPage::from($request));
 
         return response()->json([

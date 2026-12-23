@@ -37,6 +37,7 @@ class StockRequestController extends Controller
             $request->query('status'),
             $request->query('search'),
             PerPage::from($request),
+            $request->query('sort'),
         );
 
         return response()->json([

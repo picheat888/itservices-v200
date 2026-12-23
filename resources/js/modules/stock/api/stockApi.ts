@@ -125,7 +125,7 @@ export const stockApi = {
 };
 
 export const stockMovementApi = {
-    list: (params: { type?: string; stock_item_id?: number; search?: string; page?: number; per_page?: number }) =>
+    list: (params: { type?: string; stock_item_id?: number; search?: string; page?: number; per_page?: number; sort?: string }) =>
         http.get<Paginated<StockMovement>>('/stock-movements', { params }).then((r) => r.data),
     get: (id: number) => http.get<ApiEnvelope<StockMovement>>(`/stock-movements/${id}`).then((r) => r.data.data),
     serials: (id: number) => http.get<ApiEnvelope<string[]>>(`/stock-movements/${id}/serials`).then((r) => r.data.data),
@@ -133,7 +133,7 @@ export const stockMovementApi = {
 };
 
 export const stockRequestApi = {
-    list: (params?: { page?: number; per_page?: number; status?: string; search?: string }) =>
+    list: (params?: { page?: number; per_page?: number; status?: string; search?: string; sort?: string }) =>
         http.get<Paginated<StockRequest, StockRequestPageMeta>>('/stock-requests', { params }).then((r) => r.data),
     get: (id: number) => http.get<ApiEnvelope<StockRequest>>(`/stock-requests/${id}`).then((r) => r.data.data),
     create: (payload: StockRequestPayload) => mutate<StockRequest>('post', '/stock-requests', payload),
@@ -187,7 +187,7 @@ export interface LinePatch {
 }
 
 export const stockCountApi = {
-    list: (params?: { page?: number; per_page?: number }) =>
+    list: (params?: { page?: number; per_page?: number; sort?: string }) =>
         http.get<Paginated<StockCount, StockCountPageMeta>>('/stock-counts', { params }).then((r) => r.data),
     get: (id: number) => http.get<ApiEnvelope<StockCount>>(`/stock-counts/${id}`).then((r) => r.data.data),
     open: (body: { warehouse_id: number; stock_item_ids: number[] }) => mutate<StockCount>('post', '/stock-counts', body),

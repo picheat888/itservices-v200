@@ -22,8 +22,10 @@ import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { usePageDialogs } from '@/shared/hooks/use-page-dialogs';
 import { useRecordView } from '@/shared/hooks/use-record-view';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
+import { useTableSort } from '@/shared/hooks/use-table-sort';
 import { isRecordMissing } from '@/shared/lib/http-errors';
 import { searchLabel } from '@/shared/lib/search-words';
+import type { TableSort } from '@/shared/lib/table-sort';
 import { cn, toRecordId } from '@/shared/lib/utils';
 import type { StockMovement, StockMovementType } from '@/shared/types';
 import { buttonVariants } from '@/shared/ui/button';
@@ -51,6 +53,10 @@ const MOVEMENT_TYPES: StockMovementType[] = ['receive', 'issue', 'return', 'tran
 // Small section heading inside the detail dialog.
 const EYEBROW = 'text-muted-foreground text-xs font-semibold';
 
+const SORT_KEYS = ['doc_no', 'moved_at', 'type', 'item', 'qty', 'unit_cost', 'value', 'from', 'to', 'reference', 'recorded_by'];
+// The log is newest first
+const SORT_FALLBACK: TableSort = { key: 'moved_at', dir: 'desc' };
+
 export function MovementsTab() {
     const fmt = useDateFormat();
     const dateWidth = useDateColumnWidth();
@@ -61,6 +67,7 @@ export function MovementsTab() {
     const typeFilterId = useId();
     // Type filter, page and rows-per-page live in the URL (?type, ?page, ?per).
     const list = useListParams();
+    const sort = useTableSort(list, SORT_KEYS, SORT_FALLBACK);
     const { page, perPage } = list;
     const typeParam = list.get('type');
     const type = MOVEMENT_TYPES.includes(typeParam as StockMovementType) ? typeParam : 'all';
@@ -74,7 +81,7 @@ export function MovementsTab() {
         isLoading: movementsLoading,
         isFetching: movementsFetching,
         isPlaceholderData: movementsPlaceholder,
-    } = useStockMovements({ type: type === 'all' ? undefined : type, search: sentSearch || undefined, page, per_page: perPage });
+    } = useStockMovements({ type: type === 'all' ? undefined : type, search: sentSearch || undefined, page, per_page: perPage, sort: sort.param });
     const movements = movementsPage?.data ?? [];
     // Movements the user just recorded stay on top for a minute
     const newMoves = useNewRows({
@@ -114,6 +121,8 @@ export function MovementsTab() {
     const columns: Column<(typeof movements)[number]>[] = [
         {
             key: 'doc_no',
+            sortable: 'asc',
+            resizeMin: 110,
             sticky: 'left',
             header: t('stock_doc_no'),
             width: '110px',
@@ -127,6 +136,8 @@ export function MovementsTab() {
         },
         {
             key: 'moved_at',
+            sortable: 'desc',
+            resizeMin: 100,
             header: t('audit_time'),
             width: dateWidth,
             className: 'whitespace-nowrap',
@@ -134,6 +145,8 @@ export function MovementsTab() {
         },
         {
             key: 'type',
+            sortable: 'asc',
+            resizeMin: 110,
             header: t('stock_mv_type'),
             width: '114px',
             className: 'whitespace-nowrap',
@@ -150,6 +163,8 @@ export function MovementsTab() {
         },
         {
             key: 'item',
+            sortable: 'asc',
+            resizeMin: 140,
             header: t('stock_item'),
             minWidth: '12rem',
             render: (m) => (
@@ -161,41 +176,66 @@ export function MovementsTab() {
         },
         {
             key: 'qty',
+            sortable: 'desc',
+            resizeMin: 72,
             header: t('stock_qty'),
             align: 'right',
-            width: '70px',
+            width: '108px',
             render: (m) => <span className="font-bold tabular-nums">{fmtN(m.qty)}</span>,
         },
         {
             key: 'unit_cost',
+            sortable: 'desc',
+            resizeMin: 90,
             header: t('stock_unit_cost_short'),
             align: 'right',
-            width: '100px',
+            width: '110px',
             render: (m) => <span className="text-xs tabular-nums">{m.unit_cost != null ? format(m.unit_cost) : '—'}</span>,
         },
         {
             key: 'value',
+            sortable: 'desc',
+            resizeMin: 90,
             header: t('stock_value'),
             align: 'right',
             width: '110px',
             render: (m) => <span className="text-xs tabular-nums">{m.unit_cost != null ? format(m.unit_cost * m.qty) : '—'}</span>,
         },
-        { key: 'from', header: t('stock_events_from'), width: '130px', render: (m) => <TruncText text={m.from} className="text-sm" /> },
-        { key: 'to', header: t('stock_events_to'), width: '130px', render: (m) => <TruncText text={m.to} className="text-sm" /> },
+        {
+            key: 'from',
+            sortable: 'asc',
+            resizeMin: 90,
+            header: t('stock_events_from'),
+            width: '130px',
+            render: (m) => <TruncText text={m.from} className="text-sm" />,
+        },
+        {
+            key: 'to',
+            sortable: 'asc',
+            resizeMin: 90,
+            header: t('stock_events_to'),
+            width: '130px',
+            render: (m) => <TruncText text={m.to} className="text-sm" />,
+        },
         {
             key: 'reference',
+            sortable: 'asc',
+            resizeMin: 90,
             header: t('stock_reference'),
             width: '120px',
             render: (m) => <TruncText text={m.reference} className="text-muted-foreground text-xs" />,
         },
         {
             key: 'recorded_by',
+            sortable: 'asc',
+            resizeMin: 90,
             header: t('stock_by'),
             width: '150px',
             render: (m) => <TruncText text={pairOf(m.recorded_by, m.recorded_by_th)} className="text-sm" />,
         },
         {
             key: 'notes',
+            resizeMin: 120,
             header: t('stock_notes'),
             minWidth: '10rem',
             render: (m) => <TruncText text={movementNote(m, t)} className="text-muted-foreground text-xs" />,
@@ -256,6 +296,8 @@ export function MovementsTab() {
                 onRowIntent={prefetch.movement}
                 loading={movementsLoading || (movementsFetching && movementsPlaceholder)}
                 server={{ ...list.table.paging, total: movementsPage?.meta.total ?? 0 }}
+                sort={sort.table}
+                resizeKey="stock-movements"
                 empty={
                     type !== 'all' || search.trim() !== ''
                         ? { kind: 'search', title: t('stock_empty_movements_search'), hint: t('stock_empty_movements_search_hint') }

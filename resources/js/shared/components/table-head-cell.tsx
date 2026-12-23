@@ -1,0 +1,143 @@
+// What a DataTable header cell holds beyond its label: the sort button and the grip that resizes the column.
+import { useT } from '@/lang';
+import { clampWidth, MAX_COLUMN_WIDTH } from '@/shared/lib/column-widths';
+import type { SortDir } from '@/shared/lib/table-sort';
+import { cn } from '@/shared/lib/utils';
+import { useEffect, useRef } from 'react';
+
+/** Two triangles; the one matching the current order is solid, the other faint. */
+function SortIcon({ dir }: { dir: SortDir | undefined }) {
+    return (
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={cn('h-3.5 w-3.5 shrink-0', !dir && 'opacity-65')}>
+            <path d="M12 3 19 10.5H5z" opacity={dir === 'desc' ? 0.3 : undefined} />
+            <path d="M12 21 5 13.5h14z" opacity={dir === 'asc' ? 0.3 : undefined} />
+        </svg>
+    );
+}
+
+interface SortButtonProps {
+    label: React.ReactNode;
+    /** Set while the table is ordered by this column. */
+    dir: SortDir | undefined;
+    /** The reader chose this order, so it is highlighted; the list's own order is not. */
+    picked: boolean;
+    align?: 'left' | 'right' | 'center';
+    onClick: () => void;
+}
+
+export function SortButton({ label, dir, picked, align, onClick }: SortButtonProps) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            className={cn(
+                // Fills the header cell, so all of it can be pressed
+                'hover:text-foreground focus-visible:outline-ring flex w-full items-center gap-1 px-[var(--row-px)] py-[var(--row-py)] font-semibold tracking-wide uppercase focus-visible:outline-2 focus-visible:-outline-offset-2 [@media(pointer:coarse)]:min-h-11',
+                align === 'right' && 'justify-end',
+                align === 'center' && 'justify-center',
+                picked && 'text-brand hover:text-brand shadow-[inset_0_-2px_0_var(--color-brand)] dark:shadow-none',
+            )}
+        >
+            <span className="truncate">{label}</span>
+            <SortIcon dir={dir} />
+        </button>
+    );
+}
+
+interface ResizeGripProps {
+    label: string;
+    min: number;
+    /** The width the reader set, or undefined while the column has its own. */
+    width: number | undefined;
+    onResize: (px: number | undefined) => void;
+    onDone: () => void;
+}
+
+const KEY_STEP: Record<string, number> = { ArrowLeft: -16, ArrowRight: 16 };
+
+export function ResizeGrip({ label, min, width, onResize, onDone }: ResizeGripProps) {
+    const t = useT();
+    const stopDrag = useRef<(() => void) | null>(null);
+    useEffect(() => () => stopDrag.current?.(), []);
+
+    const cellWidth = (grip: HTMLElement) => grip.closest('th')?.offsetWidth ?? min;
+
+    const startDrag = (e: React.PointerEvent<HTMLSpanElement>) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        stopDrag.current?.();
+        const grip = e.currentTarget;
+        const { clientX: startX, pointerId } = e;
+        const startWidth = cellWidth(grip);
+        let moved = false;
+        let frame = 0;
+        grip.setPointerCapture(pointerId);
+
+        const move = (ev: PointerEvent) => {
+            const distance = ev.clientX - startX;
+            if (!moved && Math.abs(distance) < 3) return;
+            moved = true;
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => onResize(clampWidth(startWidth + distance, min)));
+        };
+        const end = (ev: PointerEvent) => {
+            stop();
+            if (!moved) return;
+            onResize(clampWidth(startWidth + ev.clientX - startX, min));
+            onDone();
+        };
+        const cancel = () => {
+            stop();
+            if (moved) onResize(width);
+        };
+        const cancelOnEscape = (ev: KeyboardEvent) => {
+            if (ev.key !== 'Escape') return;
+            ev.stopPropagation();
+            cancel();
+        };
+        const stop = () => {
+            cancelAnimationFrame(frame);
+            grip.removeEventListener('pointermove', move);
+            grip.removeEventListener('pointerup', end);
+            grip.removeEventListener('pointercancel', cancel);
+            window.removeEventListener('keydown', cancelOnEscape, true);
+            if (grip.hasPointerCapture(pointerId)) grip.releasePointerCapture(pointerId);
+            stopDrag.current = null;
+        };
+        grip.addEventListener('pointermove', move);
+        grip.addEventListener('pointerup', end);
+        grip.addEventListener('pointercancel', cancel);
+        window.addEventListener('keydown', cancelOnEscape, true);
+        stopDrag.current = stop;
+    };
+
+    const reset = () => {
+        onResize(undefined);
+        onDone();
+    };
+    const stepWidth = (e: React.KeyboardEvent<HTMLSpanElement>) => {
+        const step = KEY_STEP[e.key];
+        if (!step) return;
+        e.preventDefault();
+        onResize(clampWidth(cellWidth(e.currentTarget) + step, min));
+        onDone();
+    };
+
+    return (
+        <span
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={t('table_resize_column').replace('{column}', label)}
+            aria-valuemin={min}
+            aria-valuemax={MAX_COLUMN_WIDTH}
+            aria-valuenow={width}
+            title={t('table_resize_hint')}
+            tabIndex={0}
+            onPointerDown={startDrag}
+            onDoubleClick={reset}
+            onKeyDown={stepWidth}
+            // Touch screens have no grip: they scroll the table sideways instead
+            className="after:bg-border hover:after:bg-brand focus-visible:after:bg-brand active:after:bg-brand absolute inset-y-0 right-0 w-2.5 cursor-col-resize touch-none outline-none select-none after:absolute after:inset-y-1.5 after:right-0 after:w-0.5 after:rounded-full hover:after:inset-y-0 focus-visible:after:inset-y-0 active:after:inset-y-0 [@media(pointer:coarse)]:hidden"
+        />
+    );
+}

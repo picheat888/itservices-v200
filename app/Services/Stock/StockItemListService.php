@@ -9,6 +9,7 @@ use App\Models\Stock\StockItem;
 use App\Models\Stock\StockLot;
 use App\Models\Stock\StockMovement;
 use App\Models\User;
+use App\Support\ListSort;
 use App\Support\SearchTerms;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -52,18 +53,33 @@ class StockItemListService
             $query->withDerivedStatus($filters['status']);
         }
 
-        match ($filters['sort']) {
-            'name_desc' => $query->orderBy('name', 'desc'),
-            'stock_desc' => $query->orderBy('current_stock', 'desc'),
-            'stock_asc' => $query->orderBy('current_stock', 'asc'),
-            'value_desc' => $query->orderBy('value_total', 'desc'),
-            'value_asc' => $query->orderBy('value_total', 'asc'),
-            default => $query->orderBy('name', 'asc'),
-        };
+        if (! ListSort::apply($query, $filters['sort'], $this->sortColumns())) {
+            $query->orderBy('name');
+        }
         // Tie-breaker so equal values never swap or repeat across pages
         $query->orderBy('stock_items.id');
 
         return $query;
+    }
+
+    /** @return array<string, string> */
+    private function sortColumns(): array
+    {
+        $categoryName = ListSort::localName('categories');
+
+        return [
+            'sku' => ListSort::text('stock_items.sku'),
+            'name' => ListSort::text('stock_items.name'),
+            'category' => ListSort::text("(SELECT {$categoryName} FROM categories WHERE categories.id = stock_items.category_id)"),
+            'stock' => 'stock_items.current_stock',
+            'unit' => ListSort::text('(SELECT units.name FROM units WHERE units.id = stock_items.unit_id)'),
+            // Average cost as StockItem::avgCost shows it
+            'cost' => 'CASE WHEN stock_items.current_stock > 0 THEN value_total * 1.0 / stock_items.current_stock ELSE 0 END',
+            'value' => 'value_total',
+            'status' => StockItem::statusRankSql(),
+            'last_move' => 'stock_items.last_move_at',
+            'warranty' => ListSort::text('(SELECT warranty_types.name FROM warranty_types WHERE warranty_types.id = stock_items.warranty_type_id)'),
+        ];
     }
 
     /** @param  array{search: mixed, category: ?string, warehouse: ?string, status: ?string, sort: mixed}  $filters */

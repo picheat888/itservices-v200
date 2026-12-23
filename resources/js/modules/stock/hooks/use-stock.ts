@@ -3,6 +3,7 @@ import { FRESH_LIST, FRESH_MS, FRESH_VIEW } from '@/shared/lib/freshness';
 import type { RowId } from '@/shared/lib/new-rows';
 import type { StockMovement, StockRequest } from '@/shared/types';
 import { dropNew, markNew } from '@/stores/new-rows';
+import { useUiStore } from '@/stores/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     getLot,
@@ -44,14 +45,16 @@ export const useStockItems = (filters: StockItemFilters, enabled = true) =>
     useQuery({ queryKey: [...ITEMS, 'all', filters], queryFn: () => stockApi.list(filters), enabled, ...FRESH_LIST });
 
 /** Server-paginated item list for the Stock items table (page/sort/filters handled by the API). */
-export const useStockItemsPage = (params: StockItemPageParams, enabled = true) =>
-    useQuery({
-        queryKey: [...ITEMS, 'page', params],
+export const useStockItemsPage = (params: StockItemPageParams, enabled = true) => {
+    const lang = useUiStore((s) => s.lang);
+    return useQuery({
+        queryKey: [...ITEMS, 'page', params, lang],
         queryFn: () => stockApi.listPage(params),
         enabled,
         placeholderData: (prev) => prev,
         ...FRESH_VIEW,
     });
+};
 
 /** Dashboard aggregates (KPIs, min/max alerts, breakdowns). */
 export const useStockSummary = (enabled = true) => useQuery({ queryKey: SUMMARY, queryFn: stockApi.summary, enabled, ...FRESH_VIEW });
@@ -99,14 +102,19 @@ export function useStockItemMutations() {
  * Server-paginated movement log, optionally filtered by type. Returns { data, meta }.
  * Pass enabled=false to skip the fetch (e.g. when the caller lacks view_events permission).
  */
-export const useStockMovements = (params: { type?: string; search?: string; page?: number; per_page?: number } = {}, enabled = true) =>
-    useQuery({
-        queryKey: [...MOVEMENTS, params],
+export const useStockMovements = (
+    params: { type?: string; search?: string; page?: number; per_page?: number; sort?: string } = {},
+    enabled = true,
+) => {
+    const lang = useUiStore((s) => s.lang);
+    return useQuery({
+        queryKey: [...MOVEMENTS, params, lang],
         queryFn: () => stockMovementApi.list(params),
         enabled,
         placeholderData: (prev) => prev,
         ...FRESH_VIEW,
     });
+};
 
 /** One movement, for a detail opened by a link or a reload (?movement=<id>) with no row to start from. */
 export const useStockMovement = (id: number | null, enabled = true) =>
@@ -189,14 +197,19 @@ export function useRecordMovement() {
 }
 
 /** Server-paginated stock requests visible to the current user. meta carries pending/outstanding totals. */
-export const useStockRequests = (params: { page?: number; per_page?: number; status?: string; search?: string } = {}, enabled = true) =>
-    useQuery({
-        queryKey: [...REQUESTS, params],
+export const useStockRequests = (
+    params: { page?: number; per_page?: number; status?: string; search?: string; sort?: string } = {},
+    enabled = true,
+) => {
+    const lang = useUiStore((s) => s.lang);
+    return useQuery({
+        queryKey: [...REQUESTS, params, lang],
         queryFn: () => stockRequestApi.list(params),
         enabled,
         placeholderData: (prev) => prev,
         ...FRESH_VIEW,
     });
+};
 
 /** Request workflow mutations (submit / approve / reject / fulfill). */
 export function useStockRequestActions() {
@@ -229,8 +242,16 @@ export function useStockRequestActions() {
 }
 
 /** Server-paginated stock-count sessions (newest first). meta carries the draft total. */
-export const useStockCounts = (params: { page?: number; per_page?: number } = {}, enabled = true) =>
-    useQuery({ queryKey: [...COUNTS, params], queryFn: () => stockCountApi.list(params), enabled, placeholderData: (prev) => prev, ...FRESH_VIEW });
+export const useStockCounts = (params: { page?: number; per_page?: number; sort?: string } = {}, enabled = true) => {
+    const lang = useUiStore((s) => s.lang);
+    return useQuery({
+        queryKey: [...COUNTS, params, lang],
+        queryFn: () => stockCountApi.list(params),
+        enabled,
+        placeholderData: (prev) => prev,
+        ...FRESH_VIEW,
+    });
+};
 
 /** A single count session with its lines (for the count sheet). */
 export const useStockCount = (id: number | null, enabled = true) =>

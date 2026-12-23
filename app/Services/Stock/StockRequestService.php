@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Stock\StockItem;
 use App\Models\Stock\StockRequest;
 use App\Models\User;
+use App\Support\ListSort;
 use App\Support\Refusal;
 use App\Support\SearchTerms;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -157,11 +158,9 @@ class StockRequestService
      *
      * @return array{page: LengthAwarePaginator, pending: int, outstanding: int}
      */
-    public function page(User $viewer, mixed $status, mixed $search, int $perPage): array
+    public function page(User $viewer, mixed $status, mixed $search, int $perPage, mixed $sort = null): array
     {
-        $query = StockRequest::with(['item.unit', 'user.employee', 'approver.employee', 'fulfiller.employee', 'issueMovements'])
-            ->orderByRaw("CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 WHEN 'fulfilled' THEN 2 WHEN 'rejected' THEN 3 ELSE 4 END")
-            ->latest();
+        $query = StockRequest::with(['item.unit', 'user.employee', 'approver.employee', 'fulfiller.employee', 'issueMovements']);
 
         $query->visibleTo($viewer);
 
@@ -179,7 +178,31 @@ class StockRequestService
             SearchTerms::related('user', [SearchTerms::related('employee', ['code', ...SearchTerms::personName()])]),
         ]);
 
+        $sortColumns = $this->sortColumns();
+        if (! ListSort::apply($query, $sort, $sortColumns)) {
+            $query->orderByRaw($sortColumns['status'])->latest();
+        }
+        $query->orderByDesc('id');
+
         return ['page' => $query->paginate($perPage), 'pending' => $pending, 'outstanding' => $outstanding];
+    }
+
+    /** @return array<string, string> */
+    private function sortColumns(): array
+    {
+        $unitName = '(SELECT units.name FROM stock_items JOIN units ON units.id = stock_items.unit_id WHERE stock_items.id = stock_requests.stock_item_id)';
+
+        return [
+            'reference' => ListSort::text('stock_requests.reference'),
+            'requested_at' => 'stock_requests.created_at',
+            'requester' => ListSort::text(ListSort::personName('stock_requests.requester_name', 'stock_requests.user_id')),
+            'item' => ListSort::text('(SELECT stock_items.name FROM stock_items WHERE stock_items.id = stock_requests.stock_item_id)'),
+            'qty' => 'stock_requests.qty',
+            'unit' => ListSort::text($unitName),
+            'status' => ListSort::rank('stock_requests.status', ['pending', 'approved', 'fulfilled', 'rejected', 'cancelled']),
+            'decided' => 'COALESCE(stock_requests.approved_at, stock_requests.rejected_at)',
+            'fulfilled' => 'stock_requests.fulfilled_at',
+        ];
     }
 
     /** Nobody decides their own requisition, holding stock.approve included. */

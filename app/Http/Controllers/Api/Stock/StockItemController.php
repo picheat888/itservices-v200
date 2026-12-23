@@ -49,7 +49,7 @@ class StockItemController extends Controller
             'category' => $text('category'),
             'warehouse' => $text('warehouse'),
             'status' => $text('status'),
-            'sort' => $request->query('sort', 'name_asc'),
+            'sort' => $request->query('sort'),
         ];
 
         if ($request->boolean('all')) {
@@ -61,6 +61,7 @@ class StockItemController extends Controller
             ]);
         }
 
+        $filters['sort'] ??= 'name_asc';
         $paginator = $this->lists->page($filters, PerPage::from($request));
 
         return response()->json([

@@ -632,6 +632,18 @@
     background-color: var(--color-card);
     background-image: linear-gradient(var(--row-tint, transparent), var(--row-tint, transparent));
 }
+/* Cells of the column the reader ordered the table by; a pinned one keeps its row's tint underneath */
+.sorted-cell {
+    --sort-tint: color-mix(in oklab, var(--color-brand) 3%, transparent);
+    background-image: linear-gradient(var(--sort-tint), var(--sort-tint));
+}
+.dark .sorted-cell {
+    --sort-tint: color-mix(in oklab, var(--color-brand) 5%, transparent);
+}
+.pin-cell.sorted-cell {
+    background-image:
+        linear-gradient(var(--sort-tint), var(--sort-tint)), linear-gradient(var(--row-tint, transparent), var(--row-tint, transparent));
+}
 /* Pinned header cell: the same card + header tint (TABLE_HEAD) as the rest of its row */
 .pin-head {
     --head-tint: transparent;

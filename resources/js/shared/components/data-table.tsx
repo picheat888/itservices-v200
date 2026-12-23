@@ -1,11 +1,14 @@
 import { useT } from '@/lang';
 import { EmptyState, type EmptyStateProps } from '@/shared/components/empty-state';
+import { ResizeGrip, SortButton } from '@/shared/components/table-head-cell';
+import { SPARE_COLUMN, useColumnWidths } from '@/shared/hooks/use-column-widths';
 import { useHeldHeight } from '@/shared/hooks/use-held-height';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useTableFitsWidth } from '@/shared/hooks/use-table-fits-width';
 import { splitPinned } from '@/shared/lib/new-rows';
 import { matchesAllWords, searchLabel } from '@/shared/lib/search-words';
 import { TABLE_HEAD } from '@/shared/lib/surface';
+import { nextSort, type SortDir, type TableSort } from '@/shared/lib/table-sort';
 import { cn } from '@/shared/lib/utils';
 import { Input } from '@/shared/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
@@ -38,6 +41,10 @@ export interface Column<T> {
     minWidth?: string;
     /** Pin the column to a side while the table scrolls sideways; it needs a px width, and offsets stack in column order. */
     sticky?: 'left' | 'right';
+    /** With the table's `sort`: the header orders by this column, starting in this direction. */
+    sortable?: SortDir;
+    /** With the table's `resizeKey`: the reader can drag the column's width, down to this many px. */
+    resizeMin?: number;
 }
 
 /** The least a column without a width keeps in a sized table, unless it sets its own minWidth. */
@@ -124,6 +131,10 @@ interface DataTableProps<T> {
         onPageChange: (page: number) => void;
         onPageSizeChange: (size: number) => void;
     };
+    /** Ordering from the headers of `sortable` columns, done by the parent; `fallback` is the list's own order when that is one column. */
+    sort?: { value: TableSort | null; fallback: TableSort | null; onChange: (next: TableSort | null) => void };
+    /** Lets the reader drag the width of columns with a `resizeMin`; the name the widths are remembered under in this browser. */
+    resizeKey?: string;
     /** Client-side search text owned by the parent (e.g. kept in the URL as ?search=). */
     search?: { value: string; onChange: (value: string) => void };
     /** Client-side pagination with the page + size owned by the parent (e.g. kept in the URL). */
@@ -135,6 +146,8 @@ interface DataTableProps<T> {
     };
 }
 
+const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const;
+
 /** How long the mouse rests on a row before onRowIntent fires. */
 export const ROW_INTENT_MS = 120;
 
@@ -142,7 +155,7 @@ export const ROW_INTENT_MS = 120;
 export const PAGE_SIZES = [10, 25, 50, 100];
 
 export function DataTable<T>({
-    columns,
+    columns: givenColumns,
     rows,
     searchable,
     searchPlaceholder,
@@ -172,9 +185,19 @@ export function DataTable<T>({
     server,
     paging,
     search,
+    sort,
+    resizeKey,
 }: DataTableProps<T>) {
     const t = useT();
     const fmtN = useNumberFormat();
+    const { columns, widths, resize, save: saveWidths } = useColumnWidths(resizeKey, givenColumns);
+    const shownSort = sort ? (sort.value ?? sort.fallback) : null;
+    const sortDir = (c: Column<T>) => (c.sortable && shownSort?.key === c.key ? shownSort.dir : undefined);
+    const isPicked = (c: Column<T>) => sort?.value?.key === c.key;
+    const ariaSort = (c: Column<T>) => {
+        const dir = sortDir(c);
+        return dir && ARIA_SORT[dir];
+    };
     // The box keeps its own text (a URL-backed value lands a tick late and would jump the caret).
     const [query, setOwnQuery] = useState(search?.value ?? '');
     useEffect(() => {
@@ -379,6 +402,7 @@ export function DataTable<T>({
                                 <th
                                     key={c.key}
                                     title={typeof c.header === 'string' ? c.header : undefined}
+                                    aria-sort={ariaSort(c)}
                                     style={stickyStyle(c)}
                                     className={cn(
                                         stickyClass(c, true),
@@ -386,9 +410,31 @@ export function DataTable<T>({
                                         'text-muted-foreground overflow-hidden px-[var(--row-px)] py-[var(--row-py)] text-[11.5px] font-semibold tracking-wide text-ellipsis whitespace-nowrap uppercase',
                                         alignClass(c.align),
                                         hideClass(c),
+                                        resizeKey && c.resizeMin && 'relative',
+                                        // The sort button brings the padding, so it fills the cell
+                                        sort && c.sortable && 'p-0',
                                     )}
                                 >
-                                    {c.header}
+                                    {sort && c.sortable ? (
+                                        <SortButton
+                                            label={c.header}
+                                            dir={sortDir(c)}
+                                            picked={isPicked(c)}
+                                            align={c.align}
+                                            onClick={() => sort.onChange(nextSort(sort.value, c.key, c.sortable ?? 'asc', sort.fallback))}
+                                        />
+                                    ) : (
+                                        c.header
+                                    )}
+                                    {resizeKey && c.resizeMin && (
+                                        <ResizeGrip
+                                            label={typeof c.header === 'string' ? c.header : c.key}
+                                            min={c.resizeMin}
+                                            width={widths[c.key]}
+                                            onResize={(px) => resize(c.key, px)}
+                                            onDone={saveWidths}
+                                        />
+                                    )}
                                 </th>
                             ))}
                         </tr>
@@ -428,6 +474,7 @@ export function DataTable<T>({
                                                     c.className,
                                                     hideClass(c),
                                                     stickyClass(c, false),
+                                                    isPicked(c) && 'sorted-cell',
                                                 )}
                                             >
                                                 {c.render ? c.render(row) : ((row as Record<string, unknown>)[c.key] as React.ReactNode)}
@@ -460,6 +507,7 @@ export function DataTable<T>({
                                                 <div
                                                     className={cn(
                                                         'bg-muted h-4 animate-pulse rounded',
+                                                        c.key === SPARE_COLUMN.key && 'hidden',
                                                         c.align === 'right'
                                                             ? 'ml-auto w-12'
                                                             : c.align === 'center'

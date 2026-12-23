@@ -22,6 +22,7 @@ import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { usePageDialogs } from '@/shared/hooks/use-page-dialogs';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
+import { useTableSort } from '@/shared/hooks/use-table-sort';
 import { followRowOnRemoval, rowSpotOf, type RowSpot } from '@/shared/lib/menu-return-focus';
 import { digitsOnly } from '@/shared/lib/number';
 import { REQUEST_APPROVE_BUTTON } from '@/shared/lib/request-meta';
@@ -58,6 +59,8 @@ const REQUEST_STATUS_FILTERS: StockRequestStatus[] = ['pending', 'approved', 'fu
 // Small section heading inside the fulfill dialog.
 const EYEBROW = 'text-muted-foreground text-xs font-semibold';
 
+const SORT_KEYS = ['reference', 'requested_at', 'requester', 'item', 'qty', 'unit', 'status', 'decided', 'fulfilled'];
+
 export function RequestsTab({
     can,
     onNew,
@@ -77,6 +80,7 @@ export function RequestsTab({
     const confirm = useConfirm();
     // Page and rows-per-page live in the URL (?page, ?per).
     const list = useListParams();
+    const sort = useTableSort(list, SORT_KEYS, null);
     const { page, perPage } = list;
     const statusFilterId = useId();
     // Status filter lives in the URL too (?status).
@@ -94,7 +98,13 @@ export function RequestsTab({
         isLoading: requestsLoading,
         isFetching: requestsFetching,
         isPlaceholderData: requestsPlaceholder,
-    } = useStockRequests({ page, per_page: perPage, status: status === 'all' ? undefined : status, search: sentSearch || undefined });
+    } = useStockRequests({
+        page,
+        per_page: perPage,
+        sort: sort.param,
+        status: status === 'all' ? undefined : status,
+        search: sentSearch || undefined,
+    });
     const requests = requestsPage?.data ?? [];
     // A request the user just submitted stays on top for a minute
     const newReqs = useNewRows({
@@ -267,10 +277,12 @@ export function RequestsTab({
 
     const columns: Column<(typeof requests)[number]>[] = [
         {
-            key: 'id',
+            key: 'reference',
+            sortable: 'asc',
+            resizeMin: 110,
             sticky: 'left',
             header: t('stock_request_no'),
-            width: '110px',
+            width: '126px',
             className: 'whitespace-nowrap',
             render: (r) => (
                 <div className="flex flex-col items-start gap-0.5">
@@ -281,19 +293,25 @@ export function RequestsTab({
         },
         {
             key: 'requested_at',
+            sortable: 'desc',
+            resizeMin: 100,
             header: t('stock_requested_at'),
-            width: dateWidth,
+            width: `max(116px, ${dateWidth})`,
             className: 'whitespace-nowrap',
             render: (r) => <DateTimeCell value={r.created_at} />,
         },
         {
             key: 'requester',
+            sortable: 'asc',
+            resizeMin: 90,
             header: t('stock_requester'),
             width: '180px',
             render: (r) => <TruncText text={pairOf(r.requester_name, r.requester_name_th)} className="text-sm font-medium" />,
         },
         {
             key: 'item',
+            sortable: 'asc',
+            resizeMin: 140,
             header: t('stock_item'),
             minWidth: '11rem',
             render: (r) => (
@@ -305,20 +323,32 @@ export function RequestsTab({
         },
         {
             key: 'qty',
+            sortable: 'desc',
+            resizeMin: 72,
             header: t('stock_qty'),
             align: 'right',
-            width: '64px',
+            width: '108px',
             render: (r) => <span className="font-bold tabular-nums">{fmtN(r.qty)}</span>,
         },
         {
             key: 'unit',
+            sortable: 'asc',
+            resizeMin: 72,
             header: t('stock_unit'),
             width: '80px',
             render: (r) => <TruncText text={r.unit} className="text-muted-foreground text-xs lowercase" />,
         },
-        { key: 'reason', header: t('stock_reason'), minWidth: '9rem', render: (r) => <TruncText text={r.reason} className="text-sm" /> },
+        {
+            key: 'reason',
+            resizeMin: 120,
+            header: t('stock_reason'),
+            minWidth: '9rem',
+            render: (r) => <TruncText text={r.reason} className="text-sm" />,
+        },
         {
             key: 'status',
+            sortable: 'asc',
+            resizeMin: 96,
             header: t('status'),
             width: '96px',
             className: 'whitespace-nowrap',
@@ -336,6 +366,8 @@ export function RequestsTab({
         },
         {
             key: 'decided',
+            sortable: 'desc',
+            resizeMin: 120,
             header: t('stock_approver'),
             width: `max(176px, ${dateTimeLineWidth})`,
             render: (r) => {
@@ -350,6 +382,8 @@ export function RequestsTab({
         },
         {
             key: 'fulfilled',
+            sortable: 'desc',
+            resizeMin: 120,
             header: t('stock_fulfilled_by'),
             width: `max(176px, ${dateTimeLineWidth})`,
             render: (r) => (
@@ -549,6 +583,8 @@ export function RequestsTab({
                 onRowIntent={(r) => prefetch.request(r, can('view'))}
                 loading={requestsLoading || (requestsFetching && requestsPlaceholder)}
                 server={{ ...list.table.paging, total: requestsPage?.meta.total ?? 0 }}
+                sort={sort.table}
+                resizeKey="stock-requests"
                 empty={
                     status !== 'all' || search.trim() !== ''
                         ? { kind: 'search', title: t('stock_empty_requests_search'), hint: t('stock_empty_requests_search_hint') }

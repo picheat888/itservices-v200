@@ -189,6 +189,8 @@ export const common: Dict = {
     cmn_no_data: 'No data',
     cmn_rows_per_page: 'Rows per page',
     cmn_of: 'of',
+    table_resize_column: 'Resize the {column} column',
+    table_resize_hint: 'Drag to resize. Double-click to restore.',
 
     // new-badge.tsx — badge on a just-created row
     badge_new: 'New',

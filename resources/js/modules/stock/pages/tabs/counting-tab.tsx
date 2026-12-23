@@ -7,7 +7,9 @@ import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useListParams } from '@/shared/hooks/use-list-params';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { usePageDialogs } from '@/shared/hooks/use-page-dialogs';
+import { useTableSort } from '@/shared/hooks/use-table-sort';
 import { localPair } from '@/shared/lib/local-name';
+import type { TableSort } from '@/shared/lib/table-sort';
 import { toRecordId } from '@/shared/lib/utils';
 import type { StockCount } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -22,6 +24,10 @@ import { useStockCount, useStockCountMutations, useStockCounts, useStockPrefetch
 import { countStatusTone } from '../../lib/count-sheet';
 import { stockRefusalText } from '../../lib/refusal';
 
+const SORT_KEYS = ['reference', 'created_at', 'warehouse', 'category', 'counted_by', 'progress', 'status'];
+// The list is newest first
+const SORT_FALLBACK: TableSort = { key: 'created_at', dir: 'desc' };
+
 /** Stock Count tab: the list of count sheets; opening, counting and confirming happen in the count dialogs. */
 export function AuditTab({ can }: { can: (p: string) => boolean }) {
     const fmt = useDateFormat();
@@ -32,13 +38,14 @@ export function AuditTab({ can }: { can: (p: string) => boolean }) {
     const confirm = useConfirm();
     // Page and rows-per-page live in the URL (?page, ?per).
     const list = useListParams();
+    const sort = useTableSort(list, SORT_KEYS, SORT_FALLBACK);
     const { page, perPage } = list;
     const {
         data: sessionsPage,
         isLoading: sessionsLoading,
         isFetching: sessionsFetching,
         isPlaceholderData: sessionsPlaceholder,
-    } = useStockCounts({ page, per_page: perPage }, can('view_count'));
+    } = useStockCounts({ page, per_page: perPage, sort: sort.param }, can('view_count'));
     const sessions = sessionsPage?.data ?? [];
     const { cancel } = useStockCountMutations();
     const prefetch = useStockPrefetch();
@@ -72,6 +79,8 @@ export function AuditTab({ can }: { can: (p: string) => boolean }) {
     const sessionColumns: Column<StockCount>[] = [
         {
             key: 'reference',
+            sortable: 'asc',
+            resizeMin: 110,
             sticky: 'left',
             header: t('stock_doc_no'),
             width: '120px',
@@ -80,6 +89,8 @@ export function AuditTab({ can }: { can: (p: string) => boolean }) {
         },
         {
             key: 'created_at',
+            sortable: 'desc',
+            resizeMin: 100,
             header: t('audit_time'),
             width: dateWidth,
             className: 'whitespace-nowrap',
@@ -87,12 +98,16 @@ export function AuditTab({ can }: { can: (p: string) => boolean }) {
         },
         {
             key: 'warehouse',
+            sortable: 'asc',
+            resizeMin: 90,
             header: t('stock_warehouse'),
-            width: '116px',
+            width: '122px',
             render: (s) => <TruncText text={s.warehouse || '—'} className="text-sm" />,
         },
         {
             key: 'category',
+            sortable: 'asc',
+            resizeMin: 90,
             header: t('stock_category'),
             width: '160px',
             className: 'whitespace-nowrap',
@@ -100,6 +115,8 @@ export function AuditTab({ can }: { can: (p: string) => boolean }) {
         },
         {
             key: 'counted_by',
+            sortable: 'asc',
+            resizeMin: 90,
             header: t('stock_counted_by'),
             minWidth: '11rem',
             className: 'whitespace-nowrap',
@@ -107,15 +124,18 @@ export function AuditTab({ can }: { can: (p: string) => boolean }) {
         },
         {
             key: 'note',
+            resizeMin: 120,
             header: t('stock_notes'),
             minWidth: '12rem',
             render: (s) => <TruncText text={s.note} className="text-muted-foreground text-xs" />,
         },
         {
             key: 'progress',
+            sortable: 'desc',
+            resizeMin: 72,
             header: t('stock_count_progress'),
             align: 'right',
-            width: '80px',
+            width: '104px',
             className: 'whitespace-nowrap',
             render: (s) => (
                 <span className="text-xs tabular-nums">
@@ -125,6 +145,8 @@ export function AuditTab({ can }: { can: (p: string) => boolean }) {
         },
         {
             key: 'status',
+            sortable: 'asc',
+            resizeMin: 110,
             header: t('status'),
             width: '180px',
             className: 'whitespace-nowrap',
@@ -193,6 +215,8 @@ export function AuditTab({ can }: { can: (p: string) => boolean }) {
                 onRowIntent={(s) => prefetch.count(s.id)}
                 loading={sessionsLoading || (sessionsFetching && sessionsPlaceholder)}
                 server={{ ...list.table.paging, total: sessionsPage?.meta.total ?? 0 }}
+                sort={sort.table}
+                resizeKey="stock-counts"
                 empty={{
                     title: t('stock_empty_audit'),
                     hint: can('view_count') ? t('stock_empty_audit_hint').replace('{button}', t('stock_count_start_new')) : null,
