@@ -718,7 +718,7 @@ export default function RequestsPage() {
                                             {fieldLabel(
                                                 'req-filter-filed',
                                                 <CalendarDays className="h-3.5 w-3.5" aria-hidden />,
-                                                t('req_col_submitted'),
+                                                t('req_filter_filed'),
                                             )}
                                             <FiledDateFilter
                                                 id="req-filter-filed"

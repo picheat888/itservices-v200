@@ -76,6 +76,8 @@ export const requests: Dict = {
     req_search_ph: 'Search number, type, requester or department…',
     req_filter_status: 'Status',
     req_filter_type: 'Service',
+    req_filter_filed: 'Submitted date range',
+    req_filter_filed_days: 'Last {n} days',
     req_age_today: 'today',
     req_waiting_new: 'New',
     req_age_days: 'd',

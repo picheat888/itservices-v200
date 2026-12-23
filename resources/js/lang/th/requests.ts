@@ -73,6 +73,8 @@ export const requests: Dict = {
     req_search_ph: 'ค้นหาเลขที่, ประเภท, ผู้ขอ หรือแผนก…',
     req_filter_status: 'สถานะ',
     req_filter_type: 'บริการ',
+    req_filter_filed: 'ช่วงวันที่ยื่น',
+    req_filter_filed_days: '{n} วันล่าสุด',
     req_age_today: 'วันนี้',
     req_waiting_new: 'ใหม่',
     req_age_days: ' วัน',

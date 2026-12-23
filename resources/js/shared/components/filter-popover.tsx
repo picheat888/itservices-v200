@@ -113,6 +113,8 @@ export function FilterPopover({
 
     // Escape closes; Tab past the last control (or Shift+Tab before the first) leaves the panel back to the trigger
     const onPanelKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+        // Keys pressed in a calendar or menu portalled out of the panel belong to it
+        if (!panelRef.current?.contains(e.target as Node)) return;
         if (e.key === 'Escape') {
             e.stopPropagation();
             close();

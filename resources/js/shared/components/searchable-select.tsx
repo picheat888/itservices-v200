@@ -57,6 +57,8 @@ export function SearchableSelect({
     emptyHint,
     flagRemoved = false,
     note,
+    triggerLabel,
+    trailing,
     disabled = false,
     id,
     'aria-label': ariaLabel,
@@ -94,6 +96,10 @@ export function SearchableSelect({
     flagRemoved?: boolean;
     /** An amber note under the trigger, e.g. a choice a refresh took out; pass null while there is none so its live region is in place. */
     note?: string | null;
+    /** Shown on the trigger in place of the chosen option's label (e.g. the date range behind "Custom"). */
+    triggerLabel?: string;
+    /** A small button of its own at the trigger's right end, in place of the chevron (e.g. a calendar). */
+    trailing?: React.ReactNode;
     /** The whole control is read-only. */
     disabled?: boolean;
     /** Set by <Field> so its label can point here — clicking the label opens the menu. */
@@ -554,23 +560,24 @@ export function SearchableSelect({
                         {selected?.icon !== undefined && <span className="flex h-4 w-4 shrink-0 items-center justify-center">{selected.icon}</span>}
                         {/* Label truncates (full text in title); the sub stays pinned */}
                         <span
-                            title={selected?.label ?? (removed ? removedLabel : undefined)}
+                            title={triggerLabel ?? selected?.label ?? (removed ? removedLabel : undefined)}
                             className={cn(
                                 'min-w-0 truncate',
                                 !selected && !removed && 'text-muted-foreground',
                                 removed && 'decoration-muted-foreground line-through',
                             )}
                         >
-                            {selected ? selected.label : removed ? removedLabel : (placeholder ?? t('select_placeholder'))}
+                            {selected ? (triggerLabel ?? selected.label) : removed ? removedLabel : (placeholder ?? t('select_placeholder'))}
                         </span>
                         {selected?.sub && <span className="text-muted-foreground shrink-0 text-xs">{selected.sub}</span>}
                     </span>
                     <span className="flex shrink-0 items-center gap-1">
                         {/* Room for the clear button, which sits over the trigger as its own control */}
                         {showClear && <span className="w-6" aria-hidden />}
-                        <ChevronsUpDown className="text-muted-foreground h-4 w-4" />
+                        {trailing ? <span className="w-6" aria-hidden /> : <ChevronsUpDown className="text-muted-foreground h-4 w-4" />}
                     </span>
                 </button>
+                {trailing && <div className="absolute top-1/2 right-1 flex -translate-y-1/2">{trailing}</div>}
                 {flagRemoved && (
                     <span role="status" className="sr-only">
                         {removed ? t('cmn_item_removed') : ''}

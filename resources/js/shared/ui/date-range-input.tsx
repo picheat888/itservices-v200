@@ -115,7 +115,8 @@ export function DateRangeInput({
                     </button>
                 )}
             </PopoverTrigger>
-            <PopoverContent align={align} className="w-auto select-none">
+            {/* Same layer as the filter panel, so a range opened inside one shows over it */}
+            <PopoverContent align={align} className="z-[9999] w-auto select-none">
                 <DayPicker
                     mode="range"
                     numberOfMonths={2}
