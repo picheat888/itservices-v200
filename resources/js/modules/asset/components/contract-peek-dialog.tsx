@@ -168,6 +168,7 @@ export function ContractPeekDialog({ assetId, onClose }: { assetId: number | nul
                     eyebrow={t('asset_contract')}
                     title={c ? c.name || c.details || '—' : '—'}
                     code={c?.code || undefined}
+                    badgesBelow
                     srDescription={c?.name ?? ''}
                     titleSuffix={
                         <>

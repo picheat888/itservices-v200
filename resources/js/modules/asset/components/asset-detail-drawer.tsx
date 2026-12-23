@@ -218,6 +218,7 @@ export function AssetDetailDrawer({
                         eyebrow={t('asset_label')}
                         title={a.model ?? ''}
                         code={a.asset_code}
+                        badgesBelow
                         srDescription={a.model ?? undefined}
                         titleSuffix={
                             <>

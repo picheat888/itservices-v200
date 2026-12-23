@@ -139,6 +139,7 @@ export function ContractDetailDrawer({
                         eyebrow={t('contract_eyebrow')}
                         title={c.name || c.details || ''}
                         code={c.code}
+                        badgesBelow
                         srDescription={localPair(c.vendor, c.vendor_th, lang) ?? undefined}
                         titleSuffix={daysBadge}
                         headerRight={

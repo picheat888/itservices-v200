@@ -221,6 +221,7 @@ export function StockItemDetailModal({
                             eyebrow={t('stock_item_eyebrow')}
                             title={item.name}
                             code={item.sku}
+                            badgesBelow
                             srDescription={[item.sku, [item.brand, item.model].filter(Boolean).join(' ')].filter(Boolean).join(': ')}
                             titleSuffix={
                                 <span

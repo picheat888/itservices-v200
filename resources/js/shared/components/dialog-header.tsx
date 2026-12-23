@@ -24,6 +24,7 @@ export function FocusDialogHeader({
     srDescription,
     subtitle,
     titleSuffix,
+    badgesBelow = false,
     headerRight,
     tone = 'brand',
     accent,
@@ -41,6 +42,8 @@ export function FocusDialogHeader({
     subtitle?: React.ReactNode;
     /** Rendered inside the title row, right after the code chip (e.g. days-remaining badge). */
     titleSuffix?: React.ReactNode;
+    /** Detail dialogs: the code chip and `titleSuffix` go on the line under the title, which keeps its own line. */
+    badgesBelow?: boolean;
     /** Rendered at the header's right edge, left of the dialog's ✕ close button (e.g. status badge). */
     headerRight?: React.ReactNode;
     /** Icon colour by meaning; `accent` overrides it with a category colour. */
@@ -72,6 +75,22 @@ export function FocusDialogHeader({
         : undefined;
     const boxCls = tileSize === 'lg' ? 'h-14 w-14' : 'h-10 w-10';
     const iconCls = tileSize === 'lg' ? 'h-11 w-11' : 'h-8 w-8';
+    const badges = (code || titleSuffix) && (
+        <>
+            {code && (
+                <span
+                    className={cn(
+                        'max-w-full shrink-0 truncate rounded-md px-2 py-0.5 text-xs font-semibold',
+                        accent ? 'text-[var(--ink)] dark:text-[var(--ink-dark)]' : 'bg-brand/10 text-brand-ink',
+                    )}
+                    style={codeStyle}
+                >
+                    {code}
+                </span>
+            )}
+            {titleSuffix}
+        </>
+    );
     return (
         <div className="flex items-center gap-3 px-6 pt-5 pb-4">
             {media ??
@@ -101,19 +120,9 @@ export function FocusDialogHeader({
                 </div>
                 <DialogTitle className="mt-0.5 flex flex-wrap items-center gap-2 text-base font-extrabold tracking-tight">
                     <span className="truncate">{title}</span>
-                    {code && (
-                        <span
-                            className={cn(
-                                'max-w-full shrink-0 truncate rounded-md px-2 py-0.5 text-xs font-semibold',
-                                accent ? 'text-[var(--ink)] dark:text-[var(--ink-dark)]' : 'bg-brand/10 text-brand-ink',
-                            )}
-                            style={codeStyle}
-                        >
-                            {code}
-                        </span>
-                    )}
-                    {titleSuffix}
+                    {badgesBelow ? code && <span className="sr-only">{code}</span> : badges}
                 </DialogTitle>
+                {badgesBelow && badges && <div className="mt-1 flex flex-wrap items-center gap-2">{badges}</div>}
                 {subtitle && <div className="mt-1 flex flex-wrap items-center gap-2">{subtitle}</div>}
             </div>
             {headerRight && <div className="ml-auto flex shrink-0 items-center gap-2 pr-8">{headerRight}</div>}

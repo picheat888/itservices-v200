@@ -193,6 +193,7 @@ function RequestDetailBody({
                 eyebrow={`${t('req_detail_eyebrow')}: ${t(REQUEST_TYPE_META[request.type].labelKey)}`}
                 title={shownTitle}
                 code={request.reference}
+                badgesBelow
                 srDescription={shownTitle}
                 headerRight={
                     <StatusBadge tone={REQUEST_STATUS_META[request.status].tone}>{t(REQUEST_STATUS_META[request.status].labelKey)}</StatusBadge>
