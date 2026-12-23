@@ -74,9 +74,10 @@ export function StockLevelBar({
                     className="absolute inset-y-0 rounded-full bg-emerald-500/20"
                     style={{ left: `${BAR_MIN_X}%`, width: `${BAR_MAX_X - BAR_MIN_X}%` }}
                 />
+                <div className={cn('absolute inset-y-0 left-0 rounded-full', fill)} style={{ width: `${curPct}%` }} />
+                {/* Min and Max lines over the fill */}
                 <div className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 bg-amber-600 dark:bg-amber-500" style={{ left: `${BAR_MIN_X}%` }} />
                 <div className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 bg-blue-600 dark:bg-blue-400" style={{ left: `${BAR_MAX_X}%` }} />
-                <div className={cn('absolute inset-y-0 left-0 rounded-full', fill)} style={{ width: `${curPct}%` }} />
             </div>
             {/* Min / Max labels under the fixed gridlines. */}
             <div className="relative mt-1 h-3 text-[10px]" aria-hidden>
