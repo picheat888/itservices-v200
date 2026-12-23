@@ -1,7 +1,7 @@
 // Dragged column widths: their limits, and what comes back from a damaged or blocked browser storage.
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { clampWidth, readWidths, saveWidths } from '../../resources/js/shared/lib/column-widths.ts';
+import { clampWidth, glideWidths, readWidths, saveWidths } from '../../resources/js/shared/lib/column-widths.ts';
 
 const useStorage = (storage: unknown) => Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true });
 const holding = (text: string | null) => useStorage({ getItem: () => text, setItem: () => {} });
@@ -36,4 +36,12 @@ test('blocked storage gives no widths and does not throw', () => {
     useStorage({ getItem: blocked, setItem: blocked });
     assert.deepEqual(readWidths('t'), {});
     assert.doesNotThrow(() => saveWidths('t', { a: 100 }));
+});
+
+test('a glide starts at the dragged widths, eases, and ends at the columns own widths', () => {
+    const from = { sku: 200, name: 300 };
+    const own = { sku: 100, name: 700 };
+    assert.deepEqual(glideWidths(from, own, 0), from);
+    assert.deepEqual(glideWidths(from, own, 0.5), { sku: 112.5, name: 650 });
+    assert.deepEqual(glideWidths(from, own, 1), own);
 });

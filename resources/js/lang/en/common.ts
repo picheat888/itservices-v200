@@ -191,6 +191,7 @@ export const common: Dict = {
     cmn_of: 'of',
     table_resize_column: 'Resize the {column} column',
     table_resize_hint: 'Drag to resize. Double-click to restore.',
+    table_reset_widths: 'Restore all column widths',
 
     // new-badge.tsx — badge on a just-created row
     badge_new: 'New',

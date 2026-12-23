@@ -1,14 +1,16 @@
-// What a DataTable header cell holds beyond its label: the sort button and the grip that resizes the column.
+// What a DataTable header cell holds beyond its label: the sort button, the grip that resizes the column
+// and, in the first cell, the button that gives every column its own width back.
 import { useT } from '@/lang';
 import { clampWidth, MAX_COLUMN_WIDTH } from '@/shared/lib/column-widths';
 import type { SortDir } from '@/shared/lib/table-sort';
 import { cn } from '@/shared/lib/utils';
-import { useEffect, useRef } from 'react';
+import { RotateCcw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 /** Two triangles; the one matching the current order is solid, the other faint. */
 function SortIcon({ dir }: { dir: SortDir | undefined }) {
     return (
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={cn('h-3.5 w-3.5 shrink-0', !dir && 'opacity-65')}>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={cn('h-3.5 w-3.5 shrink-0', !dir && 'opacity-70')}>
             <path d="M12 3 19 10.5H5z" opacity={dir === 'desc' ? 0.3 : undefined} />
             <path d="M12 21 5 13.5h14z" opacity={dir === 'asc' ? 0.3 : undefined} />
         </svg>
@@ -35,11 +37,46 @@ export function SortButton({ label, dir, picked, align, onClick }: SortButtonPro
                 'hover:text-foreground focus-visible:outline-ring flex w-full items-center gap-1 px-[var(--row-px)] py-[var(--row-py)] font-semibold tracking-wide uppercase focus-visible:outline-2 focus-visible:-outline-offset-2 [@media(pointer:coarse)]:min-h-11',
                 align === 'right' && 'justify-end',
                 align === 'center' && 'justify-center',
-                picked && 'text-brand hover:text-brand shadow-[inset_0_-2px_0_var(--color-brand)] dark:shadow-none',
+                picked && 'bg-brand/10 text-brand-ink hover:text-brand-ink',
             )}
         >
             <span className="truncate">{label}</span>
             <SortIcon dir={dir} />
+        </button>
+    );
+}
+
+interface ResetWidthsButtonProps {
+    /** Some column has a width the reader set. */
+    active: boolean;
+    onReset: (header: HTMLElement) => void;
+}
+
+/** In the table's top-left corner while there is something to reset; its motion is `.reset-widths` in app.css. */
+export function ResetWidthsButton({ active, onReset }: ResetWidthsButtonProps) {
+    const t = useT();
+    const [leaving, setLeaving] = useState(false);
+    if (!active && !leaving) return null;
+
+    const reset = (e: React.MouseEvent<HTMLButtonElement>) => {
+        const header = e.currentTarget.closest('tr')!;
+        // The button is about to go, so keyboard focus moves on to the first grip
+        header.querySelector<HTMLElement>('[role=separator]')?.focus();
+        setLeaving(true);
+        onReset(header);
+    };
+
+    return (
+        <button
+            type="button"
+            onClick={reset}
+            onAnimationEnd={(e) => e.target === e.currentTarget && leaving && setLeaving(false)}
+            data-leaving={leaving || undefined}
+            aria-label={t('table_reset_widths')}
+            title={t('table_reset_widths')}
+            className="reset-widths text-brand-ink focus-visible:outline-ring absolute top-0 left-0 z-[2] grid h-6.5 w-6.5 place-items-center rounded-br-xl focus-visible:outline-2 focus-visible:-outline-offset-2"
+        >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden />
         </button>
     );
 }
@@ -49,18 +86,24 @@ interface ResizeGripProps {
     min: number;
     /** The width the reader set, or undefined while the column has its own. */
     width: number | undefined;
+    /** Nothing to the right to reach over, so the grip stays inside the column. */
+    last: boolean;
     onResize: (px: number | undefined) => void;
     onDone: () => void;
 }
 
 const KEY_STEP: Record<string, number> = { ArrowLeft: -16, ArrowRight: 16 };
 
-export function ResizeGrip({ label, min, width, onResize, onDone }: ResizeGripProps) {
+export function ResizeGrip({ label, min, width, last, onResize, onDone }: ResizeGripProps) {
     const t = useT();
     const stopDrag = useRef<(() => void) | null>(null);
     useEffect(() => () => stopDrag.current?.(), []);
 
     const cellWidth = (grip: HTMLElement) => grip.closest('th')?.offsetWidth ?? min;
+    const gripRef = useRef<HTMLSpanElement>(null);
+    // The width on screen, which a column without a set width only knows once drawn
+    const announceWidth = () => gripRef.current?.setAttribute('aria-valuenow', String(cellWidth(gripRef.current)));
+    useEffect(announceWidth);
 
     const startDrag = (e: React.PointerEvent<HTMLSpanElement>) => {
         if (e.button !== 0) return;
@@ -125,19 +168,23 @@ export function ResizeGrip({ label, min, width, onResize, onDone }: ResizeGripPr
 
     return (
         <span
+            ref={gripRef}
             role="separator"
             aria-orientation="vertical"
             aria-label={t('table_resize_column').replace('{column}', label)}
             aria-valuemin={min}
             aria-valuemax={MAX_COLUMN_WIDTH}
-            aria-valuenow={width}
             title={t('table_resize_hint')}
             tabIndex={0}
+            onFocus={announceWidth}
             onPointerDown={startDrag}
             onDoubleClick={reset}
             onKeyDown={stepWidth}
             // Touch screens have no grip: they scroll the table sideways instead
-            className="after:bg-border hover:after:bg-brand focus-visible:after:bg-brand active:after:bg-brand absolute inset-y-0 right-0 w-2.5 cursor-col-resize touch-none outline-none select-none after:absolute after:inset-y-1.5 after:right-0 after:w-0.5 after:rounded-full hover:after:inset-y-0 focus-visible:after:inset-y-0 active:after:inset-y-0 [@media(pointer:coarse)]:hidden"
+            className={cn(
+                'after:bg-border hover:after:bg-brand focus-visible:after:bg-brand active:after:bg-brand absolute inset-y-0 z-[1] w-6 cursor-col-resize touch-none outline-none select-none after:absolute after:inset-y-1.5 after:w-0.5 after:rounded-full hover:after:inset-y-0 focus-visible:after:inset-y-0 active:after:inset-y-0 [@media(pointer:coarse)]:hidden',
+                last ? 'right-0 after:right-0' : '-right-3 after:right-3',
+            )}
         />
     );
 }

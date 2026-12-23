@@ -627,6 +627,48 @@
     }
 }
 
+/* The reset-widths button in a table's corner: the icon turns while the columns glide back
+   (GLIDE_MS in use-column-widths.ts), then the button fades and the first label returns to its place. */
+.reset-widths {
+    background: color-mix(in srgb, var(--brand) 14%, var(--card));
+    animation: fade-in-only 150ms ease-out;
+}
+.reset-widths:hover {
+    background: color-mix(in srgb, var(--brand) 26%, var(--card));
+}
+.reset-widths[data-leaving] {
+    pointer-events: none;
+    animation: fade-out-only 120ms ease-in 360ms forwards;
+}
+.reset-widths[data-leaving] svg {
+    animation: reset-turn 360ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+@keyframes reset-turn {
+    to {
+        transform: rotate(-360deg);
+    }
+}
+th[data-column]:first-child .truncate {
+    transition: padding-left 140ms ease-out;
+}
+th[data-column]:first-child:has(.reset-widths[data-leaving]) .truncate {
+    transition-delay: 480ms;
+}
+th[data-column]:first-child:has(.reset-widths:not([data-leaving])) .truncate {
+    padding-left: 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .reset-widths,
+    .reset-widths[data-leaving],
+    .reset-widths[data-leaving] svg {
+        animation-duration: 1ms;
+        animation-delay: 0ms;
+    }
+    th[data-column]:first-child .truncate {
+        transition: none;
+    }
+}
+
 /* Pinned table cell: solid card so scrolled cells do not show through, with its row's tint on top */
 .pin-cell {
     background-color: var(--color-card);
@@ -634,7 +676,7 @@
 }
 /* Cells of the column the reader ordered the table by; a pinned one keeps its row's tint underneath */
 .sorted-cell {
-    --sort-tint: color-mix(in oklab, var(--color-brand) 3%, transparent);
+    --sort-tint: color-mix(in oklab, var(--color-brand) 2%, transparent);
     background-image: linear-gradient(var(--sort-tint), var(--sort-tint));
 }
 .dark .sorted-cell {

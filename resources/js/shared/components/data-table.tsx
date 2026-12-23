@@ -1,6 +1,6 @@
 import { useT } from '@/lang';
 import { EmptyState, type EmptyStateProps } from '@/shared/components/empty-state';
-import { ResizeGrip, SortButton } from '@/shared/components/table-head-cell';
+import { ResetWidthsButton, ResizeGrip, SortButton } from '@/shared/components/table-head-cell';
 import { SPARE_COLUMN, useColumnWidths } from '@/shared/hooks/use-column-widths';
 import { useHeldHeight } from '@/shared/hooks/use-held-height';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
@@ -190,9 +190,11 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
     const t = useT();
     const fmtN = useNumberFormat();
-    const { columns, widths, resize, save: saveWidths } = useColumnWidths(resizeKey, givenColumns);
+    const { columns, widths, resize, save: saveWidths, resetAll: resetWidths } = useColumnWidths(resizeKey, givenColumns);
     const shownSort = sort ? (sort.value ?? sort.fallback) : null;
     const sortDir = (c: Column<T>) => (c.sortable && shownSort?.key === c.key ? shownSort.dir : undefined);
+    // A resizable header lets its grip out, so its label does the cutting
+    const plainHeader = (c: Column<T>) => (resizeKey && c.resizeMin ? <span className="block truncate">{c.header}</span> : c.header);
     const isPicked = (c: Column<T>) => sort?.value?.key === c.key;
     const ariaSort = (c: Column<T>) => {
         const dir = sortDir(c);
@@ -398,9 +400,10 @@ export function DataTable<T>({
                         )}
                     >
                         <tr className={cn('border-border border-b', TABLE_HEAD)}>
-                            {columns.map((c) => (
+                            {columns.map((c, index) => (
                                 <th
                                     key={c.key}
+                                    data-column={resizeKey ? c.key : undefined}
                                     title={typeof c.header === 'string' ? c.header : undefined}
                                     aria-sort={ariaSort(c)}
                                     style={stickyStyle(c)}
@@ -410,11 +413,14 @@ export function DataTable<T>({
                                         'text-muted-foreground overflow-hidden px-[var(--row-px)] py-[var(--row-py)] text-[11.5px] font-semibold tracking-wide text-ellipsis whitespace-nowrap uppercase',
                                         alignClass(c.align),
                                         hideClass(c),
-                                        resizeKey && c.resizeMin && 'relative',
+                                        // The grip reaches over the next column; pinned headers stay above it
+                                        resizeKey && c.resizeMin && 'relative overflow-visible',
+                                        resizeKey && c.sticky && 'z-[2]',
                                         // The sort button brings the padding, so it fills the cell
                                         sort && c.sortable && 'p-0',
                                     )}
                                 >
+                                    {resizeKey && index === 0 && <ResetWidthsButton active={Object.keys(widths).length > 0} onReset={resetWidths} />}
                                     {sort && c.sortable ? (
                                         <SortButton
                                             label={c.header}
@@ -424,13 +430,14 @@ export function DataTable<T>({
                                             onClick={() => sort.onChange(nextSort(sort.value, c.key, c.sortable ?? 'asc', sort.fallback))}
                                         />
                                     ) : (
-                                        c.header
+                                        plainHeader(c)
                                     )}
                                     {resizeKey && c.resizeMin && (
                                         <ResizeGrip
                                             label={typeof c.header === 'string' ? c.header : c.key}
                                             min={c.resizeMin}
                                             width={widths[c.key]}
+                                            last={index === columns.length - 1}
                                             onResize={(px) => resize(c.key, px)}
                                             onDone={saveWidths}
                                         />

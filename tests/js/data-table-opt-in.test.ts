@@ -18,11 +18,23 @@ test('the grip needs the resizeKey prop and a column minimum', () => {
 });
 
 test('without a resizeKey the columns are the ones the caller gave', () => {
-    assert.match(read('hooks/use-column-widths.ts'), /columns: tableKey \? applyWidths\(columns, widths\) : columns/);
+    assert.match(read('hooks/use-column-widths.ts'), /columns: tableKey \? applyWidths\(columns, widths, gliding\) : columns/);
 });
 
 test('only an order the reader picked is highlighted, not the list order', () => {
     assert.match(table, /const isPicked = \(c: Column<T>\) => sort\?\.value\?\.key === c\.key;/);
     assert.match(table, /isPicked\(c\) && 'sorted-cell'/);
-    assert.match(read('components/table-head-cell.tsx'), /picked && 'text-brand hover:text-brand /);
+    assert.match(read('components/table-head-cell.tsx'), /picked &&\s*'bg-brand\/10 text-brand-ink /);
+});
+
+test('the grip is a 24px target and tells its column width', () => {
+    const cell = read('components/table-head-cell.tsx');
+    assert.match(cell, /absolute inset-y-0 z-\[1\] w-6 /);
+    assert.match(cell, /setAttribute\('aria-valuenow'/);
+});
+
+test('the reset button needs the resizeKey prop and sits in the first header only', () => {
+    assert.match(table, /\{resizeKey && index === 0 && <ResetWidthsButton active=\{Object\.keys\(widths\)\.length > 0\}/);
+    assert.equal(table.match(/<ResetWidthsButton/g)?.length, 1);
+    assert.match(table, /data-column=\{resizeKey \? c\.key : undefined\}/);
 });

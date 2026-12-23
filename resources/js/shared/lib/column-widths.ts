@@ -11,6 +11,12 @@ const storageKey = (tableKey: string) => `table.${tableKey}.widths`;
 export const clampWidth = (px: number, min = MIN_COLUMN_WIDTH): number =>
     Number.isFinite(px) ? Math.round(Math.min(MAX_COLUMN_WIDTH, Math.max(min, px))) : min;
 
+/** The widths `progress` (0 to 1) of the way back to the columns' own, slowing at the end. */
+export function glideWidths(from: ColumnWidths, own: ColumnWidths, progress: number): ColumnWidths {
+    const eased = 1 - (1 - progress) ** 3;
+    return Object.fromEntries(Object.entries(own).map(([key, px]) => [key, from[key] + (px - from[key]) * eased]));
+}
+
 /** The saved widths; anything unreadable is left out. */
 export function readWidths(tableKey: string): ColumnWidths {
     try {

@@ -191,6 +191,7 @@ export const common: Dict = {
     cmn_of: 'จาก',
     table_resize_column: 'ปรับความกว้างคอลัมน์ {column}',
     table_resize_hint: 'ลากเพื่อปรับความกว้าง ดับเบิลคลิกเพื่อคืนค่าเดิม',
+    table_reset_widths: 'คืนความกว้างเดิมทุกคอลัมน์',
 
     // new-badge.tsx — ป้ายแถวที่เพิ่งเพิ่ม
     badge_new: 'ใหม่',
