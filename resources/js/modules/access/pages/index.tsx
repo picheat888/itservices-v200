@@ -1,6 +1,7 @@
 import { useT } from '@/lang';
 import { useAuth } from '@/modules/auth';
 import { AvatarStack } from '@/shared/components/avatar-stack';
+import { ClearFiltersButton } from '@/shared/components/clear-filters-button';
 import { DataTable, type Column } from '@/shared/components/data-table';
 import type { EmptyStateProps } from '@/shared/components/empty-state';
 import { FilterPopover } from '@/shared/components/filter-popover';
@@ -210,6 +211,9 @@ export default function AccessControlPage() {
     const setFsDept = setEgDept;
     const setSwLicense = (v: string) => list.setFilter('license', v);
     const setSwPublisher = (v: string) => list.setFilter('brand', v);
+    const swFilterCount = (swLicense ? 1 : 0) + (swPublisher ? 1 : 0);
+    const clearDept = () => setEgDept('');
+    const clearSoftwareFilters = () => list.setParams({ license: null, brand: null, page: null });
 
     const emailGroups = useEmailGroups(canView['email-groups']);
     const fileShares = useFileShares(canView['file-shares']);
@@ -273,7 +277,7 @@ export default function AccessControlPage() {
 
     // "Filters" popover next to the search box (client-side), one per tab that needs it.
     const emailFilter = (
-        <FilterPopover count={egDept ? 1 : 0} onClear={() => setEgDept('')} resultCount={egFiltered.length}>
+        <FilterPopover count={egDept ? 1 : 0} onClear={clearDept} resultCount={egFiltered.length}>
             {() => (
                 <div>
                     {fieldLabel('eg-dept', <Building2 className="h-3.5 w-3.5" aria-hidden />, t('access_department'))}
@@ -292,7 +296,7 @@ export default function AccessControlPage() {
         </FilterPopover>
     );
     const fileFilter = (
-        <FilterPopover count={fsDept ? 1 : 0} onClear={() => setFsDept('')} resultCount={fsFiltered.length}>
+        <FilterPopover count={fsDept ? 1 : 0} onClear={clearDept} resultCount={fsFiltered.length}>
             {() => (
                 <div>
                     {fieldLabel('fs-dept', <Building2 className="h-3.5 w-3.5" aria-hidden />, t('access_department'))}
@@ -311,15 +315,7 @@ export default function AccessControlPage() {
         </FilterPopover>
     );
     const softwareFilter = (
-        <FilterPopover
-            count={(swLicense ? 1 : 0) + (swPublisher ? 1 : 0)}
-            width={420}
-            onClear={() => {
-                setSwLicense('');
-                setSwPublisher('');
-            }}
-            resultCount={swFiltered.length}
-        >
+        <FilterPopover count={swFilterCount} width={420} onClear={clearSoftwareFilters} resultCount={swFiltered.length}>
             {() => (
                 <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -668,7 +664,12 @@ export default function AccessControlPage() {
                             }
                             onRowClick={openEmailGroup}
                             loading={emailGroups.isLoading}
-                            filters={emailFilter}
+                            filters={
+                                <>
+                                    {emailFilter}
+                                    <ClearFiltersButton active={!!egDept} onClear={clearDept} />
+                                </>
+                            }
                             paging={list.table.paging}
                             search={list.table.search}
                             actions={addButton('email-groups')}
@@ -688,7 +689,12 @@ export default function AccessControlPage() {
                             }
                             onRowClick={openFileShare}
                             loading={fileShares.isLoading}
-                            filters={fileFilter}
+                            filters={
+                                <>
+                                    {fileFilter}
+                                    <ClearFiltersButton active={!!fsDept} onClear={clearDept} />
+                                </>
+                            }
                             paging={list.table.paging}
                             search={list.table.search}
                             actions={addButton('file-shares')}
@@ -723,7 +729,12 @@ export default function AccessControlPage() {
                             searchable={(s) => `${s.name} ${s.publisher ?? ''}`}
                             onRowClick={openSoftware}
                             loading={software.isLoading}
-                            filters={softwareFilter}
+                            filters={
+                                <>
+                                    {softwareFilter}
+                                    <ClearFiltersButton active={swFilterCount > 0} onClear={clearSoftwareFilters} />
+                                </>
+                            }
                             paging={list.table.paging}
                             search={list.table.search}
                             actions={addButton('software')}

@@ -1,5 +1,6 @@
 import { useT } from '@/lang';
 import { useAuth } from '@/modules/auth';
+import { ClearFiltersButton } from '@/shared/components/clear-filters-button';
 import { Column, DataTable } from '@/shared/components/data-table';
 import { DateTimeCell } from '@/shared/components/date-time-cell';
 import { EmptyState, type EmptyStateProps } from '@/shared/components/empty-state';
@@ -378,6 +379,7 @@ export default function RequestsPage() {
     ];
 
     const filterCount = (status ? 1 : 0) + (type ? 1 : 0) + (filedRange || filedDays ? 1 : 0);
+    const clearFilters = () => list.setParams({ status: null, type: null, filed_days: null, filed_from: null, filed_to: null, page: null });
     const hasSearchOrFilter = search !== '' || filterCount > 0;
     const listEmpty: EmptyStateProps = hasSearchOrFilter
         ? { kind: 'search', title: t('req_empty_list_all_search'), hint: t('req_empty_list_all_search_hint') }
@@ -661,14 +663,7 @@ export default function RequestsPage() {
                                     spellCheck={false}
                                 />
                             </div>
-                            <FilterPopover
-                                count={filterCount}
-                                width={460}
-                                resultCount={meta?.total}
-                                onClear={() =>
-                                    list.setParams({ status: null, type: null, filed_days: null, filed_from: null, filed_to: null, page: null })
-                                }
-                            >
+                            <FilterPopover count={filterCount} width={460} resultCount={meta?.total} onClear={clearFilters}>
                                 {() => (
                                     <div className="grid grid-cols-2 gap-3">
                                         <div>
@@ -729,6 +724,7 @@ export default function RequestsPage() {
                                     </div>
                                 )}
                             </FilterPopover>
+                            <ClearFiltersButton active={filterCount > 0} onClear={clearFilters} />
                         </div>
                         <DataTable
                             columns={columns}

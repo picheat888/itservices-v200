@@ -1,4 +1,5 @@
 import { useT } from '@/lang';
+import { ClearFiltersButton } from '@/shared/components/clear-filters-button';
 import { Column, DataTable } from '@/shared/components/data-table';
 import { LoadFailed } from '@/shared/components/load-failed';
 import { NEW_ROW_CLASS, NewBadge } from '@/shared/components/new-badge';
@@ -53,6 +54,7 @@ export function SectionsTab({ canAdd, canEdit, canDelete }: { canAdd: boolean; c
     const sort: SortKey = isSortKey(sortParam) ? sortParam : DEFAULT_SORT;
     const setDeptFilter = (value: string) => list.setFilter('dept', value);
     const setSort = (value: SortKey) => list.setFilter('sort', value === DEFAULT_SORT ? '' : value);
+    const clearFilters = () => list.setParams({ dept: null, sort: null, page: null });
     // A section the user just added stays on top for a minute, whatever the department filter
     const newSections = useNewRows({ scope: 'sections', rows: sections, rowKey: (s) => s.id, view: list.view('dept', 'sort') });
     const [membersOf, setMembersOf] = useState<Section | null>(null);
@@ -234,6 +236,7 @@ export function SectionsTab({ canAdd, canEdit, canDelete }: { canAdd: boolean; c
                                 </SelectItem>
                             </SelectContent>
                         </Select>
+                        <ClearFiltersButton active={deptFilter !== '' || sort !== DEFAULT_SORT} onClear={clearFilters} />
                     </>
                 }
                 actions={

@@ -1,5 +1,6 @@
 import { useT } from '@/lang';
 import { useAuth } from '@/modules/auth';
+import { ClearFiltersButton } from '@/shared/components/clear-filters-button';
 import { Column, DataTable } from '@/shared/components/data-table';
 import { EmptyState } from '@/shared/components/empty-state';
 import { FilterPopover } from '@/shared/components/filter-popover';
@@ -1068,6 +1069,7 @@ function DirectoryTab({
                         </div>
                     )}
                 </FilterPopover>
+                <ClearFiltersButton active={activeFilterCount > 0} onClear={clearFilters} />
             </div>
 
             <DataTable
