@@ -7,21 +7,24 @@ import { flushSync } from 'react-dom';
 /** As long as the reset icon's turn (.reset-widths in app.css). */
 const GLIDE_MS = 360;
 
+/** What the widths need to know of a column. */
+export type SizedColumn = Pick<Column<never>, 'key' | 'width' | 'resizeMin'>;
+
 /** Takes up the space left over once every other column has a width of its own. */
 export const SPARE_COLUMN: Column<unknown> = { key: '__spare', header: null, minWidth: '0px', render: () => null };
 
 /** The columns with the reader's widths; a spare column joins them when no column is left to stretch. */
-function applyWidths<T>(columns: Column<T>[], widths: ColumnWidths, gliding: boolean): Column<T>[] {
+function applyWidths<C extends SizedColumn>(columns: C[], widths: ColumnWidths, gliding: boolean): C[] {
     // A glide passes through widths outside the drag limits: a stretched column can be wider than any drag
-    const px = (c: Column<T>) => (gliding ? widths[c.key] : clampWidth(widths[c.key], c.resizeMin));
+    const px = (c: C) => (gliding ? widths[c.key] : clampWidth(widths[c.key], c.resizeMin));
     const sized = columns.map((c) => (c.resizeMin && widths[c.key] ? { ...c, width: `${px(c)}px` } : c));
     if (sized.some((c) => !c.width)) return sized;
     // Before an actions column (the last one, not resizable) so it stays at the right edge
     const end = sized[sized.length - 1]?.resizeMin ? sized.length : sized.length - 1;
-    return [...sized.slice(0, end), SPARE_COLUMN as Column<T>, ...sized.slice(end)];
+    return [...sized.slice(0, end), SPARE_COLUMN as unknown as C, ...sized.slice(end)];
 }
 
-export function useColumnWidths<T>(tableKey: string | undefined, columns: Column<T>[]) {
+export function useColumnWidths<C extends SizedColumn>(tableKey: string | undefined, columns: C[]) {
     const [widths, setWidths] = useState<ColumnWidths>(() => (tableKey ? readWidths(tableKey) : {}));
     const [gliding, setGliding] = useState(false);
     const latest = useRef(widths);

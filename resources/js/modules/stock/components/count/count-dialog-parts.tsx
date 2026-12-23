@@ -4,14 +4,14 @@ import { FocusDialogHeader } from '@/shared/components/dialog-header';
 import { EmptyState } from '@/shared/components/empty-state';
 import { LoadFailedPanel } from '@/shared/components/load-failed';
 import { RecordMissing, recordMissingContentClass } from '@/shared/components/record-missing';
-import { ScrollTable, type ScrollTableHead } from '@/shared/components/scroll-table';
+import { SortableScrollTable, type ScrollTableColumn } from '@/shared/components/sortable-scroll-table';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { cn } from '@/shared/lib/utils';
 import type { StockCount } from '@/shared/types';
 import { DialogFooterBar } from '@/shared/ui/dialog';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { ClipboardCheck } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode, RefObject } from 'react';
 
 const FACT_COLS = { 4: 'grid-cols-4', 5: 'grid-cols-5' } as const;
 
@@ -38,32 +38,41 @@ const ROW_H = { sheet: 'h-[53px]', done: 'h-[49px]' } as const;
 // Footer buttons of each dialog (sheet: cancel, save draft, review; done: print, close)
 const FOOTER = { sheet: ['w-[99px]', 'w-[88px]', 'w-[140px]'], done: ['w-[88px]', 'w-[72px]'] } as const;
 const SKELETON_ROWS = { sheet: 12, doneFallback: 6, doneMax: 14 } as const;
-const COLS = {
-    sheet: ['', 'w-[72px] lg:w-[90px]', 'w-[104px] lg:w-[120px]', 'w-[88px] lg:w-[96px]', 'w-[210px] lg:w-[330px]'],
-    done: ['', 'w-[72px] lg:w-[90px]', 'w-[72px] lg:w-[90px]', 'w-[88px] lg:w-[96px]', 'w-[220px] lg:w-[360px]'],
-} as const;
+const UNSORTED = { value: null, onChange: () => undefined };
 const bar = (className: string) => <Skeleton className={className} />;
 
-// The lines table of both count dialogs (and their skeleton): one set of columns, header cells and classes
-export const COUNT_TABLE = 'w-full table-fixed border-separate border-spacing-0 text-sm';
-export const COUNT_TH = 'border-border border-b px-3 py-2';
-export const COUNT_HEAD_ROW = 'text-muted-foreground text-left text-xs font-medium';
+// Widths of the columns, narrower on a tablet; the item column takes the rest
+const COL_WIDTHS = {
+    sheet: '[--col-system:92px] [--col-counted:112px] [--col-diff:92px] [--col-reason:210px] lg:[--col-system:108px] lg:[--col-counted:120px] lg:[--col-diff:118px] lg:[--col-reason:330px]',
+    done: '[--col-system:92px] [--col-counted:92px] [--col-diff:92px] [--col-reason:220px] lg:[--col-system:108px] lg:[--col-counted:104px] lg:[--col-diff:118px] lg:[--col-reason:360px]',
+} as const;
 
-export const countHeads = (t: ReturnType<typeof useT>): ScrollTableHead[] => [
-    { label: t('stock_item') },
-    { label: t('stock_count_col_system'), className: 'text-right' },
-    { label: t('stock_count_col_counted'), className: 'text-right' },
-    { label: t('stock_count_col_diff'), className: 'text-center' },
-    { label: t('stock_count_col_reason') },
-];
+interface CountLinesTableProps {
+    kind: 'sheet' | 'done';
+    sort: ComponentProps<typeof SortableScrollTable>['sort'];
+    bodyRef?: RefObject<HTMLDivElement | null>;
+    after?: ReactNode;
+    children: ReactNode;
+}
 
-export function CountCols({ kind }: { kind: 'sheet' | 'done' }) {
+/** The lines table of both count dialogs and their skeleton. */
+export function CountLinesTable({ kind, ...table }: CountLinesTableProps) {
+    const t = useT();
+    const columns: ScrollTableColumn[] = [
+        { key: 'item', label: t('stock_item'), sortable: 'asc', resizeMin: 140, minWidth: '140px' },
+        { key: 'system', label: t('stock_count_col_system'), sortable: 'desc', align: 'right', resizeMin: 80, width: 'var(--col-system)' },
+        // The count box is 80px and needs its padding
+        { key: 'counted', label: t('stock_count_col_counted'), sortable: 'desc', align: 'right', resizeMin: 104, width: 'var(--col-counted)' },
+        { key: 'diff', label: t('stock_count_col_diff'), sortable: 'asc', align: 'center', resizeMin: 80, width: 'var(--col-diff)' },
+        { key: 'reason', label: t('stock_count_col_reason'), sortable: 'asc', width: 'var(--col-reason)' },
+    ];
     return (
-        <>
-            {COLS[kind].map((w, i) => (
-                <col key={i} className={w || undefined} />
-            ))}
-        </>
+        <SortableScrollTable
+            {...table}
+            columns={columns}
+            resizeKey={`stock-count-${kind}`}
+            className={cn('border-border flex-1 rounded-lg border', COL_WIDTHS[kind])}
+        />
     );
 }
 
@@ -107,7 +116,7 @@ export function CountDialogPending({
                     <LoadFailedPanel onRetry={onRetry} />
                 ) : (
                     <div role="status" className={cn('flex min-h-0 flex-1 flex-col', done ? 'gap-3.5' : 'gap-3')}>
-                        <div aria-hidden className={cn('flex min-h-0 flex-1 flex-col', done ? 'gap-3.5' : 'gap-3')}>
+                        <div aria-hidden inert className={cn('flex min-h-0 flex-1 flex-col', done ? 'gap-3.5' : 'gap-3')}>
                             <CountFacts items={facts.map((key) => ({ label: t(key as Parameters<typeof t>[0]), value: bar('my-0.5 h-4 w-24') }))} />
                             {done ? (
                                 <>
@@ -140,13 +149,9 @@ export function CountDialogPending({
                                     ))}
                                 </div>
                             )}
-                            <ScrollTable
-                                className="border-border flex-1 rounded-lg border"
-                                tableClassName={COUNT_TABLE}
-                                cols={<CountCols kind={kind} />}
-                                heads={countHeads(t)}
-                                thClassName={COUNT_TH}
-                                headRowClassName={COUNT_HEAD_ROW}
+                            <CountLinesTable
+                                kind={kind}
+                                sort={UNSORTED}
                                 after={done && rows === 0 && <EmptyState title={t('stock_count_nothing_to_adjust')} className="min-h-0 py-8" />}
                             >
                                 <tbody>
@@ -163,7 +168,7 @@ export function CountDialogPending({
                                         </tr>
                                     ))}
                                 </tbody>
-                            </ScrollTable>
+                            </CountLinesTable>
                             {!done && bar('h-3 w-1/2 shrink-0')}
                         </div>
                         <span className="sr-only">{t('loading')}</span>

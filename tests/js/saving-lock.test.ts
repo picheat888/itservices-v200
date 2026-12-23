@@ -321,7 +321,7 @@ function enclosed(src: string, start: number): string {
 }
 
 test('no inert saving lock covers a scroller, which inert would stop scrolling', () => {
-    const scroller = /overflow-(y-)?auto|<ScrollTable\b/;
+    const scroller = /overflow-(y-)?auto|<(ScrollTable|CountLinesTable)\b/;
     // A lock over a list that scrolls blocks input with listeners instead (scrollsInside), so the list still scrolls
     const scrolls = (src: string, name: string) => new RegExp(`const ${name} = useSavingLock\\([^;]*scrollsInside: true`).test(src);
     const offenders = tsxFiles('modules').flatMap((file) => {

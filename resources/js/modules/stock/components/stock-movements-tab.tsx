@@ -2,9 +2,11 @@ import { useT } from '@/lang';
 import { type Column, DataTable } from '@/shared/components/data-table';
 import { EmptyPane } from '@/shared/components/empty-pane';
 import { StatusBadge } from '@/shared/components/status-badge';
+import { useDateColumnWidth } from '@/shared/hooks/use-date-column-width';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useLocalPair } from '@/shared/hooks/use-local-name';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { useRowSort } from '@/shared/hooks/use-row-sort';
 import { cn } from '@/shared/lib/utils';
 import { type StockMovementType } from '@/shared/types';
 import { useEffect, useState } from 'react';
@@ -24,11 +26,14 @@ type Move = {
     moved_at: string | null;
 };
 
+const routeOf = (m: Move) => [m.from_label, m.to_label].filter(Boolean).join(' → ');
+
 /** Movements tab: a fill-height table of the item's stock movements (date, doc, type, qty, route, by). */
 export function StockMovementsTab({ itemId }: { itemId: number }) {
     const t = useT();
     const fmtN = useNumberFormat();
     const fmt = useDateFormat();
+    const dateWidth = useDateColumnWidth();
     const pairOf = useLocalPair();
     const { data: history, isLoading } = useStockItemHistory(itemId);
     const [query, setQuery] = useState('');
@@ -36,24 +41,49 @@ export function StockMovementsTab({ itemId }: { itemId: number }) {
     const moves = (history?.movements ?? []) as Move[];
     const typeLabel = (type: StockMovementType) => t(`stock_mv_${type}` as Parameters<typeof t>[0]);
 
+    const sorted = useRowSort(
+        moves,
+        {
+            moved_at: (m) => m.moved_at,
+            doc_no: (m) => m.doc_no,
+            type: (m) => typeLabel(m.type),
+            qty: (m) => MV_META[m.type].sign * m.qty || m.qty,
+            route: (m) => routeOf(m),
+            recorded_by: (m) => pairOf(m.recorded_by, m.recorded_by_th),
+        },
+        { key: 'moved_at', dir: 'desc' },
+    );
+
     const columns: Column<Move>[] = [
         {
             key: 'moved_at',
+            sortable: 'desc',
+            resizeMin: 100,
+            width: `max(${dateWidth}, 120px)`,
             header: t('stock_date'),
             render: (m) => <span className="text-muted-foreground text-xs">{fmt.date(m.moved_at)}</span>,
         },
         {
             key: 'doc_no',
+            sortable: 'asc',
+            resizeMin: 110,
+            width: '140px',
             header: t('stock_doc_no'),
             render: (m) => <span className="text-xs">{m.doc_no ?? '—'}</span>,
         },
         {
             key: 'type',
+            sortable: 'asc',
+            resizeMin: 100,
+            width: '140px',
             header: t('stock_mv_type'),
             render: (m) => <StatusBadge tone={MV_META[m.type].tone}>{typeLabel(m.type)}</StatusBadge>,
         },
         {
             key: 'qty',
+            sortable: 'desc',
+            resizeMin: 80,
+            width: '110px',
             header: t('stock_qty'),
             align: 'right',
             render: (m) => {
@@ -73,11 +103,17 @@ export function StockMovementsTab({ itemId }: { itemId: number }) {
         },
         {
             key: 'route',
+            sortable: 'asc',
+            resizeMin: 140,
+            minWidth: '14rem',
             header: `${t('stock_from')} → ${t('stock_to')}`,
-            render: (m) => <span className="text-xs">{[m.from_label, m.to_label].filter(Boolean).join(' → ') || '—'}</span>,
+            render: (m) => <span className="text-xs">{routeOf(m) || '—'}</span>,
         },
         {
             key: 'recorded_by',
+            sortable: 'asc',
+            resizeMin: 100,
+            width: '180px',
             header: t('stock_by'),
             render: (m) => <span className="text-xs">{pairOf(m.recorded_by, m.recorded_by_th) ?? '—'}</span>,
         },
@@ -93,7 +129,9 @@ export function StockMovementsTab({ itemId }: { itemId: number }) {
                 fillHeight
                 loading={isLoading}
                 columns={columns}
-                rows={moves}
+                rows={sorted.rows}
+                sort={sorted.table}
+                resizeKey="stock-item-movements"
                 rowKey={(m) => m.id}
                 search={{ value: query, onChange: setQuery }}
                 empty={{

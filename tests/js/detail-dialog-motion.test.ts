@@ -110,6 +110,9 @@ test('rows scroll in their own box under a header strip, so the scrollbar never 
     assert.match(scrollTable, /<div ref=\{bodyRef\} className="min-h-0 overflow-auto overscroll-contain \[scrollbar-gutter:stable\]">/);
     // The data table keeps real column headers for screen readers
     assert.match(scrollTable, /<th key=\{i\} scope="col" className="h-0 border-0 p-0">\s*<span className="sr-only">\{h\.label\}<\/span>/);
+    const sortable = read('resources/js/shared/components/sortable-scroll-table.tsx');
+    assert.match(sortable, /className=\{cn\('shrink-0 overflow-hidden \[scrollbar-gutter:stable\]', TABLE_HEAD\)\}/);
+    assert.match(sortable, /className="min-h-0 overflow-auto overscroll-contain \[scrollbar-gutter:stable\]"/);
     for (const [name, file] of [
         ['request detail', requestDetail],
         ['movements', movements],
@@ -118,7 +121,7 @@ test('rows scroll in their own box under a header strip, so the scrollbar never 
         ['count skeleton', countParts],
         ['lots drawn', read('resources/js/modules/stock/components/lots-drawn-card.tsx')],
     ] as const) {
-        assert.match(file, /<ScrollTable/, name);
+        assert.match(file, /<(ScrollTable|SortableScrollTable|CountLinesTable)\b/, name);
         assert.doesNotMatch(file, /sticky top-0/, name);
     }
 });

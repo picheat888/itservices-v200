@@ -2,11 +2,11 @@
 import { useT } from '@/lang';
 import { FocusDialogHeader } from '@/shared/components/dialog-header';
 import { EmptyState } from '@/shared/components/empty-state';
-import { ScrollTable } from '@/shared/components/scroll-table';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { localPair } from '@/shared/lib/local-name';
+import { sortRows, type TableSort } from '@/shared/lib/table-sort';
 import { cn } from '@/shared/lib/utils';
 import type { StockCount } from '@/shared/types';
 import { Button, buttonVariants } from '@/shared/ui/button';
@@ -20,18 +20,9 @@ import { stockCountApi } from '../../api/stockApi';
 import { useStockCountMutations } from '../../hooks/use-stock';
 import { sheetSummary } from '../../lib/count-sheet';
 import { stockRefusalText } from '../../lib/refusal';
-import {
-    COUNT_HEAD_ROW,
-    COUNT_TABLE,
-    COUNT_TH,
-    CountCols,
-    CountDialogPending,
-    CountFacts,
-    countHeads,
-    pendingFrameClass,
-} from './count-dialog-parts';
+import { CountDialogPending, CountFacts, CountLinesTable, pendingFrameClass } from './count-dialog-parts';
 import { CountKpiCards } from './count-kpi-cards';
-import { varianceOf } from './count-line-parts';
+import { useCountSortValues, varianceOf } from './count-line-parts';
 import { CountReadRow } from './count-sheet-row';
 
 export function CountDoneDialog({
@@ -70,15 +61,20 @@ export function CountDoneDialog({
 
     // Each opening starts on the differing rows only
     const [onlyDiff, setOnlyDiff] = useState(true);
+    const [sort, setSort] = useState<TableSort | null>(null);
+    const sortValues = useCountSortValues();
     const [wasOpen, setWasOpen] = useState(open);
     if (open !== wasOpen) {
         setWasOpen(open);
-        if (open) setOnlyDiff(true);
+        if (open) {
+            setOnlyDiff(true);
+            setSort(null);
+        }
     }
 
     const lines = shown?.lines ?? [];
     const differing = lines.filter((l) => (varianceOf(l) ?? 0) !== 0);
-    const rows = onlyDiff ? differing : lines;
+    const rows = sortRows(onlyDiff ? differing : lines, sort, sortValues, lang);
     const manual = shown?.adjust_mode === 'manual';
     const showRecount = canRecount && !manual && shown?.warehouse_id != null && differing.length > 0;
 
@@ -126,7 +122,10 @@ export function CountDoneDialog({
                                     { label: t('stock_warehouse'), value: shown.warehouse || '—' },
                                     { label: t('stock_count_opened_by'), value: localPair(shown.counted_by, shown.counted_by_th, lang) || '—' },
                                     { label: t('stock_count_opened_at'), value: stamp(shown.created_at) },
-                                    { label: t('stock_count_committed_by'), value: localPair(shown.committed_by, shown.committed_by_th, lang) || '—' },
+                                    {
+                                        label: t('stock_count_committed_by'),
+                                        value: localPair(shown.committed_by, shown.committed_by_th, lang) || '—',
+                                    },
                                     { label: t('stock_count_committed_at'), value: stamp(shown.committed_at) },
                                 ]}
                             />
@@ -142,13 +141,9 @@ export function CountDoneDialog({
                                 {t('stock_count_only_diff')}
                             </label>
 
-                            <ScrollTable
-                                className="border-border flex-1 rounded-lg border"
-                                tableClassName={COUNT_TABLE}
-                                cols={<CountCols kind="done" />}
-                                heads={countHeads(t)}
-                                thClassName={COUNT_TH}
-                                headRowClassName={COUNT_HEAD_ROW}
+                            <CountLinesTable
+                                kind="done"
+                                sort={{ value: sort, onChange: setSort }}
                                 after={rows.length === 0 && <EmptyState title={t('stock_count_nothing_to_adjust')} className="min-h-0 py-8" />}
                             >
                                 <tbody>
@@ -156,7 +151,7 @@ export function CountDoneDialog({
                                         <CountReadRow key={l.id} line={l} />
                                     ))}
                                 </tbody>
-                            </ScrollTable>
+                            </CountLinesTable>
                         </DialogBody>
                         <DialogFooterBar>
                             {showRecount && (

@@ -416,3 +416,11 @@ test('the count screens name an uncounted serial row, re-announce a repeated sca
         assert.ok(!file.includes('const statusTone'));
     }
 });
+
+test('the kept rows follow the order they were picked in, so a sorted sheet holds still while it is edited', () => {
+    const lines = [1, 2, 3].map((id) => ({ ...savedLine({ sku: `S${id}` }), id }));
+    assert.deepEqual(
+        linesByIds(lines, [3, 1, 99]).map((l) => l.id),
+        [3, 1],
+    );
+});

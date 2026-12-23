@@ -3,13 +3,13 @@ import { useT } from '@/lang';
 import { FocusDialogHeader } from '@/shared/components/dialog-header';
 import { EmptyState } from '@/shared/components/empty-state';
 import { SaveButton } from '@/shared/components/save-button';
-import { ScrollTable } from '@/shared/components/scroll-table';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { localPair } from '@/shared/lib/local-name';
 import { searchLabel } from '@/shared/lib/search-words';
+import { sortParam, sortRows, type TableSort } from '@/shared/lib/table-sort';
 import { cn } from '@/shared/lib/utils';
 import type { CountReason, StockCount, StockCountLine } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -36,16 +36,8 @@ import {
 } from '../../lib/count-sheet';
 import { stockRefusalText } from '../../lib/refusal';
 import { CountChip } from './count-chip';
-import {
-    COUNT_HEAD_ROW,
-    COUNT_TABLE,
-    COUNT_TH,
-    CountCols,
-    CountDialogPending,
-    CountFacts,
-    countHeads,
-    pendingFrameClass,
-} from './count-dialog-parts';
+import { CountDialogPending, CountFacts, CountLinesTable, pendingFrameClass } from './count-dialog-parts';
+import { useCountSortValues } from './count-line-parts';
 import { CountReviewDialog } from './count-review-dialog';
 import { CountSerialDialog } from './count-serial-dialog';
 import { CountReadRow, CountSheetRow } from './count-sheet-row';
@@ -96,6 +88,8 @@ export function CountSheetDialog({
     const [edits, setEdits] = useState<Record<number, LineEdit>>({});
     const [chip, setChip] = useState<SheetChip>('all');
     const [query, setQuery] = useState('');
+    const [sort, setSort] = useState<TableSort | null>(null);
+    const sortValues = useCountSortValues();
     const [filterRun, setFilterRun] = useState(0);
     const [serial, setSerial] = useState<{ lineId: number; open: boolean } | null>(null);
     const [review, setReview] = useState<{ open: boolean; lines: StockCountLine[] }>({ open: false, lines: [] });
@@ -111,6 +105,7 @@ export function CountSheetDialog({
             setEdits({});
             setChip('all');
             setQuery('');
+            setSort(null);
             setSaved(false);
         }
     }
@@ -130,12 +125,12 @@ export function CountSheetDialog({
     const guardClose = useDiscardGuard(open && dirty);
     const summary = sheetSummary(lines);
 
-    // The rows a filter picks stay in view while they are edited, until the filter is set again
-    const filterKey = `${openKey}|${savedLines.length}|${chip}|${query}|${filterRun}`;
+    // The rows a filter picks stay in view and in place while they are edited, until the filter or the order is set again
+    const filterKey = [openKey, savedLines.length, chip, query, filterRun, sort && sortParam(sort), lang].join('|');
     const [picked, setPicked] = useState<{ key: string; ids: number[] } | null>(null);
     let shownIds = picked?.key === filterKey ? picked.ids : null;
     if (shownIds === null) {
-        shownIds = filterIds(lines, chip, query);
+        shownIds = filterIds(sortRows(lines, sort, sortValues, lang), chip, query);
         setPicked({ key: filterKey, ids: shownIds });
     }
     const visible = linesByIds(lines, shownIds);
@@ -348,14 +343,10 @@ export function CountSheetDialog({
                             </div>
 
                             {/* Lines: the header stays, only the table scrolls */}
-                            <ScrollTable
+                            <CountLinesTable
+                                kind="sheet"
+                                sort={{ value: sort, onChange: setSort }}
                                 bodyRef={tableRef}
-                                className="border-border flex-1 rounded-lg border"
-                                tableClassName={COUNT_TABLE}
-                                cols={<CountCols kind="sheet" />}
-                                heads={countHeads(t)}
-                                thClassName={COUNT_TH}
-                                headRowClassName={COUNT_HEAD_ROW}
                                 after={
                                     visible.length === 0 && <EmptyState kind="search" title={t('stock_count_no_match')} className="min-h-0 py-10" />
                                 }
@@ -377,7 +368,7 @@ export function CountSheetDialog({
                                         ),
                                     )}
                                 </tbody>
-                            </ScrollTable>
+                            </CountLinesTable>
 
                             {editable && (
                                 <p className="text-muted-foreground flex shrink-0 items-start gap-2 text-xs">

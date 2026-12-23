@@ -35,6 +35,7 @@ import { useConfirm } from '@/shared/ui/confirm-dialog';
 import { Dialog, DialogBody, DialogFooterBar, FormDialogContent } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { useToastStore } from '@/stores/toast';
+import { useUiStore } from '@/stores/ui';
 import { ArrowUpFromLine, Ban, Check, CircleDot, FilePlus2, Search, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { FulfilDone } from '../../components/fulfil-done';
@@ -75,6 +76,7 @@ export function RequestsTab({
     const dateWidth = useDateColumnWidth();
     const dateTimeLineWidth = useDateColumnWidth('text-xs', { oneLine: true });
     const t = useT();
+    const lang = useUiStore((s) => s.lang);
     const fmtN = useNumberFormat();
     const pairOf = useLocalPair();
     const confirm = useConfirm();
@@ -276,13 +278,14 @@ export function RequestsTab({
     const hasRowButtons = [...requests, ...newReqs.pinned].some((r) => r.can_decide || (can('fulfill') && r.status === 'approved'));
 
     const columns: Column<(typeof requests)[number]>[] = [
+        // English headers need more room than the Thai ones
         {
             key: 'reference',
             sortable: 'asc',
             resizeMin: 110,
             sticky: 'left',
             header: t('stock_request_no'),
-            width: '140px',
+            width: lang === 'th' ? '126px' : '146px',
             className: 'whitespace-nowrap',
             render: (r) => (
                 <div className="flex flex-col items-start gap-0.5">
@@ -327,7 +330,7 @@ export function RequestsTab({
             resizeMin: 72,
             header: t('stock_qty'),
             align: 'right',
-            width: '108px',
+            width: lang === 'th' ? '78px' : '108px',
             render: (r) => <span className="font-bold tabular-nums">{fmtN(r.qty)}</span>,
         },
         {

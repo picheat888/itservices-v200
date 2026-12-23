@@ -8,7 +8,7 @@ import { useTableFitsWidth } from '@/shared/hooks/use-table-fits-width';
 import { splitPinned } from '@/shared/lib/new-rows';
 import { matchesAllWords, searchLabel } from '@/shared/lib/search-words';
 import { TABLE_HEAD } from '@/shared/lib/surface';
-import { nextSort, type SortDir, type TableSort } from '@/shared/lib/table-sort';
+import { ARIA_SORT, nextSort, type SortDir, type TableSort } from '@/shared/lib/table-sort';
 import { cn } from '@/shared/lib/utils';
 import { Input } from '@/shared/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
@@ -146,8 +146,6 @@ interface DataTableProps<T> {
     };
 }
 
-const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const;
-
 /** How long the mouse rests on a row before onRowIntent fires. */
 export const ROW_INTENT_MS = 120;
 
@@ -279,7 +277,7 @@ export function DataTable<T>({
     // Fixed widths plus room for each flexible column among the columns a screen shows, so a narrow screen scrolls instead of squeezing it to 0
     const floorOf = (visible: Column<T>[]) => {
         const flexible = visible.filter((c) => !c.width);
-        return !fillHeight && columns.some((c) => c.width) && flexible.length > 0
+        return (!fillHeight || resizeKey) && columns.some((c) => c.width) && flexible.length > 0
             ? `calc(${[...visible.filter((c) => c.width).map((c) => c.width), ...flexible.map((c) => c.minWidth ?? FLEX_COLUMN_MIN)].join(' + ')})`
             : undefined;
     };
@@ -352,7 +350,13 @@ export function DataTable<T>({
                     // relative: absolute children (sr-only headers) stay inside the scroll box instead of widening <main>
                     'border-border @container relative rounded-xl border',
                     // Too wide: scroll sideways; fits: clip (not a scroll box) so the header can stick to the page
-                    fillHeight ? 'min-h-0 flex-1 overflow-hidden' : maxBodyHeight ? 'overflow-auto' : fitsWidth ? 'overflow-clip' : 'overflow-x-auto',
+                    fillHeight
+                        ? cn('min-h-0 flex-1 overflow-hidden', resizeKey && 'overflow-x-auto')
+                        : maxBodyHeight
+                          ? 'overflow-auto'
+                          : fitsWidth
+                            ? 'overflow-clip'
+                            : 'overflow-x-auto',
                 )}
                 style={{
                     ...(maxBodyHeight && !fillHeight ? { maxHeight: maxBodyHeight } : {}),
@@ -427,7 +431,10 @@ export function DataTable<T>({
                                             dir={sortDir(c)}
                                             picked={isPicked(c)}
                                             align={c.align}
-                                            onClick={() => sort.onChange(nextSort(sort.value, c.key, c.sortable ?? 'asc', sort.fallback))}
+                                            onClick={() => {
+                                                sort.onChange(nextSort(sort.value, c.key, c.sortable ?? 'asc', sort.fallback));
+                                                if (!server) setPage(1);
+                                            }}
                                         />
                                     ) : (
                                         plainHeader(c)

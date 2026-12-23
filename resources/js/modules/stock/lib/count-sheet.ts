@@ -78,10 +78,10 @@ export function filterIds<T extends DraftLine & { id: number; sku: string | null
     return filterLines(lines, chip, query).map((l) => l.id);
 }
 
-/** The current lines for a kept id list, in sheet order. */
+/** The current lines for a kept id list, in the list's order. */
 export function linesByIds<T extends { id: number }>(lines: T[], ids: number[]): T[] {
-    const keep = new Set(ids);
-    return lines.filter((l) => keep.has(l.id));
+    const byId = new Map(lines.map((l) => [l.id, l]));
+    return ids.map((id) => byId.get(id)).filter((l): l is T => l !== undefined);
 }
 
 export type SheetSummary = ReturnType<typeof sheetSummary>;

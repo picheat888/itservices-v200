@@ -2,7 +2,6 @@ import { useT } from '@/lang';
 import { useCurrency } from '@/modules/settings';
 import { FocusDialogHeader } from '@/shared/components/dialog-header';
 import { DialogTabs, type DialogTab } from '@/shared/components/dialog-tabs';
-import { EmptyState } from '@/shared/components/empty-state';
 import { ModelPhoto } from '@/shared/components/model-photo';
 import { ModelPhotoLightbox, type LightboxPhoto } from '@/shared/components/model-photo-lightbox';
 import { RecordMissing, recordMissingContentClass } from '@/shared/components/record-missing';
@@ -17,16 +16,16 @@ import { useTabFreshness } from '@/shared/hooks/use-tab-freshness';
 import { isRecordMissing } from '@/shared/lib/http-errors';
 import { localPair } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
-import { TABLE_HEAD } from '@/shared/lib/surface';
 import { cn } from '@/shared/lib/utils';
-import type { StockItem, StockItemStatus, StockSerialStatus } from '@/shared/types';
+import type { StockItem, StockItemStatus } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooterBar, DialogTitle, focusDialogContentClass } from '@/shared/ui/dialog';
 import { useUiStore } from '@/stores/ui';
-import { Box, ChevronLeft, ChevronRight, ExternalLink, History, Package, ShieldCheck, SquarePen, Warehouse } from 'lucide-react';
+import { Box, ExternalLink, History, Package, ShieldCheck, SquarePen, Warehouse } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useStockItem, useStockItemHistory } from '../hooks/use-stock';
 import { ItemLotsTab } from './item-lots-tab';
+import { ItemSerialsTab } from './item-serials-tab';
 import { StockMovementsTab } from './stock-movements-tab';
 
 const ITEM_TONE: Record<StockItemStatus, 'green' | 'amber' | 'red' | 'blue' | 'gray'> = {
@@ -36,16 +35,6 @@ const ITEM_TONE: Record<StockItemStatus, 'green' | 'amber' | 'red' | 'blue' | 'g
     over: 'blue',
     dead: 'gray',
 };
-
-const SN_TONE: Record<StockSerialStatus, 'green' | 'violet' | 'blue' | 'gray'> = {
-    in_stock: 'green',
-    issued: 'violet',
-    returned: 'blue',
-    retired: 'gray',
-    adjusted: 'gray',
-};
-
-const SERIALS_PER_PAGE = 10;
 
 type TabId = 'overview' | 'movements' | 'lots' | 'serials';
 
@@ -66,64 +55,6 @@ function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: Re
             <div className="text-muted-foreground text-[10px] font-medium">{label}</div>
             <div className="mt-0.5 text-xl leading-tight font-bold tabular-nums">{value}</div>
             {sub != null && <div className="text-muted-foreground mt-0.5 text-[11px]">{sub}</div>}
-        </div>
-    );
-}
-
-/** Section heading with an optional value pinned to the right. */
-function SectionRow({ children, right }: { children: ReactNode; right?: ReactNode }) {
-    return (
-        <div className="flex items-start justify-between gap-3">
-            <SectionLabel>{children}</SectionLabel>
-            {right != null && <span className="text-xs">{right}</span>}
-        </div>
-    );
-}
-
-/** Table footer pager (prev / page-of / next), shared by lots and serials. */
-function Pager({
-    page,
-    pageCount,
-    total,
-    perPage,
-    onPage,
-}: {
-    page: number;
-    pageCount: number;
-    total: number;
-    perPage: number;
-    onPage: (p: number) => void;
-}) {
-    const t = useT();
-    const fmtN = useNumberFormat();
-    return (
-        <div className="border-border bg-muted/20 flex items-center justify-between border-t px-3 py-2">
-            <span className="text-muted-foreground text-[11px] tabular-nums">
-                {fmtN(page * perPage + 1)}–{fmtN(Math.min((page + 1) * perPage, total))} / {fmtN(total)}
-            </span>
-            <div className="flex items-center gap-2">
-                <button
-                    type="button"
-                    onClick={() => onPage(Math.max(0, page - 1))}
-                    disabled={page === 0}
-                    aria-label={t('page_prev')}
-                    className="hover:bg-accent focus-visible:ring-ring flex h-8 w-8 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-30"
-                >
-                    <ChevronLeft className="h-4 w-4" aria-hidden />
-                </button>
-                <span className="text-xs tabular-nums">
-                    {fmtN(page + 1)}/{fmtN(pageCount)}
-                </span>
-                <button
-                    type="button"
-                    onClick={() => onPage(Math.min(pageCount - 1, page + 1))}
-                    disabled={page >= pageCount - 1}
-                    aria-label={t('page_next')}
-                    className="hover:bg-accent focus-visible:ring-ring flex h-8 w-8 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-30"
-                >
-                    <ChevronRight className="h-4 w-4" aria-hidden />
-                </button>
-            </div>
         </div>
     );
 }
@@ -161,18 +92,14 @@ export function StockItemDetailModal({
 
     const [tab, setTab] = useState<TabId>('overview');
     const marks = useTabFreshness(tab, { overview: [itemQuery], movements: [historyQuery], lots: [itemQuery], serials: [itemQuery] });
-    const [serialPage, setSerialPage] = useState(0);
     const [lightbox, setLightbox] = useState<LightboxPhoto | null>(null);
     useEffect(() => {
         setTab('overview');
-        setSerialPage(0);
     }, [itemId]);
 
     const balances = useMemo(() => (item?.balances ?? []).filter((b) => b.qty > 0), [item]);
     const lots = (item?.lots ?? []).filter((l) => l.qty_remaining > 0);
     const serials = (item?.serials ?? []).filter((s) => s.status !== 'issued');
-    const serialPageCount = Math.max(1, Math.ceil(serials.length / SERIALS_PER_PAGE));
-    const pagedSerials = serials.slice(serialPage * SERIALS_PER_PAGE, serialPage * SERIALS_PER_PAGE + SERIALS_PER_PAGE);
 
     const tabs: DialogTab<TabId>[] = [
         { id: 'overview', label: t('sub_overview'), refresh: marks.overview },
@@ -344,74 +271,7 @@ export function StockItemDetailModal({
                             {tab === 'lots' && <ItemLotsTab lots={item.lots ?? []} />}
 
                             {/* Serials (tab only present when track_serial) */}
-                            {tab === 'serials' && (
-                                <div>
-                                    <SectionRow right={<span className="text-muted-foreground tabular-nums">{fmtN(serials.length)}</span>}>
-                                        {t('stock_serial_list')}
-                                    </SectionRow>
-                                    {serials.length > 0 ? (
-                                        <div className="border-border overflow-x-auto rounded-lg border">
-                                            <table className="w-full text-sm">
-                                                <thead className={TABLE_HEAD}>
-                                                    <tr className="border-border text-muted-foreground border-b text-left text-[11.5px] uppercase">
-                                                        <th scope="col" className="w-8 px-3 py-2 font-medium">
-                                                            #
-                                                        </th>
-                                                        <th scope="col" className="px-3 py-2 font-medium">
-                                                            {t('stock_hist_serial')}
-                                                        </th>
-                                                        <th scope="col" className="px-3 py-2 font-medium">
-                                                            {t('status')}
-                                                        </th>
-                                                        <th scope="col" className="px-3 py-2 font-medium">
-                                                            {t('stock_warehouse')}
-                                                        </th>
-                                                        <th scope="col" className="px-3 py-2 font-medium">
-                                                            {t('stock_serial_received')}
-                                                        </th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {pagedSerials.map((s, i) => (
-                                                        <tr key={s.id} className="border-border/60 border-b last:border-0">
-                                                            <td className="text-muted-foreground px-3 py-1.5 text-xs whitespace-nowrap tabular-nums">
-                                                                {serialPage * SERIALS_PER_PAGE + i + 1}
-                                                            </td>
-                                                            <td className="px-3 py-1.5" translate="no">
-                                                                {s.serial}
-                                                            </td>
-                                                            <td className="px-3 py-1.5">
-                                                                <StatusBadge tone={SN_TONE[s.status]}>
-                                                                    {t(`stock_sn_${s.status}` as Parameters<typeof t>[0])}
-                                                                </StatusBadge>
-                                                            </td>
-                                                            <td className="px-3 py-1.5">{s.warehouse ?? '—'}</td>
-                                                            <td className="text-muted-foreground px-3 py-1.5 text-xs whitespace-nowrap">
-                                                                {fmt.date(s.received_at)}
-                                                            </td>
-                                                        </tr>
-                                                    ))}
-                                                </tbody>
-                                            </table>
-                                            {serials.length > SERIALS_PER_PAGE && (
-                                                <Pager
-                                                    page={serialPage}
-                                                    pageCount={serialPageCount}
-                                                    total={serials.length}
-                                                    perPage={SERIALS_PER_PAGE}
-                                                    onPage={setSerialPage}
-                                                />
-                                            )}
-                                        </div>
-                                    ) : (
-                                        <EmptyState
-                                            title={t('stock_empty_item_modal_serials')}
-                                            hint={t('stock_empty_item_modal_serials_hint')}
-                                            className="min-h-0 rounded-lg border border-dashed py-5"
-                                        />
-                                    )}
-                                </div>
-                            )}
+                            {tab === 'serials' && <ItemSerialsTab serials={serials} />}
                         </div>
 
                         {/* Footer — full history (left) / Edit (right) */}

@@ -83,7 +83,7 @@ export function AuditTab({ can }: { can: (p: string) => boolean }) {
             resizeMin: 110,
             sticky: 'left',
             header: t('stock_doc_no'),
-            width: '120px',
+            width: '126px',
             className: 'whitespace-nowrap',
             render: (s) => <span className="text-xs font-semibold">{s.reference}</span>,
         },

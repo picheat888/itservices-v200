@@ -125,7 +125,7 @@ export function MovementsTab() {
             resizeMin: 110,
             sticky: 'left',
             header: t('stock_doc_no'),
-            width: '120px',
+            width: '126px',
             className: 'whitespace-nowrap',
             render: (m) => (
                 <div className="flex flex-col items-start gap-0.5">

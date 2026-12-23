@@ -204,7 +204,7 @@ test('requests tab: the three name columns are wide enough for a full name', () 
     assert.equal(col('requester'), '180');
     assert.equal(col('decided'), '176');
     assert.equal(col('fulfilled'), '176');
-    assert.equal(col('qty'), '108');
+    assert.match(tab, /key: 'qty',[^}]*width: lang === 'th' \? '78px' : '108px'/);
     assert.equal(col('unit'), '80');
     assert.equal(col('status'), '96');
     assert.match(tab, /key: 'item',[^}]*minWidth: '11rem'/);

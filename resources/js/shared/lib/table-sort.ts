@@ -3,6 +3,8 @@
 export type SortDir = 'asc' | 'desc';
 export type TableSort = { key: string; dir: SortDir };
 
+export const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const;
+
 const opposite = (dir: SortDir): SortDir => (dir === 'asc' ? 'desc' : 'asc');
 
 /** The order a ?sort= value names, or null when it is not one of the table's columns. */
@@ -25,4 +27,23 @@ export function nextSort(current: TableSort | null, key: string, first: SortDir,
         return shown.dir === start ? { key, dir: opposite(start) } : null;
     }
     return fallback?.key === key ? null : { key, dir: start };
+}
+
+/** What a row is ordered by, for each sortable column. */
+export type SortValues<T> = Record<string, (row: T) => string | number | null | undefined>;
+
+/** The rows in the picked order; equal rows keep theirs, and blanks go last in both directions. */
+export function sortRows<T>(rows: T[], sort: TableSort | null, values: SortValues<T>, lang: string): T[] {
+    const valueOf = sort && values[sort.key];
+    if (!valueOf) return rows;
+    const words = new Intl.Collator(lang, { numeric: true, sensitivity: 'base' });
+    const sign = sort.dir === 'asc' ? 1 : -1;
+    const isBlank = (value: string | number | null | undefined) => value === null || value === undefined || value === '';
+    return [...rows].sort((rowA, rowB) => {
+        const a = valueOf(rowA);
+        const b = valueOf(rowB);
+        if (isBlank(a) || isBlank(b)) return Number(isBlank(a)) - Number(isBlank(b));
+        if (typeof a === 'number' && typeof b === 'number') return sign * (a - b);
+        return sign * words.compare(String(a), String(b));
+    });
 }

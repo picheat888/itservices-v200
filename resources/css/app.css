@@ -655,7 +655,8 @@ th[data-column]:first-child:has(.reset-widths[data-leaving]) .truncate {
     transition-delay: 480ms;
 }
 th[data-column]:first-child:has(.reset-widths:not([data-leaving])) .truncate {
-    padding-left: 14px;
+    /* 8px clear of the 26px button, whatever the cell's own padding */
+    padding-left: calc(34px - var(--row-px));
 }
 @media (prefers-reduced-motion: reduce) {
     .reset-widths,

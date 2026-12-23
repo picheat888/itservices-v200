@@ -38,3 +38,19 @@ test('the four lists load again when the language changes, since names sort in t
         assert.ok(hooks.includes(`queryKey: [${key}, params, lang]`), key);
     }
 });
+
+test('the item detail tables sort their loaded rows and remember their widths', () => {
+    const at = (name: string) => readFileSync(join(import.meta.dirname, '../../resources/js/modules/stock/components', name), 'utf8');
+    for (const [name, key] of [
+        ['stock-movements-tab.tsx', 'stock-item-movements'],
+        ['item-lots-tab.tsx', 'stock-item-lots'],
+        ['item-serials-tab.tsx', 'stock-item-serials'],
+    ]) {
+        const src = at(name);
+        assert.match(src, /useRowSort\(/, name);
+        assert.match(src, new RegExp(`resizeKey="${key}"`), name);
+        const sortable = [...src.matchAll(/key: '(\w+)',\n\s+sortable:/g)].map((m) => m[1]);
+        const values = src.slice(src.indexOf('useRowSort'));
+        for (const column of sortable) assert.match(values, new RegExp(`${column}: \\(`), `${name} ${column}`);
+    }
+});
