@@ -1,6 +1,7 @@
 import { overviewPeriodParams, type OverviewPeriod } from '@/shared/components/overview-period';
 import { ensureCsrf, http } from '@/shared/lib/http';
 import type { ApiEnvelope, Asset, AssetSummary, AssetTransferLog, Contract, ContractLinkableAsset } from '@/shared/types';
+import type { CommonLabel } from '../lib/common-label';
 
 /** Employees who cannot press Accept on a hand-over because they have no login, keyed by employee id. */
 export type RecipientReadiness = Record<number, 'no_account'>;
@@ -87,6 +88,8 @@ export const assetApi = {
     contractOptions: () => http.get<ApiEnvelope<AssetContractOption[]>>('/assets/contract-options').then((r) => r.data.data),
     // Employees who cannot confirm receipt themselves — warns the hand-over dialog. Gated by assets.transfer.
     recipientReadiness: () => http.get<ApiEnvelope<RecipientReadiness>>('/assets/recipient-readiness').then((r) => r.data.data),
+    // Labels Common assets carry now, offered by the hand-over dialog. Gated by assets.transfer.
+    commonLabels: () => http.get<ApiEnvelope<CommonLabel[]>>('/assets/common-labels').then((r) => r.data.data),
     // Assets assigned to the current user (employee self-service; no assets.view needed).
     mine: () => http.get<ApiEnvelope<Asset[]>>('/assets/mine').then((r) => r.data.data),
     create: (payload: AssetPayload) => mutate<Asset>('post', '/assets', payload),

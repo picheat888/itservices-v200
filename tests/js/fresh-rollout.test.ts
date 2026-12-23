@@ -92,7 +92,7 @@ const SITES: Site[] = [
     { file: 'modules/ticket/components/edit-ticket-drawer.tsx', rebase: 1, seedOnce: 1 },
     { file: 'modules/ticket/components/assign-ticket-modal.tsx', refresh: 1 },
     { file: 'modules/ticket/components/forward-ticket-modal.tsx', refresh: 1 },
-    { file: 'modules/asset/hooks/use-assets.ts', freshView: 5, freshList: 2 },
+    { file: 'modules/asset/hooks/use-assets.ts', freshView: 5, freshList: 3 },
     { file: 'modules/asset/pages/index.tsx', marks: 1, refresh: 2, openRefetch: 2 },
     { file: 'modules/asset/components/asset-detail-drawer.tsx', marks: 3 },
     { file: 'modules/asset/components/contract-peek-dialog.tsx', marks: 2, openRefetch: 1 },

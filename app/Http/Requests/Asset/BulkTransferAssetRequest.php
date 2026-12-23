@@ -1,6 +1,6 @@
 <?php
 
-// Hand several Ready or Common assets to one employee or shared label at once.
+// Hand several Ready assets to one employee or shared label at once.
 
 namespace App\Http\Requests\Asset;
 

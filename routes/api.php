@@ -370,6 +370,7 @@ Route::middleware(['auth:sanctum', CheckSessionTimeout::class, TrackDevice::clas
     // The profile drawer's Access tab: a linked employee needs no permission — see MyAccessController.
     Route::get('access/mine', [MyAccessController::class, 'index'])->name('api.access.mine');
     Route::get('assets/recipient-readiness', [AssetController::class, 'recipientReadiness'])->name('api.assets.recipient-readiness');
+    Route::get('assets/common-labels', [AssetController::class, 'commonLabels'])->name('api.assets.common-labels');
     Route::post('assets/bulk', [AssetController::class, 'bulk'])->name('api.assets.bulk');
     Route::post('assets/bulk-transfer', [AssetController::class, 'bulkTransfer'])->name('api.assets.bulk-transfer');
     Route::post('assets/bulk-location', [AssetController::class, 'bulkLocation'])->name('api.assets.bulk-location');

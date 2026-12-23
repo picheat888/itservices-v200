@@ -69,6 +69,9 @@ export const useAssetContractOptions = (enabled = true) =>
 export const useRecipientReadiness = (enabled = true) =>
     useQuery({ queryKey: ['asset-recipient-readiness'], queryFn: assetApi.recipientReadiness, enabled, ...FRESH_LIST });
 
+/** Labels Common assets carry now, for the hand-over dialog's Common mode. */
+export const useCommonLabels = () => useQuery({ queryKey: ['asset-common-labels'], queryFn: assetApi.commonLabels, ...FRESH_LIST });
+
 /** Assets assigned to the current user, for the profile drawer's Assets tab; polls in step with the bell. */
 export const useMyAssets = (enabled = true) =>
     useQuery({

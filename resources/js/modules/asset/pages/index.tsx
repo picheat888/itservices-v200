@@ -1142,7 +1142,7 @@ export default function AssetsPage() {
                                 {!linkMode && (
                                     <>
                                         {/* Bulk actions per locked status group */}
-                                        {(selectionStatus === 'ready' || selectionStatus === 'common') && canTransfer && (
+                                        {selectionStatus === 'ready' && canTransfer && (
                                             <Button size="sm" onClick={() => setBulkDialog('transfer')}>
                                                 <Share2 className="h-4 w-4" />
                                                 {t('asset_transfer_action')}

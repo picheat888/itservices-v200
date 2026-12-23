@@ -1,5 +1,6 @@
 // Asset list multi-select: which statuses can be ticked per permission (AST-11), and the status lock across pages (AST-10).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
     allFreeRentals,
@@ -81,4 +82,10 @@ test('unticking a page keeps the lock while rows from another page stay ticked',
 test('the lock clears once nothing is ticked, and a first tick takes the group status', () => {
     assert.deepEqual(toggleGroup([7, 8], [7, 8], false, 'ready', 'ready'), { ids: [], status: null });
     assert.deepEqual(toggleGroup([], [3, 4], true, null, 'deployed'), { ids: [3, 4], status: 'deployed' });
+});
+
+test('the bulk bar offers a transfer for Ready assets only; a Common one is recalled to store first', () => {
+    const page = readFileSync(new URL('../../resources/js/modules/asset/pages/index.tsx', import.meta.url), 'utf8');
+    assert.match(page, /\{selectionStatus === 'ready' && canTransfer && \(\s+<Button size="sm" onClick=\{\(\) => setBulkDialog\('transfer'\)\}>/);
+    assert.equal(page.split("setBulkDialog('transfer')").length, 2);
 });

@@ -113,6 +113,14 @@ class AssetController extends Controller
         return response()->json(['data' => $this->lists->recipientReadiness()]);
     }
 
+    /** The labels Common assets carry now, with how many carry each; the transfer dialog offers them. */
+    public function commonLabels(Request $request): JsonResponse
+    {
+        $this->guard->canTransferAny($request->user())->authorize();
+
+        return response()->json(['data' => $this->lists->commonLabels()]);
+    }
+
     /** The assets the signed-in user holds; self-service, only a linked employee record needed. */
     public function mine(Request $request): JsonResponse
     {

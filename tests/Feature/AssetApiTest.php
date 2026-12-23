@@ -1656,21 +1656,22 @@ class AssetApiTest extends TestCase
         $this->assertSame($employee->id, $b->fresh()->owner_employee_id);
     }
 
-    public function test_bulk_transfer_reassigns_common_assets_to_an_employee(): void
+    public function test_bulk_transfer_refuses_common_assets_until_they_are_back_in_store(): void
     {
         $this->actingAs($this->super());
         $employee = Employee::create(['code' => 'EMP-CT1', 'first_name' => 'C', 'last_name' => 'T']);
         $location = Location::create(['name' => 'HQ']);
-        $a = Asset::factory()->create(['status' => 'common', 'owner' => 'Rack 1', 'owner_employee_id' => null]);
+        $common = Asset::factory()->create(['status' => 'common', 'owner' => 'Rack 1', 'owner_employee_id' => null]);
+        $ready = Asset::factory()->create(['status' => 'ready', 'owner_employee_id' => null]);
 
-        $this->postJson('/api/assets/bulk-transfer', [
-            'ids' => [$a->id], 'mode' => 'employee', 'owner_employee_id' => $employee->id, 'location_id' => $location->id,
-        ])->assertOk()->assertJsonPath('updated', 1);
+        foreach ([['mode' => 'employee', 'owner_employee_id' => $employee->id], ['mode' => 'shared', 'owner_label' => 'Rack 2']] as $owner) {
+            $this->postJson('/api/assets/bulk-transfer', ['ids' => [$ready->id, $common->id], 'location_id' => $location->id, ...$owner])
+                ->assertStatus(422)->assertJsonPath('message', 'transfer_not_transferable');
+        }
 
-        $fresh = $a->fresh();
-        $this->assertSame('pending_acceptance', $fresh->status->value);
-        $this->assertSame($employee->id, $fresh->owner_employee_id);
-        $this->assertNull($fresh->owner); // the shared label is cleared on re-assignment
+        $this->assertSame('common', $common->fresh()->status->value);
+        $this->assertSame('Rack 1', $common->fresh()->owner);
+        $this->assertSame('ready', $ready->fresh()->status->value);
     }
 
     public function test_bulk_transfer_shared_mode_marks_assets_common(): void

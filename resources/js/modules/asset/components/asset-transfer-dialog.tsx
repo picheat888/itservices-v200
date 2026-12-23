@@ -16,12 +16,12 @@ import { cn } from '@/shared/lib/utils';
 import type { Asset, EmployeeOption } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogBody, DialogFooterBar, FormDialogContent } from '@/shared/ui/dialog';
-import { Input } from '@/shared/ui/input';
 import { Textarea } from '@/shared/ui/textarea';
 import { useUiStore } from '@/stores/ui';
 import { AlertTriangle, Share2, Users } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useAssetMutations, useRecipientReadiness } from '../hooks/use-assets';
+import { CommonLabelSelect } from './common-label-select';
 
 type Mode = 'employee' | 'shared';
 
@@ -201,13 +201,7 @@ export function AssetTransferDialog({
                         </Field>
                     ) : (
                         <Field label={t('transfer_shared_label')} required error={err.shared}>
-                            <Input
-                                value={sharedLabel}
-                                onChange={(ev) => setSharedLabel(ev.target.value)}
-                                placeholder={t('transfer_shared_label_ph')}
-                                autoComplete="off"
-                                autoFocus
-                            />
+                            <CommonLabelSelect value={sharedLabel} onChange={setSharedLabel} />
                         </Field>
                     )}
 

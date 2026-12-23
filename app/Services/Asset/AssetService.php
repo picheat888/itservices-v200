@@ -314,7 +314,7 @@ class AssetService
     /**
      * Hand an asset to a new owner. Employee mode assigns a real employee and enters
      * "pending acceptance" until they confirm; shared mode assigns a free-text label
-     * (ของกลาง) and deploys immediately since there is no person to accept it.
+     * (ส่วนกลาง) and deploys immediately since there is no person to accept it.
      *
      * @param  array{mode: string, owner_employee_id?: int|null, owner_label?: string|null, location_id: int, reason?: string|null}  $data
      */

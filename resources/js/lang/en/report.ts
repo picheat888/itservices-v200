@@ -145,7 +145,7 @@ export const report: Dict = {
     rep_chart_in_store_status: 'ready to use',
     rep_chart_store_source: 'Bought / rented in each store',
     rep_chart_stores_n: '{n} stores',
-    rep_chart_in_common: 'Assets in shared use',
+    rep_chart_in_common: 'Common assets',
     rep_chart_common_source: 'Bought / rented at each location',
     rep_chart_locations_n: '{n} locations',
     rep_chart_writeoff: 'Written off',
@@ -562,7 +562,7 @@ export const report: Dict = {
     rep_tickets_backlog_title: 'Open and overdue tickets',
     rep_tickets_backlog_desc: 'Tickets still open. The most overdue are at the top.',
     rep_assets_overview_title: 'Asset overview',
-    rep_assets_overview_desc: 'Every asset by department, warehouse, shared location and write-off, with the full list',
+    rep_assets_overview_desc: 'Every asset by department, warehouse, common use and write-off, with the full list',
     rep_ov_rows_title: 'Assets',
     rep_assets_transfer_history_title: 'Transfer and return history',
     rep_assets_transfer_history_desc: 'Asset moves, how fast staff accept, and what is still waiting',
@@ -2081,7 +2081,7 @@ export const report: Dict = {
     rep_empty_assets_overview_by_category_hint: 'Try clearing some filters.',
     rep_empty_assets_overview_in_store: 'No assets in store',
     rep_empty_assets_overview_in_store_hint: 'Ready assets count by warehouse.',
-    rep_empty_assets_overview_in_common: 'No common-use assets',
+    rep_empty_assets_overview_in_common: 'No common assets',
     rep_empty_assets_overview_in_common_hint: 'Assets with no holder count by location.',
     rep_empty_assets_overview_writeoff: 'No write-offs',
     rep_empty_assets_overview_writeoff_hint: 'Try clearing some filters.',
@@ -2293,11 +2293,11 @@ export const report: Dict = {
     rep_info_assets_overview_total:
         'Every asset in the register now, written-off ones included, bought and rented. With a department picked, only assets its staff hold.',
     rep_info_assets_overview_in_use:
-        'Assets staff hold and assets in shared use now, not those waiting to be accepted or returned. The percent is of all assets.',
+        'Assets staff hold and common assets now, not those waiting to be accepted or returned. The percent is of all assets.',
     rep_info_assets_overview_ready: 'Assets in store and ready to hand over now, bought and rented. The percent is of all assets.',
     rep_info_assets_overview_pending_return: 'Assets whose return was requested, or whose holder left, waiting for IT to take them back now.',
     rep_info_assets_transfer_history_th_handovers:
-        'Hand-overs out of store in the chosen dates, counted as times, not assets: to staff and to shared use.',
+        'Hand-overs out of store in the chosen dates, counted as times, not assets: to staff and to common use.',
     rep_info_assets_transfer_history_th_back_in:
         'Times assets came back into store in the chosen dates: returns after use and recalls before the receiver accepted.',
     rep_info_assets_transfer_history_th_waiting_now:
@@ -2305,7 +2305,7 @@ export const report: Dict = {
     rep_info_assets_transfer_history_th_accept_median:
         'Half the hand-overs to staff in the chosen dates were accepted within this time, in calendar hours, accepted ones only.',
     rep_info_assets_transfer_history_th_relocations:
-        'Times an asset changed place with the same holder in the chosen dates, by who held it: staff, shared use or the store.',
+        'Times an asset changed place with the same holder in the chosen dates, by who held it: staff, common use or the store.',
     rep_info_assets_writeoffs_wo_total:
         'Assets taken off the register in the chosen dates, rented ones returned to the lessor included: bought and rented.',
     rep_info_assets_writeoffs_wo_purchase_value:

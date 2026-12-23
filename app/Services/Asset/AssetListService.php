@@ -1,6 +1,6 @@
 <?php
 
-// Asset lists: the register, the transfer log, the contract form's asset picker and contract options, the recipient check, and "mine".
+// Asset lists: the register, the transfer log, the contract form's asset picker and contract options, the recipient check, the Common labels, and "mine".
 
 namespace App\Services\Asset;
 
@@ -132,6 +132,25 @@ class AssetListService
             ->whereNotIn('id', User::whereNotNull('employee_id')->select('employee_id'))
             ->pluck('id')
             ->mapWithKeys(fn (int $id) => [$id => 'no_account']);
+    }
+
+    /**
+     * The labels Common assets carry now, by name, with how many carry each.
+     *
+     * @return Collection<int, array{label: string, assets_count: int}>
+     */
+    public function commonLabels(): Collection
+    {
+        return Asset::query()
+            ->where('status', AssetStatus::Common)
+            ->whereNotNull('owner')
+            ->where('owner', '!=', '')
+            ->groupBy('owner')
+            ->orderBy('owner')
+            ->selectRaw('owner as label, count(*) as assets_count')
+            ->toBase()
+            ->get()
+            ->map(fn (object $row) => ['label' => $row->label, 'assets_count' => (int) $row->assets_count]);
     }
 
     /**

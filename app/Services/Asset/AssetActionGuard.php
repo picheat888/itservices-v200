@@ -54,13 +54,13 @@ class AssetActionGuard
     }
 
     /**
-     * Several Ready or Common assets at once; a Common one is simply re-assigned.
+     * Several Ready assets at once; one already out, a Common one included, goes back to store first.
      *
      * @param  Collection<int, Asset>  $assets
      */
     public function canBulkTransfer(Collection $assets): Response
     {
-        return $assets->contains(fn (Asset $a) => ! in_array($a->status, [AssetStatus::Ready, AssetStatus::Common], true))
+        return $assets->contains(fn (Asset $a) => $a->status !== AssetStatus::Ready)
             ? $this->refused('transfer_not_transferable')
             : Response::allow();
     }
