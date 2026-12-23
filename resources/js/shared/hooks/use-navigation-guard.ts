@@ -2,10 +2,12 @@
 // A page or form registers with useNavigationGuard(isDirty, watchParams); the newest one asks. AppShell mounts useNavigationGuardHost() once.
 import { useT } from '@/lang';
 import { discardConfirmOptions } from '@/shared/lib/discard-confirm';
+import { createHistoryHold, historyIndex } from '@/shared/lib/history-hold';
 import { isGuardedMove, isPlainLinkClick } from '@/shared/lib/navigation-guard';
+import { stepBackOnce } from '@/shared/lib/step-back';
 import { useConfirm } from '@/shared/ui/confirm-dialog';
 import { useEffect, useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
 import { create } from 'zustand';
 
 type NavigationGuard = { watch: readonly string[]; ask: () => Promise<boolean> };
@@ -16,9 +18,17 @@ const activeGuard = (): NavigationGuard | null => useNavigationGuardStore.getSta
 
 // The app's own step back (closing a dialog the reader already agreed to drop, or after a save) passes once
 let passOwnPop = false;
-export function passNextBack(): void {
+function passNextBack(): void {
     passOwnPop = true;
     window.setTimeout(() => (passOwnPop = false), 1000);
+}
+
+/** Closes a dialog by stepping Back over the entry that opened it; a second close before that lands does nothing. */
+export function stepBack(navigate: NavigateFunction): void {
+    stepBackOnce(() => {
+        passNextBack();
+        navigate(-1);
+    });
 }
 
 let asking = false;
@@ -70,9 +80,16 @@ export function guardNavigation(to: string, go: () => void) {
 // Where the router last settled, so a refused Back can put it back
 let settled: { href: string; state: unknown } | null = null;
 let passGuardedPop = false;
+const historyHold = typeof window === 'undefined' ? null : createHistoryHold(window.history);
 
 // Back/Forward while a guard is registered; added at module load so it runs before the router's own listener
 function onPopState(event: PopStateEvent) {
+    // On the way back to the form's entry: the router sees none of these moves
+    if (historyHold?.holding()) {
+        event.stopImmediatePropagation();
+        historyHold.moved();
+        return;
+    }
     if (passGuardedPop || passOwnPop) {
         passGuardedPop = false;
         passOwnPop = false;
@@ -82,8 +99,21 @@ function onPopState(event: PopStateEvent) {
     const from = settled;
     if (!guard || !from || !isGuardedMove(new URL(from.href), new URL(window.location.href), guard.watch)) return;
 
-    // The browser has already moved: keep the router out of it and put the page's entry back
+    // The browser has already moved: keep the router out of it and return to the page's entry
     event.stopImmediatePropagation();
+    const home = historyIndex(from.state);
+    const landed = historyIndex(window.history.state);
+    if (historyHold && home !== null && landed !== null && home !== landed) {
+        historyHold.hold(home);
+        void askOnce(guard, () =>
+            historyHold.whenHome(() => {
+                passGuardedPop = true;
+                window.history.go(landed - home);
+            }),
+        );
+        return;
+    }
+    // An entry the router did not write has no position to return to
     window.history.pushState(from.state, '', from.href);
     void askOnce(guard, () => {
         passGuardedPop = true;

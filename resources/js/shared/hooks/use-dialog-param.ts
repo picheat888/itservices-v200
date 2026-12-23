@@ -1,7 +1,7 @@
 // A dialog whose open state lives in the URL as `?dialog=<name>`: links and reloads open it, Back closes it.
 // Opening pushes an entry (Back pops just the dialog); `{ over: true }` stacks on the open one; closing steps back
 // over a pushed entry, else drops the param in place. URL writes elsewhere keep the entry's state (keepDialogState).
-import { passNextBack } from '@/shared/hooks/use-navigation-guard';
+import { stepBack } from '@/shared/hooks/use-navigation-guard';
 import { dialogCloseParams } from '@/shared/lib/dialog-search';
 import { useEffect } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -59,11 +59,11 @@ export function useDialogParam<T extends string>(
             );
             return;
         }
-        if (open === null) return;
+        // A late close (a timer after a save) of a dialog already gone
+        if (open === null || new URLSearchParams(window.location.search).get(PARAM) !== open) return;
         if (state?.dialogPushed && !options.inPlace) {
             // Already confirmed or saved: the dirty-form guard must not ask again
-            passNextBack();
-            navigate(-1);
+            stepBack(navigate);
             return;
         }
         setParams((next) => dialogCloseParams(next, companions), { replace: true });

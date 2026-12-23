@@ -2,7 +2,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { dialogCloseParams, mergeDialogSearch, pageDialogClose, resolveNotificationTarget } from '../../resources/js/shared/lib/dialog-search.ts';
+import {
+    dialogCloseParams,
+    isSameModal,
+    mergeDialogSearch,
+    pageDialogClose,
+    resolveNotificationTarget,
+    swappedPageDialog,
+} from '../../resources/js/shared/lib/dialog-search.ts';
 
 test('merging keeps the page query and adds the dialog params', () => {
     assert.equal(mergeDialogSearch('?tab=my&view=12', { dialog: 'profile', section: 'assets' }), '?tab=my&view=12&dialog=profile&section=assets');
@@ -84,4 +91,30 @@ test('a modal opened by a link or a reload is dropped in place', () => {
 test('an entry pushed for another modal is not stepped over', () => {
     assert.equal(pageDialogClose(['view'], ['edit']), 'replace');
     assert.equal(pageDialogClose(['view', 'edit'], ['edit']), 'replace');
+});
+
+test('a modal swapped in place steps Back later only when this entry was pushed', () => {
+    assert.deepEqual(swappedPageDialog(['edit'], ['view']), ['view']);
+    assert.deepEqual(swappedPageDialog([], ['view']), []);
+    assert.equal(pageDialogClose(swappedPageDialog([], ['view']), ['view']), 'replace');
+});
+
+test('a late close or swap counts only while the modal it was made for is still open', () => {
+    const seen = { entry: 2, params: new URLSearchParams('tab=inventory&edit=78') };
+    const live = (entry: number | null, query: string) => ({ entry, params: new URLSearchParams(query) });
+    assert.equal(isSameModal(seen, live(2, 'tab=inventory&edit=78')), true);
+    assert.equal(isSameModal(seen, live(2, 'tab=inventory&page=2&edit=78')), true, 'a list filter written meanwhile changes nothing');
+    assert.equal(isSameModal(seen, live(1, 'tab=inventory')), false, 'closed by stepping Back');
+    assert.equal(isSameModal(seen, live(2, 'tab=inventory')), false, 'closed in place');
+    assert.equal(isSameModal(seen, live(2, 'tab=inventory&edit=79')), false, 'another record is open');
+    assert.equal(
+        isSameModal({ entry: 1, params: new URLSearchParams('add=1') }, live(0, '')),
+        false,
+        'a create form closed during its Saved pause must not step Back again',
+    );
+});
+
+test('a modal held in a param of its own is compared on that param too', () => {
+    const seen = { entry: 1, params: new URLSearchParams('holidays_edit=2026') };
+    assert.equal(isSameModal(seen, { entry: 1, params: new URLSearchParams() }, ['holidays_edit']), false);
 });

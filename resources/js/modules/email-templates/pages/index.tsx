@@ -23,6 +23,7 @@ import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useKeyFreshness } from '@/shared/hooks/use-key-freshness';
 import { useListParams } from '@/shared/hooks/use-list-params';
+import { stepBack } from '@/shared/hooks/use-navigation-guard';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useRecordView } from '@/shared/hooks/use-record-view';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
@@ -1297,7 +1298,7 @@ function DeliveryLogPane() {
         );
     const closeLog = () => {
         if ((location.state as { viewPushed?: boolean } | null)?.viewPushed) {
-            navigate(-1);
+            stepBack(navigate);
             return;
         }
         setSearchParams(

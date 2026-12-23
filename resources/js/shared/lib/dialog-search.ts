@@ -47,6 +47,25 @@ function overCurrentPage(targetQuery: string, currentSearch: string): { search: 
     return { search: mergeDialogSearch(pageSearch.toString(), Object.fromEntries(new URLSearchParams(targetQuery))) };
 }
 
+/** What an entry holds open after its modal is swapped in place: an entry a link or reload opened was never pushed, so it stays empty. */
+export function swappedPageDialog(pushed: readonly string[], next: readonly string[]): string[] {
+    return pushed.length > 0 ? [...next] : [];
+}
+
+/** A history entry (its position) and the query it showed. */
+export interface ModalPlace {
+    entry: number | null;
+    params: URLSearchParams;
+}
+
+/**
+ * Whether the modal a page drew at `seen` is still the one open at `live`. A close that comes late (the timer after
+ * a save) must do nothing once the reader has closed the form: it would step Back again or reopen the record.
+ */
+export function isSameModal(seen: ModalPlace, live: ModalPlace, keys: readonly string[] = []): boolean {
+    return seen.entry === live.entry && [...PAGE_DIALOG_PARAMS, ...keys].every((key) => seen.params.get(key) === live.params.get(key));
+}
+
 /** Closing a page modal: step Back when this history entry was pushed to open only `keys`, else drop them in place. */
 export function pageDialogClose(pushed: readonly string[], keys: readonly string[]): 'back' | 'replace' {
     return pushed.length > 0 && pushed.every((key) => keys.includes(key)) ? 'back' : 'replace';
