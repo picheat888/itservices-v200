@@ -1,7 +1,7 @@
 // The navigation guard stops a move that leaves the page or changes a watched ?param, and lets the rest through.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isGuardedMove, isPlainLinkClick } from '../../resources/js/shared/lib/navigation-guard.ts';
+import { formWatchParams, isGuardedMove, isPlainLinkClick } from '../../resources/js/shared/lib/navigation-guard.ts';
 
 const url = (path: string) => new URL(path, 'https://desk.test');
 const WATCH = ['tab', 'role'];
@@ -43,4 +43,16 @@ test('modifier keys, other buttons, new tabs, downloads and handled clicks are l
     assert.equal(isPlainLinkClick({ ...click, defaultPrevented: true }, anchor()), false);
     assert.equal(isPlainLinkClick(click, anchor('_blank')), false);
     assert.equal(isPlainLinkClick(click, anchor('', true)), false);
+});
+
+test('an unsaved form asks before Back changes the tab behind it', () => {
+    const watch = formWatchParams();
+    assert.equal(isGuardedMove(url('/stock?tab=requests'), url('/stock'), watch), true);
+    assert.equal(isGuardedMove(url('/assets?tab=inventory&edit=1'), url('/assets?tab=inventory'), watch), true);
+    assert.equal(isGuardedMove(url('/assets?tab=inventory'), url('/assets?tab=inventory&page=2'), watch), false);
+});
+
+test('a page adds params of its own to the watched ones', () => {
+    assert.equal(isGuardedMove(url('/permissions?role=hr'), url('/permissions'), formWatchParams(['role'])), true);
+    assert.equal(isGuardedMove(url('/permissions?role=hr'), url('/permissions'), formWatchParams()), false);
 });

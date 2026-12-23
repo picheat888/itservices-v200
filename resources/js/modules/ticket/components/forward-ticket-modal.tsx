@@ -64,7 +64,7 @@ export function ForwardTicketModal({ ticket, onClose }: { ticket: Ticket | null;
     };
 
     const pending = forward.isPending;
-    const guardClose = useDiscardGuard(!!ticket && assigneeId !== '');
+    const guardClose = useDiscardGuard(!!ticket && assigneeId !== '', undefined, { onDiscard: onClose });
 
     return (
         <Dialog open={!!ticket} onOpenChange={(o) => !o && !pending && guardClose(onClose)}>

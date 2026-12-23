@@ -19,17 +19,20 @@ test('the discard prompt takes a page title and keeps the shared words otherwise
 
 test('both guards pass the title on, the close guard to its Back/link guard too', () => {
     const close = read('shared/hooks/use-discard-guard.ts');
-    assert.match(close, /export function useDiscardGuard\(isDirty: boolean, title\?: string, extraWatch: readonly string\[\] = \[\]\)/);
-    assert.match(close, /useNavigationGuard\(isDirty, \[\.\.\.MODAL_PARAMS, \.\.\.extraWatch\], title\);/);
+    assert.match(close, /export function useDiscardGuard\(isDirty: boolean, title\?: string, \{ watch, onDiscard \}: DiscardOptions = \{\}\)/);
+    assert.match(close, /useNavigationGuard\(isDirty, formWatchParams\(watch\), title, async/);
     assert.match(close, /confirm\(discardConfirmOptions\(t, title\)\)/);
     const nav = read('shared/hooks/use-navigation-guard.ts');
-    assert.match(nav, /export function useNavigationGuard\(active: boolean, watchParams: readonly string\[\] = \[\], title\?: string, ask\?: \(\) => Promise<boolean>\)/);
+    assert.match(
+        nav,
+        /export function useNavigationGuard\(active: boolean, watchParams: readonly string\[\] = \[\], title\?: string, ask\?: \(\) => Promise<boolean>\)/,
+    );
     assert.match(nav, /askRef\.current = ask \?\? \(\(\) => confirm\(discardConfirmOptions\(t, title\)\)\);/);
 });
 
 test('the permissions page asks with its own title on a role switch, a tab switch and a page leave', () => {
     const page = read('modules/permission/pages/index.tsx');
-    assert.match(page, /useDiscardGuard\(tab === 'templates' && rolesDirty, t\('perm_discard_title'\), \['tab', 'role'\]\)/);
+    assert.match(page, /useDiscardGuard\(tab === 'templates' && rolesDirty, t\('perm_discard_title'\), \{ watch: \['role'\] \}\)/);
     assert.match(page, /useDiscardGuard\(dirty, t\('perm_discard_title'\)\)/);
     assert.match(page, /useNavigationGuard\(dirty, \['tab', 'role'\], t\('perm_discard_title'\)\)/);
     assert.equal(th.perm_discard_title, 'ทิ้งสิทธิ์ที่ยังไม่บันทึก?');
@@ -41,5 +44,27 @@ test('Back with an unsaved draft asks whichever guard is newest: the page guard 
     const pageGuard = page.indexOf("useDiscardGuard(tab === 'templates' && rolesDirty");
     const rolesTab = page.indexOf('function RolesTab(');
     assert.ok(pageGuard > 0 && rolesTab > pageGuard, 'the page guard lives in the page, above RolesTab');
-    assert.match(read('shared/hooks/use-discard-guard.ts'), /const MODAL_PARAMS = \['view', 'edit', 'add', 'count', 'dialog'\] as const;/);
+    assert.match(read('shared/lib/navigation-guard.ts'), /const MODAL_PARAMS = \['view', 'edit', 'add', 'count', 'dialog'\] as const;/);
+});
+
+test('a form that lives above the tabs closes when Back is agreed to, instead of staying open over the next tab', () => {
+    assert.match(read('shared/hooks/use-discard-guard.ts'), /if \(discard\) onDiscard\?\.\(\);/);
+    const forms = [
+        ...['link-contract', 'location', 'return-to-vendor', 'transfer', 'writeoff'].map((name) => `asset/components/asset-${name}-dialog`),
+        ...['resign', 'manage-credentials', 'set-credentials', 'position', 'department'].map((name) => `employee/components/${name}-modal`),
+        'contract/components/contract-cancel-dialog',
+        ...['take-case', 'assign-ticket', 'forward-ticket', 'ticket-update', 'resolve-ticket'].map((name) => `ticket/components/${name}-modal`),
+        'request/components/decision-dialog',
+        'stock/components/movement-drawer',
+        'stock/components/request-drawer',
+    ];
+    for (const form of forms) {
+        assert.match(read(`modules/${form}.tsx`), /useDiscardGuard\(.+, undefined, \{ onDiscard: onClose \}\)/, form);
+    }
+});
+
+test('every Settings section asks on a switch, and discarding puts the company and brand fields back', () => {
+    const page = read('modules/settings/pages/index.tsx');
+    assert.match(page, /useDiscardGuard\(sectionDirty \|\| companyDirty \|\| brandingFormDirty, undefined, \{ onDiscard: resetForm \}\)/);
+    assert.match(page, /guardSwitch\(\(\) => \{\s+resetForm\(\);\s+changeSection\(next/);
 });

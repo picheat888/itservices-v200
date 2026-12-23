@@ -80,7 +80,7 @@ export function SetCredentialsModal({ employee, onClose }: { employee: Employee 
     }, [employee?.id]);
 
     const isDirty = username !== '' || password !== '' || confirm !== '' || !forceChange;
-    const guardClose = useDiscardGuard(!!employee && isDirty && !saved);
+    const guardClose = useDiscardGuard(!!employee && isDirty && !saved, undefined, { onDiscard: onClose });
 
     const showFormError = (message: string) => {
         setFormError(message);

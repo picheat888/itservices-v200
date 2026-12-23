@@ -106,7 +106,7 @@ export function TicketUpdateModal({
     const saving = addUpdate.isPending;
     const blocked = reclassifying && !forecastAvailable;
     const isDirty = body.trim() !== '' || reclassifying;
-    const guardClose = useDiscardGuard(open && isDirty);
+    const guardClose = useDiscardGuard(open && isDirty, undefined, { onDiscard: onClose });
 
     return (
         <Dialog open={open} onOpenChange={(o) => !o && !saving && guardClose(onClose)}>

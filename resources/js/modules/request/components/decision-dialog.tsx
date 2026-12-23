@@ -64,7 +64,7 @@ export function DecisionDialog({ request, action, onClose }: { request: ServiceR
         clearFormError();
     }, [request?.id, action, clearFormError]);
     const isOpen = !!request && !!action;
-    const guardClose = useDiscardGuard(isOpen && note.trim() !== '');
+    const guardClose = useDiscardGuard(isOpen && note.trim() !== '', undefined, { onDiscard: onClose });
 
     if (!ctx) return null;
     const stepId = currentStepOf(ctx.request)?.id ?? 0;

@@ -64,7 +64,7 @@ export function ResignModal({ employee, onClose, onDone }: { employee: Employee 
     }, [employee]);
 
     const isDirty = reason !== '' || lastDay !== '';
-    const guardClose = useDiscardGuard(!!employee && isDirty);
+    const guardClose = useDiscardGuard(!!employee && isDirty, undefined, { onDiscard: onClose });
 
     const joinedAt = shown?.joined_at ?? null;
     const beforeJoinText = joinedAt ? t('resign_err_before_join').replace('{date}', fmt.date(joinedAt)) : t('resign_err_before_join_plain');

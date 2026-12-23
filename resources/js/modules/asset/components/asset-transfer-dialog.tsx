@@ -102,7 +102,7 @@ export function AssetTransferDialog({
     }, [asset, open, isOpen, clearFormError]);
 
     const isDirty = mode !== 'employee' || employeeId !== '' || sharedLabel !== '' || location !== '' || reason !== '';
-    const guardClose = useDiscardGuard(isOpen && isDirty);
+    const guardClose = useDiscardGuard(isOpen && isDirty, undefined, { onDiscard: onClose });
 
     // Why the picked employee cannot press Accept (IT may still hand it over), or undefined
     const cannotAccept = mode === 'employee' && employeeId ? readiness?.[Number(employeeId)] : undefined;

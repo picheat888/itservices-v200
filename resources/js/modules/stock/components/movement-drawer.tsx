@@ -424,7 +424,7 @@ export function MovementDrawer({
     }, [open, baseline, snapshot]);
     const isDirty = baseline !== null && snapshot !== baseline;
     dirtyRef.current = isDirty;
-    const guardClose = useDiscardGuard(open && !done && !saved && isDirty);
+    const guardClose = useDiscardGuard(open && !done && !saved && isDirty, undefined, { onDiscard: onClose });
 
     // Action label always carries the movement name; serial modes append the count
     const actionLabel = (() => {

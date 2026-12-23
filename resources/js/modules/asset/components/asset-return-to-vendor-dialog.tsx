@@ -43,7 +43,7 @@ export function AssetReturnToVendorDialog({ ids, open, onClose, onDone }: { ids:
         clearFormError();
     }, [open, clearFormError]);
 
-    const guardClose = useDiscardGuard(open && note !== '');
+    const guardClose = useDiscardGuard(open && note !== '', undefined, { onDiscard: onClose });
 
     const submit = async () => {
         formError.clear();

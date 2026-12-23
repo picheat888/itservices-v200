@@ -63,7 +63,7 @@ export function PositionModal({
     useFormRebase({ fresh: open && live ? toValues(live) : null, base, setBase, setForm });
 
     const isDirty = title.trim() !== base.title || allowSpecial !== base.allowSpecial;
-    const guardClose = useDiscardGuard(open && isDirty && !saved);
+    const guardClose = useDiscardGuard(open && isDirty && !saved, undefined, { onDiscard: onClose });
     const saving = create.isPending || update.isPending;
     const canSave = !!title.trim() && isDirty && !saving && !saved;
 

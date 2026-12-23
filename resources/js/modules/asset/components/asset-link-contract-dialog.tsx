@@ -55,7 +55,7 @@ export function AssetLinkContractDialog({ ids, open, onClose, onDone }: { ids: n
         clearFormError();
     });
 
-    const guardClose = useDiscardGuard(open && contract !== '');
+    const guardClose = useDiscardGuard(open && contract !== '', undefined, { onDiscard: onClose });
 
     const submit = async () => {
         if (!contract) {

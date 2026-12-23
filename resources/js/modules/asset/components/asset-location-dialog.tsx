@@ -88,7 +88,7 @@ export function AssetLocationDialog({
     const isDirty = location !== base.location || note !== '';
     // One asset still on its current place has nothing to move
     const samePlace = !isBulk && liveLocation !== '' && location === liveLocation;
-    const guardClose = useDiscardGuard(isOpen && isDirty);
+    const guardClose = useDiscardGuard(isOpen && isDirty, undefined, { onDiscard: onClose });
 
     const submit = async () => {
         if (!location) {

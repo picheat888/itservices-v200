@@ -22,7 +22,7 @@ export function DateTimeSection({ onStatusChange, saverRef }: SavedSectionProps)
 
     const dirty = draft.format !== saved.format || draft.era !== saved.era || draft.time !== saved.time;
     useEffect(() => {
-        onStatusChange({ dirty, guard: dirty });
+        onStatusChange({ dirty });
     }, [dirty, onStatusChange]);
 
     const now = useMemo(() => new Date(), []);

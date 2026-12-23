@@ -3,22 +3,31 @@
 import { useT } from '@/lang';
 import { useNavigationGuard } from '@/shared/hooks/use-navigation-guard';
 import { discardConfirmOptions } from '@/shared/lib/discard-confirm';
+import { formWatchParams } from '@/shared/lib/navigation-guard';
 import { useConfirm } from '@/shared/ui/confirm-dialog';
 import { useCallback, useEffect } from 'react';
 
 export { discardConfirmOptions };
 
-/** The query params page modals live in; Back or a link that changes one asks first while a form is dirty. */
-const MODAL_PARAMS = ['view', 'edit', 'add', 'count', 'dialog'] as const;
+interface DiscardOptions {
+    /** More query params of the page (a picked row) that Back or a link must not change unasked. */
+    watch?: readonly string[];
+    /** Drops a form that lives above the page's tabs: it would otherwise stay as it is over the tab Back lands on. */
+    onDiscard?: () => void;
+}
 
 /**
  * `title` replaces the shared prompt title (discardConfirmOptions), for the close and the Back/link prompt alike.
- * `extraWatch` adds query params of the page itself (a tab, a picked row) that Back or a link must not change unasked.
+ * Back or a link that closes a page modal or changes the tab asks first.
  */
-export function useDiscardGuard(isDirty: boolean, title?: string, extraWatch: readonly string[] = []) {
+export function useDiscardGuard(isDirty: boolean, title?: string, { watch, onDiscard }: DiscardOptions = {}) {
     const confirm = useConfirm();
     const t = useT();
-    useNavigationGuard(isDirty, [...MODAL_PARAMS, ...extraWatch], title);
+    useNavigationGuard(isDirty, formWatchParams(watch), title, async () => {
+        const discard = await confirm(discardConfirmOptions(t, title));
+        if (discard) onDiscard?.();
+        return discard;
+    });
 
     // Reload / closing the tab with unsaved input gets the browser's own "leave site?" prompt.
     useEffect(() => {

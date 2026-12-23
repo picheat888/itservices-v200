@@ -207,12 +207,6 @@ export default function SettingsPage() {
     const [section, changeSection] = useTabParam(isSection, 'company');
     // Unsaved local edits in the open section (it reports them up); switching away asks first.
     const [sectionDirty, setSectionDirty] = useState(false);
-    const guardSwitch = useDiscardGuard(sectionDirty);
-    // A new section starts with no search on page 1 (rows-per-page stays).
-    const openSection = (next: Section) => {
-        if (next === section) return;
-        guardSwitch(() => changeSection(next, { extra: clearListParams }));
-    };
     const { data, isLoading } = useSettings();
     const update = useUpdateCompany();
     const [form, setForm] = useState<SettingsForm>(emptyForm);
@@ -244,8 +238,19 @@ export default function SettingsPage() {
     // Save is enabled only once a field actually differs from what was loaded.
     const companyDirty = !!data && differs(form, data, COMPANY_KEYS);
     const brandingFormDirty = !!data && differs(form, data, BRANDING_KEYS);
-    // Company/System edits survive section switches, but reload/close still warns.
-    useDiscardGuard(companyDirty || brandingFormDirty);
+    // The page holds these fields, so a discarded edit is put back here
+    const resetForm = () => {
+        if (data) setForm({ ...fieldsOf(data, COMPANY_KEYS), ...fieldsOf(data, BRANDING_KEYS) });
+    };
+    const guardSwitch = useDiscardGuard(sectionDirty || companyDirty || brandingFormDirty, undefined, { onDiscard: resetForm });
+    // A new section starts with no search on page 1 (rows-per-page stays).
+    const openSection = (next: Section) => {
+        if (next === section) return;
+        guardSwitch(() => {
+            resetForm();
+            changeSection(next, { extra: clearListParams });
+        });
+    };
 
     const allNav: { id: Section; label: string; icon: typeof Building2; perm: string }[] = [
         { id: 'company', label: t('set_company'), icon: Building2, perm: 'settings.company' },
@@ -1902,9 +1907,9 @@ function SystemTab({
     const dirty = brandStatus.dirty || dateStatus.dirty;
 
     useEffect(() => {
-        onDirtyChange(brandStatus.guard || dateStatus.guard);
+        onDirtyChange(dirty);
         return () => onDirtyChange(false);
-    }, [brandStatus.guard, dateStatus.guard, onDirtyChange]);
+    }, [dirty, onDirtyChange]);
 
     useEffect(() => {
         if (dirty) setSaved(false);
@@ -1987,12 +1992,10 @@ function BrandingSection({
     // Something to save once a branding field, the theme color, the logo file, or a pending reset differs from what was loaded.
     const dirty =
         !!data && (form.brand_name !== data.brand_name || form.brand_sub !== data.brand_sub || accent !== storeAccent || !!file || pendingReset);
-    // Only the logo/colour drafts live here; brand name/sub are held by the page and survive a switch.
-    const localDirty = accent !== storeAccent || !!file || pendingReset;
     const blocked = !form.brand_name.trim();
     useEffect(() => {
-        onStatusChange({ dirty, guard: localDirty, blocked });
-    }, [dirty, localDirty, blocked, onStatusChange]);
+        onStatusChange({ dirty, blocked });
+    }, [dirty, blocked, onStatusChange]);
 
     // One object URL per picked file, revoked when the file changes or the section unmounts
     const [fileUrl, setFileUrl] = useState<string | null>(null);

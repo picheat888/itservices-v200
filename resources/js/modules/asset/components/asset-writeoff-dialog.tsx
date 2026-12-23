@@ -57,7 +57,7 @@ export function AssetWriteoffDialog({ ids, open, onClose, onDone }: { ids: numbe
     }, [open, clearFormError]);
 
     const isDirty = reasonId !== '' || note !== '';
-    const guardClose = useDiscardGuard(open && isDirty);
+    const guardClose = useDiscardGuard(open && isDirty, undefined, { onDiscard: onClose });
 
     const submit = async () => {
         if (!reasonId) {

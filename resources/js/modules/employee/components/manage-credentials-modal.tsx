@@ -177,7 +177,7 @@ export function ManageCredentialsModal({ employee, onClose }: { employee: Employ
     // Nothing to save until the field actually differs from the name on the account.
     const usernameDirty = username.trim() !== savedUsername;
     const isDirty = !newPassword && (usernameDirty || password !== '' || !forceChange);
-    const guardClose = useDiscardGuard(!!employee && isDirty);
+    const guardClose = useDiscardGuard(!!employee && isDirty, undefined, { onDiscard: onClose });
 
     return (
         <Dialog open={!!employee} onOpenChange={(o) => !o && guardClose(onClose)}>

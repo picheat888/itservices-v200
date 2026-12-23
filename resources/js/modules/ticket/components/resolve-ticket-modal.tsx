@@ -58,7 +58,7 @@ export function ResolveTicketModal({ ticket, mode, onClose }: { ticket: Ticket |
     };
 
     const pending = resolve.isPending;
-    const guardClose = useDiscardGuard(open && resolution.trim() !== '');
+    const guardClose = useDiscardGuard(open && resolution.trim() !== '', undefined, { onDiscard: onClose });
 
     return (
         <Dialog open={open} onOpenChange={(o) => !o && !pending && guardClose(onClose)}>

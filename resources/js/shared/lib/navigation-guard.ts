@@ -9,6 +9,14 @@ export function isGuardedMove(from: URL, to: URL, watchParams: readonly string[]
     return watchParams.some((key) => from.searchParams.get(key) !== to.searchParams.get(key));
 }
 
+/** The query params page modals live in. */
+const MODAL_PARAMS = ['view', 'edit', 'add', 'count', 'dialog'] as const;
+
+/** The params an unsaved form watches: the modals, the page's tab (a form inside it goes with it) and `extra` ones of the page. */
+export function formWatchParams(extra: readonly string[] = []): string[] {
+    return [...MODAL_PARAMS, 'tab', ...extra];
+}
+
 /** The click a router link would handle itself: main button, no modifier keys, same tab, no download. */
 export function isPlainLinkClick(
     event: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; defaultPrevented: boolean },

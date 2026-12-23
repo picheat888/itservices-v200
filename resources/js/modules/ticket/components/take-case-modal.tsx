@@ -153,7 +153,7 @@ export function TakeCaseModal({ ticket, onClose }: { ticket: Ticket | null; onCl
         if (d.photo) setLightbox({ src: d.photo, model: d.model ?? d.code, brand: d.brand });
     };
     const isDirty = (!fromRequest && priority !== 'medium') || note.trim() !== '' || assetId !== linkedAssetId;
-    const guardClose = useDiscardGuard(!!ticket && isDirty);
+    const guardClose = useDiscardGuard(!!ticket && isDirty, undefined, { onDiscard: onClose });
 
     return (
         <Dialog open={!!ticket} onOpenChange={(o) => !o && !pending && guardClose(onClose)}>

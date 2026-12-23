@@ -71,7 +71,7 @@ export function AssignTicketModal({ ticket, onClose }: { ticket: Ticket | null; 
 
     const pending = assign.isPending;
     const isDirty = assigneeId !== '' || (!fromRequest && priority !== 'medium');
-    const guardClose = useDiscardGuard(!!ticket && isDirty);
+    const guardClose = useDiscardGuard(!!ticket && isDirty, undefined, { onDiscard: onClose });
 
     return (
         <Dialog open={!!ticket} onOpenChange={(o) => !o && !pending && guardClose(onClose)}>

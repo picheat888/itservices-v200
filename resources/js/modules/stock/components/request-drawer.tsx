@@ -57,7 +57,7 @@ export function RequestDrawer({ open, onClose }: { open: boolean; onClose: () =>
     const over = qty > available;
     const canSubmit = !!sku && qty >= 1 && !!reason.trim() && !over;
     const isDirty = sku !== '' || qtyInput !== '1' || reason !== '';
-    const guardClose = useDiscardGuard(open && isDirty && !saved);
+    const guardClose = useDiscardGuard(open && isDirty && !saved, undefined, { onDiscard: onClose });
 
     const closeAfterSave = useCloseAfterSave(open, onClose);
     const sending = useRef(false);

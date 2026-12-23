@@ -55,7 +55,7 @@ export function DepartmentModal({ open, onClose, department }: { open: boolean; 
     useFormRebase({ fresh: open && live ? toValues(live) : null, base, setBase, setForm });
 
     const isDirty = form.name.trim() !== base.name.trim() || form.name_th.trim() !== base.name_th.trim() || form.tag.trim() !== base.tag.trim();
-    const guardClose = useDiscardGuard(open && isDirty && !saved);
+    const guardClose = useDiscardGuard(open && isDirty && !saved, undefined, { onDiscard: onClose });
 
     const set = (k: keyof typeof empty, v: string) => setForm((f) => ({ ...f, [k]: v }));
 

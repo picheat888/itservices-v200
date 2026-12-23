@@ -41,7 +41,7 @@ export function ContractCancelDialog({ contract, onClose, onDone }: { contract: 
         }
     }, [contract]);
 
-    const guardClose = useDiscardGuard(!!contract && reason !== '');
+    const guardClose = useDiscardGuard(!!contract && reason !== '', undefined, { onDiscard: onClose });
 
     const submit = async () => {
         if (!reason.trim()) {
