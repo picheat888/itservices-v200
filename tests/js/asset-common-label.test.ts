@@ -1,5 +1,6 @@
-// The Common label picker of the transfer dialog: which labels in use match the typed text, and when a new one is offered.
+// Common assets: which labels in use the transfer dialog offers, when a new one is offered, and where the label shows.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { commonLabelChoices } from '../../resources/js/modules/asset/lib/common-label.ts';
 
@@ -32,4 +33,9 @@ test('text that differs from a label only in case or spaces gives that label, no
 test('a new label is saved trimmed, with single spaces, and no longer than the server takes', () => {
     assert.equal(commonLabelChoices([], '  Meeting   room  A ').newLabel, 'Meeting room A');
     assert.equal(commonLabelChoices([], 'x'.repeat(250)).newLabel?.length, 200);
+});
+
+test('the detail dialog shows an employee code only when an employee holds the asset, never a Common label', () => {
+    const drawer = readFileSync(new URL('../../resources/js/modules/asset/components/asset-detail-drawer.tsx', import.meta.url), 'utf8');
+    assert.ok(drawer.includes("<KV label={t('asset_employee_id')} value={a.owner_employee_id ? a.owner : null} />"));
 });

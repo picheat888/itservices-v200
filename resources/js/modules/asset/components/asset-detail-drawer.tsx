@@ -394,7 +394,7 @@ export function AssetDetailDrawer({
                                 <div>
                                     <SectionLabel>{t('asset_ownership')}</SectionLabel>
                                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                                        <KV label={t('asset_employee_id')} value={a.owner} />
+                                        <KV label={t('asset_employee_id')} value={a.owner_employee_id ? a.owner : null} />
                                         <KV label={t('asset_owner_name')} value={localPair(a.owner_name, a.owner_name_th, lang)} />
                                         <KV label={t('asset_position')} value={a.owner_position} />
                                         <KV label={t('asset_dept')} value={localPair(a.department, a.department_th, lang)} />
