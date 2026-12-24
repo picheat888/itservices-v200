@@ -33,7 +33,7 @@ class ContractController extends Controller
         $this->gateView($request);
 
         $paginator = $lists->page([
-            'sort' => $request->query('sort', 'end_asc'),
+            'sort' => $request->query('sort'),
             'search' => $request->query('search'),
             'type' => $request->filled('type') ? $request->query('type') : null,
             'tab' => $request->query('tab'),

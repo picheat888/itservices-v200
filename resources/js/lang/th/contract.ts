@@ -161,16 +161,9 @@ export const contract: Dict = {
     contract_alert_expiring: 'ใกล้หมดอายุ {n} สัญญา',
     contract_alert_overdue: 'เกินกำหนด {n} สัญญา',
 
-    // pages/index.tsx — filters and sort
+    // pages/index.tsx — filters
     contract_filter_all_types: 'ทุกประเภท',
     contract_filter_all_statuses: 'ทุกสถานะ',
-    contract_filter_sort: 'เรียงตาม',
-    contract_sort_end_asc: 'วันหมดอายุ (ใกล้สุดก่อน)',
-    contract_sort_end_desc: 'วันหมดอายุ (ไกลสุดก่อน)',
-    contract_sort_created_desc: 'เพิ่มล่าสุด',
-    contract_sort_created_asc: 'เพิ่มเก่าสุด',
-    contract_sort_value_desc: 'มูลค่า (สูงสุดก่อน)',
-    contract_sort_value_asc: 'มูลค่า (ต่ำสุดก่อน)',
 
     // pages/index.tsx — contract table and pagination
     contract_days_overdue_short: 'เกินกำหนด {n} วัน',

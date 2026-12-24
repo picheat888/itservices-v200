@@ -215,6 +215,18 @@ class Contract extends Model
         });
     }
 
+    /** SQL placing a row by its derived status: overdue, ends today, active, expired, cancelled. Same precedence as status(). */
+    public static function statusRankSql(): string
+    {
+        $today = today()->toDateString();
+
+        return 'CASE WHEN contracts.expired_at IS NOT NULL THEN 3'
+            .' WHEN contracts.cancelled_at IS NOT NULL THEN 4'
+            ." WHEN DATE(contracts.end_date) < '{$today}' THEN 0"
+            ." WHEN DATE(contracts.end_date) = '{$today}' THEN 1"
+            .' ELSE 2 END';
+    }
+
     /** Annual-normalised contract value, used for the "Annual value" stat. */
     public function annualValue(): float
     {

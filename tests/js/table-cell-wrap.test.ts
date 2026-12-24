@@ -39,7 +39,7 @@ test('only column headings are kept on one line; a row heading wraps like any ce
 test('a long contract number wraps in a wider column, and the billing cycle sits under the value', () => {
     const src = read('modules/contract/pages/index.tsx');
     const code = column(src, 'code');
-    assert.match(code, /width: '140px'/);
+    assert.match(code, /width: lang === 'th' \? '140px' : '158px'/);
     assert.doesNotMatch(settings(code), /whitespace-nowrap/);
     const value = column(src, 'value');
     assert.doesNotMatch(settings(value), /whitespace-nowrap/);

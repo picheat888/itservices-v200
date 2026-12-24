@@ -162,16 +162,9 @@ export const contract: Dict = {
     contract_alert_expiring: '{n} expiring soon',
     contract_alert_overdue: '{n} overdue',
 
-    // pages/index.tsx — filters and sort
+    // pages/index.tsx — filters
     contract_filter_all_types: 'All types',
     contract_filter_all_statuses: 'All statuses',
-    contract_filter_sort: 'Sort by',
-    contract_sort_end_asc: 'Expiry: soonest first',
-    contract_sort_end_desc: 'Expiry: latest first',
-    contract_sort_created_desc: 'Newest added',
-    contract_sort_created_asc: 'Oldest added',
-    contract_sort_value_desc: 'Value: highest first',
-    contract_sort_value_asc: 'Value: lowest first',
 
     // pages/index.tsx — contract table and pagination
     contract_days_overdue_short: '{n}d overdue',

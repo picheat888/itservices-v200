@@ -26,6 +26,7 @@ import { usePageDialogs } from '@/shared/hooks/use-page-dialogs';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
 import { useTabFreshness } from '@/shared/hooks/use-tab-freshness';
 import { useTabParam } from '@/shared/hooks/use-tab-param';
+import { useTableSort } from '@/shared/hooks/use-table-sort';
 import { cycleSuffix } from '@/shared/lib/currency';
 import { isRecordMissing } from '@/shared/lib/http-errors';
 import { localPair } from '@/shared/lib/local-name';
@@ -34,6 +35,7 @@ import { rowDelay } from '@/shared/lib/row-in';
 import { searchLabel } from '@/shared/lib/search-words';
 import { styleVars } from '@/shared/lib/style-vars';
 import { CARD_HEADING } from '@/shared/lib/surface';
+import { type TableSort } from '@/shared/lib/table-sort';
 import { cn, toRecordId } from '@/shared/lib/utils';
 import type { Contract, ContractAlertCounts, ContractStatus, ContractSummary, ContractType } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -44,7 +46,6 @@ import {
     AlertOctagon,
     AlertTriangle,
     ArrowRight,
-    ArrowUpDown,
     CalendarClock,
     CheckCircle2,
     Clock,
@@ -76,8 +77,9 @@ const isOverviewSummary = (summary: ContractAlertCounts | ContractSummary | unde
 const CONTRACT_TYPES: ContractType[] = ['software', 'hardware', 'service', 'connectivity', 'other'];
 type StatusFilter = '' | 'expiring' | 'expired';
 const STATUS_FILTERS: StatusFilter[] = ['expiring', 'expired'];
-const DEFAULT_SORT = 'end_asc';
-const SORT_VALUES = ['end_asc', 'end_desc', 'created_desc', 'created_asc', 'value_desc', 'value_asc'];
+const SORT_KEYS = ['code', 'name', 'vendor', 'type', 'start', 'end', 'days', 'value', 'total', 'assets', 'status'];
+// The order the server gives with no ?sort: soonest to end first
+const SORT_FALLBACK: TableSort = { key: 'end', dir: 'asc' };
 // List keys of the All tab; cleared when the tab changes (rows-per-page stays).
 const LIST_KEYS = ['search', 'type', 'status', 'sort', 'page'];
 
@@ -125,8 +127,7 @@ export default function ContractsPage() {
     const ALL_STATUS = '__all__';
     const statusParam = list.get('status');
     const statusFilter: StatusFilter = STATUS_FILTERS.includes(statusParam as StatusFilter) ? (statusParam as StatusFilter) : '';
-    const sortParam = list.get('sort');
-    const sort = SORT_VALUES.includes(sortParam) ? sortParam : DEFAULT_SORT;
+    const sort = useTableSort(list, SORT_KEYS, SORT_FALLBACK);
     // The box updates as typed; ?search follows 350ms after the last key, and takes outside changes (Clear filters)
     const [searchText, setSearchText] = useState(search);
     const writtenSearch = useRef(search);
@@ -146,7 +147,6 @@ export default function ContractsPage() {
     }, [searchText, search]);
     const setTypeFilter = (value: ContractType | '') => list.setFilter('type', value);
     const setStatusFilter = (value: StatusFilter) => list.setFilter('status', value);
-    const setSort = (value: string) => list.setFilter('sort', value === DEFAULT_SORT ? '' : value);
 
     const summaryQuery = useContractSummary();
     const { data: summary, isError: summaryFailed, refetch: refetchSummary } = summaryQuery;
@@ -160,7 +160,7 @@ export default function ContractsPage() {
             search: sentSearch,
             tab: listEnabledTab,
             type: typeFilter || undefined,
-            sort,
+            sort: sort.param,
         },
         tab === 'all',
     );
@@ -272,13 +272,13 @@ export default function ContractsPage() {
     const overviewSummary = isOverviewSummary(summary) ? summary : undefined;
     const maxVendor = overviewSummary?.top_vendors?.[0]?.amount ?? 1;
 
-    // Set filters (type/status/sort ≠ default) — drives the FilterPopover count badge.
-    const activeFilterCount = (typeFilter ? 1 : 0) + (statusFilter ? 1 : 0) + (sort !== DEFAULT_SORT ? 1 : 0);
-    // True when any list control differs from its default — drives the quick "Clear filters" pill.
+    // Set filters (type/status) — drives the FilterPopover count badge.
+    const activeFilterCount = (typeFilter ? 1 : 0) + (statusFilter ? 1 : 0);
+    // True when the search or a filter is set — drives the quick "Clear filters" pill.
     const hasActiveFilters = !!search || activeFilterCount > 0;
 
-    /** Reset search, type/status filters and sort back to their defaults. */
-    const clearFilters = () => list.setParams({ search: null, type: null, status: null, sort: null, page: null });
+    /** Clear the search and the type/status filters; the header sort stays. */
+    const clearFilters = () => list.setParams({ search: null, type: null, status: null, page: null });
 
     return (
         <div className="space-y-6">
@@ -352,112 +352,90 @@ export default function ContractsPage() {
                                 />
                             </div>
                             <FilterPopover count={activeFilterCount} width={460} onClear={clearFilters} resultCount={totalRows}>
-                                {() => {
-                                    const sortOptions = [
-                                        { value: 'end_asc', label: t('contract_sort_end_asc') },
-                                        { value: 'end_desc', label: t('contract_sort_end_desc') },
-                                        { value: 'created_desc', label: t('contract_sort_created_desc') },
-                                        { value: 'created_asc', label: t('contract_sort_created_asc') },
-                                        { value: 'value_desc', label: t('contract_sort_value_desc') },
-                                        { value: 'value_asc', label: t('contract_sort_value_asc') },
-                                    ];
-                                    return (
-                                        <div className="grid grid-cols-2 gap-3">
-                                            <div>
-                                                <div className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium">
-                                                    <Filter className="h-3.5 w-3.5" />
-                                                    {t('contract_label_type')}
-                                                </div>
-                                                <SearchableSelect
-                                                    active={!!typeFilter}
-                                                    value={typeFilter || ALL_TYPES}
-                                                    onChange={(v) => setTypeFilter(v === ALL_TYPES ? '' : (v as ContractType))}
-                                                    options={[
-                                                        {
-                                                            value: ALL_TYPES,
-                                                            label: t('contract_filter_all_types'),
-                                                            search: t('contract_filter_all_types'),
-                                                            icon: <ToneDot tone="gray" />,
-                                                        },
-                                                        {
-                                                            value: 'software',
-                                                            label: t('contract_type_software'),
-                                                            search: t('contract_type_software'),
-                                                            icon: <ToneDot tone="blue" />,
-                                                        },
-                                                        {
-                                                            value: 'hardware',
-                                                            label: t('contract_type_hardware'),
-                                                            search: t('contract_type_hardware'),
-                                                            icon: <ToneDot tone="violet" />,
-                                                        },
-                                                        {
-                                                            value: 'service',
-                                                            label: t('contract_type_service'),
-                                                            search: t('contract_type_service'),
-                                                            icon: <ToneDot tone="amber" />,
-                                                        },
-                                                        {
-                                                            value: 'connectivity',
-                                                            label: t('contract_type_connectivity'),
-                                                            search: t('contract_type_connectivity'),
-                                                            icon: <ToneDot tone="green" />,
-                                                        },
-                                                        {
-                                                            value: 'other',
-                                                            label: t('contract_type_other'),
-                                                            search: t('contract_type_other'),
-                                                            icon: <ToneDot tone="gray" />,
-                                                        },
-                                                    ]}
-                                                />
+                                {() => (
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div>
+                                            <div className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium">
+                                                <Filter className="h-3.5 w-3.5" />
+                                                {t('contract_label_type')}
                                             </div>
-                                            <div>
-                                                <div className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium">
-                                                    <Clock className="h-3.5 w-3.5" />
-                                                    {t('contract_label_status')}
-                                                </div>
-                                                <SearchableSelect
-                                                    active={!!statusFilter}
-                                                    value={statusFilter || ALL_STATUS}
-                                                    onChange={(v) => setStatusFilter(v === ALL_STATUS ? '' : (v as StatusFilter))}
-                                                    options={[
-                                                        {
-                                                            value: ALL_STATUS,
-                                                            label: t('contract_filter_all_statuses'),
-                                                            search: t('contract_filter_all_statuses'),
-                                                            icon: <ToneDot tone="gray" />,
-                                                        },
-                                                        {
-                                                            value: 'expiring',
-                                                            label: t('expiring_soon'),
-                                                            search: t('expiring_soon'),
-                                                            icon: <ToneDot tone="amber" />,
-                                                        },
-                                                        {
-                                                            value: 'expired',
-                                                            label: t('expired_contracts'),
-                                                            search: t('expired_contracts'),
-                                                            icon: <ToneDot tone="red" />,
-                                                        },
-                                                    ]}
-                                                />
-                                            </div>
-                                            <div className="col-span-2">
-                                                <div className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium">
-                                                    <ArrowUpDown className="h-3.5 w-3.5" />
-                                                    {t('contract_filter_sort')}
-                                                </div>
-                                                <SearchableSelect
-                                                    active={sort !== DEFAULT_SORT}
-                                                    value={sort}
-                                                    onChange={setSort}
-                                                    options={sortOptions.map((o) => ({ ...o, search: o.label }))}
-                                                />
-                                            </div>
+                                            <SearchableSelect
+                                                active={!!typeFilter}
+                                                value={typeFilter || ALL_TYPES}
+                                                onChange={(v) => setTypeFilter(v === ALL_TYPES ? '' : (v as ContractType))}
+                                                options={[
+                                                    {
+                                                        value: ALL_TYPES,
+                                                        label: t('contract_filter_all_types'),
+                                                        search: t('contract_filter_all_types'),
+                                                        icon: <ToneDot tone="gray" />,
+                                                    },
+                                                    {
+                                                        value: 'software',
+                                                        label: t('contract_type_software'),
+                                                        search: t('contract_type_software'),
+                                                        icon: <ToneDot tone="blue" />,
+                                                    },
+                                                    {
+                                                        value: 'hardware',
+                                                        label: t('contract_type_hardware'),
+                                                        search: t('contract_type_hardware'),
+                                                        icon: <ToneDot tone="violet" />,
+                                                    },
+                                                    {
+                                                        value: 'service',
+                                                        label: t('contract_type_service'),
+                                                        search: t('contract_type_service'),
+                                                        icon: <ToneDot tone="amber" />,
+                                                    },
+                                                    {
+                                                        value: 'connectivity',
+                                                        label: t('contract_type_connectivity'),
+                                                        search: t('contract_type_connectivity'),
+                                                        icon: <ToneDot tone="green" />,
+                                                    },
+                                                    {
+                                                        value: 'other',
+                                                        label: t('contract_type_other'),
+                                                        search: t('contract_type_other'),
+                                                        icon: <ToneDot tone="gray" />,
+                                                    },
+                                                ]}
+                                            />
                                         </div>
-                                    );
-                                }}
+                                        <div>
+                                            <div className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium">
+                                                <Clock className="h-3.5 w-3.5" />
+                                                {t('contract_label_status')}
+                                            </div>
+                                            <SearchableSelect
+                                                active={!!statusFilter}
+                                                value={statusFilter || ALL_STATUS}
+                                                onChange={(v) => setStatusFilter(v === ALL_STATUS ? '' : (v as StatusFilter))}
+                                                options={[
+                                                    {
+                                                        value: ALL_STATUS,
+                                                        label: t('contract_filter_all_statuses'),
+                                                        search: t('contract_filter_all_statuses'),
+                                                        icon: <ToneDot tone="gray" />,
+                                                    },
+                                                    {
+                                                        value: 'expiring',
+                                                        label: t('expiring_soon'),
+                                                        search: t('expiring_soon'),
+                                                        icon: <ToneDot tone="amber" />,
+                                                    },
+                                                    {
+                                                        value: 'expired',
+                                                        label: t('expired_contracts'),
+                                                        search: t('expired_contracts'),
+                                                        icon: <ToneDot tone="red" />,
+                                                    },
+                                                ]}
+                                            />
+                                        </div>
+                                    </div>
+                                )}
                             </FilterPopover>
                             <ClearFiltersButton active={hasActiveFilters} onClear={clearFilters} />
                         </div>
@@ -482,6 +460,8 @@ export default function ContractsPage() {
                                       }
                             }
                             server={{ ...list.table.paging, total: totalRows }}
+                            sort={sort.table}
+                            resizeKey="contracts"
                         />
                     </div>
                 )}
@@ -544,12 +524,15 @@ function useContractColumns(isNew: (c: Contract) => boolean, rowMenu: (c: Contra
     const fmt = useDateFormat();
     const dateWidth = useDateColumnWidth();
     const lang = useUiStore((s) => s.lang);
+    // Some English headers need more room than the Thai ones
     return [
         {
             key: 'code',
+            sortable: 'asc',
+            resizeMin: 100,
             sticky: 'left',
             header: t('contract_code'),
-            width: '140px',
+            width: lang === 'th' ? '140px' : '158px',
             render: (c) => (
                 <div className="flex flex-col items-start gap-0.5">
                     <span className="text-muted-foreground text-xs">{c.code}</span>
@@ -559,6 +542,8 @@ function useContractColumns(isNew: (c: Contract) => boolean, rowMenu: (c: Contra
         },
         {
             key: 'name',
+            sortable: 'asc',
+            resizeMin: 140,
             header: t('contract_name'),
             minWidth: '13rem',
             render: (c) => (
@@ -570,21 +555,43 @@ function useContractColumns(isNew: (c: Contract) => boolean, rowMenu: (c: Contra
         },
         {
             key: 'vendor',
+            sortable: 'asc',
+            resizeMin: 110,
             header: t('contract_vendor'),
             width: '200px',
             render: (c) => <TruncText text={localPair(c.vendor, c.vendor_th, lang)} />,
         },
         {
             key: 'type',
+            sortable: 'asc',
+            resizeMin: 96,
             header: t('contract_type'),
-            width: '110px',
+            width: lang === 'th' ? '116px' : '144px',
             className: 'whitespace-nowrap',
             render: (c) => <StatusBadge tone={CONTRACT_TYPE_TONE[c.type]}>{t(`contract_type_${c.type}`)}</StatusBadge>,
         },
-        { key: 'start', header: t('contract_start'), width: dateWidth, className: 'whitespace-nowrap text-xs', render: (c) => fmt.date(c.start) },
-        { key: 'end', header: t('contract_end'), width: dateWidth, className: 'whitespace-nowrap text-xs', render: (c) => fmt.date(c.end) },
+        {
+            key: 'start',
+            sortable: 'desc',
+            resizeMin: 96,
+            header: t('contract_start'),
+            width: dateWidth,
+            className: 'whitespace-nowrap text-xs',
+            render: (c) => fmt.date(c.start),
+        },
+        {
+            key: 'end',
+            sortable: 'asc',
+            resizeMin: 96,
+            header: t('contract_end'),
+            width: dateWidth,
+            className: 'whitespace-nowrap text-xs',
+            render: (c) => fmt.date(c.end),
+        },
         {
             key: 'days',
+            sortable: 'asc',
+            resizeMin: 110,
             header: t('contract_days_remaining'),
             width: '160px',
             className: 'whitespace-nowrap',
@@ -592,6 +599,8 @@ function useContractColumns(isNew: (c: Contract) => boolean, rowMenu: (c: Contra
         },
         {
             key: 'value',
+            sortable: 'desc',
+            resizeMin: 100,
             header: t('contract_value'),
             width: '140px',
             className: 'text-xs',
@@ -607,6 +616,8 @@ function useContractColumns(isNew: (c: Contract) => boolean, rowMenu: (c: Contra
         },
         {
             key: 'total',
+            sortable: 'desc',
+            resizeMin: 100,
             header: t('contract_total_value'),
             width: '140px',
             className: 'text-xs',
@@ -614,14 +625,18 @@ function useContractColumns(isNew: (c: Contract) => boolean, rowMenu: (c: Contra
         },
         {
             key: 'assets',
+            sortable: 'desc',
+            resizeMin: 90,
             header: t('contract_link_assets'),
             align: 'right',
-            width: '100px',
+            width: lang === 'th' ? '114px' : '138px',
             className: 'whitespace-nowrap text-xs tabular-nums',
             render: (c) => formatNumber(c.assets_count ?? c.linked_assets.length, lang),
         },
         {
             key: 'status',
+            sortable: 'asc',
+            resizeMin: 100,
             header: t('status'),
             width: '120px',
             className: 'whitespace-nowrap',
