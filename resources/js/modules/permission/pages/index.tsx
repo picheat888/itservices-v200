@@ -137,6 +137,8 @@ function RolesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }
     const { user } = useAuth();
     const [searchParams, setSearchParams] = useSearchParams();
     const [draft, setDraft] = useState<Set<string>>(new Set());
+    // The stored set the draft stands on; it moves together with the draft, so a role still loading never reads as edited
+    const [seed, setSeed] = useState<Set<string>>(draft);
     // The mode stays on close, so the dialog keeps its words through the exit animation
     const [roleModal, setRoleModal] = useState<{ open: boolean; mode: RoleModalMode }>({ open: false, mode: { kind: 'create' } });
     const [query, setQuery] = useState('');
@@ -209,14 +211,13 @@ function RolesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }
         void confirm({ variant: 'danger', entity: { name: r.label }, action: () => roleMut.remove.mutateAsync(r.value) });
     };
 
-    const original = useMemo(() => new Set(role ? role.permissions.filter((p) => catalogKeys.has(p)) : []), [role, catalogKeys]);
-    // Keys whose saved state differs from the draft; drives the orange labels and the unsaved count.
+    // Keys the draft changed from the stored set it stands on; drives the orange labels and the unsaved count.
     const changedKeys = useMemo(() => {
         const keys = new Set<string>();
-        for (const p of draft) if (!original.has(p)) keys.add(p);
-        for (const p of original) if (!draft.has(p)) keys.add(p);
+        for (const p of draft) if (!seed.has(p)) keys.add(p);
+        for (const p of seed) if (!draft.has(p)) keys.add(p);
         return keys;
-    }, [draft, original]);
+    }, [draft, seed]);
     const dirty = changedKeys.size > 0;
     const guardRoleSwitch = useDiscardGuard(dirty, t('perm_discard_title'));
     // Links, Back and Forward that leave the page, the tab or the role ask first
@@ -226,25 +227,28 @@ function RolesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }
         return () => onDirtyChange(false);
     }, [dirty, onDirtyChange]);
 
-    // The stored set the draft stands on and its version (sent with the save)
+    // The seed as async code reads it, and its version (sent with the save)
     const seededFor = useRef<string | null>(null);
     const seedKeys = useRef<Set<string>>(new Set());
     const draftVersion = useRef('');
+    const moveSeed = (keys: Set<string>, version: string) => {
+        seedKeys.current = keys;
+        draftVersion.current = version;
+        setSeed(keys);
+    };
     /** A newly selected role seeds the draft; a newer version of the same role rebases the unsaved changes onto it. */
     const adoptStored = (stored: RoleRow) => {
         const keys = heldKeys(stored);
         if (seededFor.current !== stored.value) {
             seededFor.current = stored.value;
-            seedKeys.current = keys;
-            draftVersion.current = stored.version;
+            moveSeed(keys, stored.version);
             setDraft(keys);
             return;
         }
         if (draftVersion.current === stored.version) return;
-        const seed = seedKeys.current;
-        seedKeys.current = keys;
-        draftVersion.current = stored.version;
-        setDraft((prev) => rebaseDraft(prev, seed, keys, draftEdges));
+        const before = seedKeys.current;
+        moveSeed(keys, stored.version);
+        setDraft((prev) => rebaseDraft(prev, before, keys, draftEdges));
     };
     useEffect(() => {
         if (role) adoptStored(role);
@@ -315,8 +319,7 @@ function RolesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }
             const stored = fresh.roles.find((r) => r.value === role.value);
             if (stored) {
                 const keys = heldKeys(stored);
-                seedKeys.current = keys;
-                draftVersion.current = stored.version;
+                moveSeed(keys, stored.version);
                 setDraft(keys);
             }
         } catch (err: unknown) {

@@ -210,20 +210,21 @@ export default function SettingsPage() {
     const { data, isLoading } = useSettings();
     const update = useUpdateCompany();
     const [form, setForm] = useState<SettingsForm>(emptyForm);
-    const loaded = useRef<SettingsForm | null>(null);
+    // The saved values the form stands on; null until the form has taken them, so a page still loading never reads as edited
+    const [loaded, setLoaded] = useState<SettingsForm | null>(null);
 
     // Every Settings save refreshes `data`; a group with unsaved edits keeps them.
     useEffect(() => {
         if (!data) return;
-        const before = loaded.current;
-        loaded.current = { ...fieldsOf(data, COMPANY_KEYS), ...fieldsOf(data, BRANDING_KEYS) };
+        setLoaded({ ...fieldsOf(data, COMPANY_KEYS), ...fieldsOf(data, BRANDING_KEYS) });
         setForm((f) => {
             const next = { ...f };
             for (const keys of [COMPANY_KEYS, BRANDING_KEYS]) {
-                if (!before || !differs(f, before, keys)) Object.assign(next, fieldsOf(data, keys));
+                if (!loaded || !differs(f, loaded, keys)) Object.assign(next, fieldsOf(data, keys));
             }
             return next;
         });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [data]);
 
     const set = <K extends keyof SettingsForm>(k: K, v: SettingsForm[K]) => setForm((f) => ({ ...f, [k]: v }));
@@ -236,8 +237,8 @@ export default function SettingsPage() {
     };
 
     // Save is enabled only once a field actually differs from what was loaded.
-    const companyDirty = !!data && differs(form, data, COMPANY_KEYS);
-    const brandingFormDirty = !!data && differs(form, data, BRANDING_KEYS);
+    const companyDirty = !!loaded && differs(form, loaded, COMPANY_KEYS);
+    const brandingFormDirty = !!loaded && differs(form, loaded, BRANDING_KEYS);
     // The page holds these fields, so a discarded edit is put back here
     const resetForm = () => {
         if (data) setForm({ ...fieldsOf(data, COMPANY_KEYS), ...fieldsOf(data, BRANDING_KEYS) });
@@ -313,7 +314,14 @@ export default function SettingsPage() {
 
                 <div className="p-6">
                     {activeSection === 'system' && (
-                        <SystemTab form={form} set={set} logoUrl={data?.logo_url ?? null} loading={isLoading} onDirtyChange={setSectionDirty} />
+                        <SystemTab
+                            form={form}
+                            set={set}
+                            textDirty={brandingFormDirty}
+                            logoUrl={data?.logo_url ?? null}
+                            loading={isLoading}
+                            onDirtyChange={setSectionDirty}
+                        />
                     )}
                     {activeSection === 'company' && (
                         <CompanyTab
@@ -1885,12 +1893,15 @@ function SystemSectionHead({ title, desc }: { title: string; desc: string }) {
 function SystemTab({
     form,
     set,
+    textDirty,
     logoUrl,
     loading,
     onDirtyChange,
 }: {
     form: SettingsForm;
     set: SetFn;
+    /** The brand name or subtitle has unsaved edits. */
+    textDirty: boolean;
     logoUrl: string | null;
     loading: boolean;
     onDirtyChange: OnDirtyChange;
@@ -1933,7 +1944,15 @@ function SystemTab({
             {loading ? (
                 <FormSkeleton rows={2} />
             ) : (
-                <BrandingSection form={form} set={set} logoUrl={logoUrl} locked={saving} onStatusChange={setBrandStatus} saverRef={brandSaver} />
+                <BrandingSection
+                    form={form}
+                    set={set}
+                    textDirty={textDirty}
+                    logoUrl={logoUrl}
+                    locked={saving}
+                    onStatusChange={setBrandStatus}
+                    saverRef={brandSaver}
+                />
             )}
 
             <div className="border-border mt-8 border-t pt-8">
@@ -1958,6 +1977,7 @@ function SystemTab({
 function BrandingSection({
     form,
     set,
+    textDirty,
     logoUrl,
     locked,
     onStatusChange,
@@ -1965,6 +1985,8 @@ function BrandingSection({
 }: {
     form: SettingsForm;
     set: SetFn;
+    /** The brand name or subtitle has unsaved edits. */
+    textDirty: boolean;
     logoUrl: string | null;
     locked: boolean;
 } & SavedSectionProps) {
@@ -1990,8 +2012,7 @@ function BrandingSection({
     }, [storeAccent]);
 
     // Something to save once a branding field, the theme color, the logo file, or a pending reset differs from what was loaded.
-    const dirty =
-        !!data && (form.brand_name !== data.brand_name || form.brand_sub !== data.brand_sub || accent !== storeAccent || !!file || pendingReset);
+    const dirty = !!data && (textDirty || accent !== storeAccent || !!file || pendingReset);
     const blocked = !form.brand_name.trim();
     useEffect(() => {
         onStatusChange({ dirty, blocked });
