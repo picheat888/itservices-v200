@@ -4,7 +4,8 @@
 export type ColumnWidths = Record<string, number>;
 
 export const MIN_COLUMN_WIDTH = 72;
-export const MAX_COLUMN_WIDTH = 640;
+/** Wider than a stretched column gets on a 2560px screen, so a drag never starts beyond it. */
+export const MAX_COLUMN_WIDTH = 2400;
 
 const storageKey = (tableKey: string) => `table.${tableKey}.widths`;
 

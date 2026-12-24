@@ -17,9 +17,11 @@ import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { usePageDialogs } from '@/shared/hooks/use-page-dialogs';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
 import { useTabFreshness } from '@/shared/hooks/use-tab-freshness';
+import { useTableSort } from '@/shared/hooks/use-table-sort';
 import { localName } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { readTabParam } from '@/shared/lib/tab-param';
+import { sortRows } from '@/shared/lib/table-sort';
 import { cn, toRecordId } from '@/shared/lib/utils';
 import type { AccessKind, EmailGroup, FileShare, SocialPlatform, Software } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -32,6 +34,7 @@ import { AccessOverview } from '../components/access-overview';
 import { MembersDrawer, type MemberTarget } from '../components/members-drawer';
 import { ResourceModal } from '../components/resource-modal';
 import { useEmailGroups, useFileShares, useSocialPlatforms, useSoftware } from '../hooks/use-access';
+import { seatsUsed, shareSizeKb } from '../lib/registry-sort';
 
 /** The overview tab plus the four resource registries. */
 type Tab = 'overview' | AccessKind;
@@ -46,6 +49,12 @@ type AnyResource = EmailGroup | FileShare | SocialPlatform | Software;
 const ALL = '__all__';
 /** Software licence types, in display order (matches the resource form). */
 const LICENSES = ['subscription', 'perpetual', 'open_source', 'free'] as const;
+
+// Columns each registry sorts by (?sort=); without one it keeps the order of its codes
+const EMAIL_SORT_KEYS = ['name', 'owner', 'members', 'department'];
+const SHARE_SORT_KEYS = ['name', 'size', 'owner', 'department', 'members'];
+const SOCIAL_SORT_KEYS = ['name', 'policy', 'members'];
+const SOFTWARE_SORT_KEYS = ['name', 'publisher', 'license_type', 'seats', 'members'];
 
 // Empty-state words per tab
 const FIRST_EMPTY = {
@@ -175,7 +184,7 @@ export default function AccessControlPage() {
             p.delete('add');
             p.delete('issues');
             // Each registry has its own filters; a new tab starts unfiltered on page 1 (rows-per-page stays).
-            for (const key of ['page', 'search', 'dept', 'license', 'brand']) p.delete(key);
+            for (const key of ['page', 'search', 'dept', 'license', 'brand', 'sort']) p.delete(key);
             if (next === 'overview') {
                 p.delete('tab');
             } else {
@@ -235,7 +244,7 @@ export default function AccessControlPage() {
     const spRows = useMemo(() => social.data ?? [], [social.data]);
     const swRows = useMemo(() => software.data ?? [], [software.data]);
     // A resource the user just added stays on top of its own tab for a minute
-    const accessView = list.view('dept', 'license', 'brand');
+    const accessView = list.view('dept', 'license', 'brand', 'sort');
     const newEg = useNewRows({ scope: 'access:email-groups', rows: egRows, rowKey: (g) => g.id, view: accessView });
     const newFs = useNewRows({ scope: 'access:file-shares', rows: fsRows, rowKey: (s) => s.id, view: accessView });
     const newSp = useNewRows({ scope: 'access:social-platforms', rows: spRows, rowKey: (p) => p.id, view: accessView });
@@ -265,6 +274,42 @@ export default function AccessControlPage() {
     const swFiltered = useMemo(
         () => swRows.filter((s) => (!swLicense || s.license_type === swLicense) && (!swPublisher || s.publisher === swPublisher)),
         [swRows, swLicense, swPublisher],
+    );
+
+    // The rows in the order picked from the headers
+    const egSort = useTableSort(list, EMAIL_SORT_KEYS, null);
+    const fsSort = useTableSort(list, SHARE_SORT_KEYS, null);
+    const spSort = useTableSort(list, SOCIAL_SORT_KEYS, null);
+    const swSort = useTableSort(list, SOFTWARE_SORT_KEYS, null);
+    const sortedGroups = sortRows(
+        egFiltered,
+        egSort.table.value,
+        { name: (g) => g.name, owner: ownerLabel, members: (g) => g.members_count, department: deptLabel },
+        lang,
+    );
+    const sortedShares = sortRows(
+        fsFiltered,
+        fsSort.table.value,
+        { name: (s) => s.name, size: shareSizeKb, owner: ownerLabel, department: deptLabel, members: (s) => s.members_count },
+        lang,
+    );
+    const sortedPlatforms = sortRows(
+        spRows,
+        spSort.table.value,
+        { name: (p) => p.name, policy: (p) => p.policy, members: (p) => p.members_count },
+        lang,
+    );
+    const sortedSoftware = sortRows(
+        swFiltered,
+        swSort.table.value,
+        {
+            name: (s) => s.name,
+            publisher: (s) => s.publisher,
+            license_type: (s) => t(`access_lic_${s.license_type}`),
+            seats: seatsUsed,
+            members: (s) => s.members_count,
+        },
+        lang,
     );
 
     // Small label above a filter select (icon + text), matching the Asset filter panel.
@@ -517,39 +562,77 @@ export default function AccessControlPage() {
     const egColumns: Column<EmailGroup>[] = [
         {
             key: 'name',
+            sortable: 'asc',
+            resizeMin: 150,
             header: t('access_name'),
             minWidth: '14rem',
             render: (g) => <NameCell icon={Users} color="#7c3aed" name={g.name} sub={g.email} badge={newEg.isNew(g) ? <NewBadge /> : undefined} />,
         },
-        { key: 'owner', header: t('access_owner'), width: '200px', render: (g) => <OwnerCell owner={ownerLabel(g)} photoUrl={g.owner_photo_url} /> },
+        {
+            key: 'owner',
+            sortable: 'asc',
+            resizeMin: 120,
+            header: t('access_owner'),
+            width: '200px',
+            render: (g) => <OwnerCell owner={ownerLabel(g)} photoUrl={g.owner_photo_url} />,
+        },
         {
             key: 'members',
+            sortable: 'desc',
+            resizeMin: 120,
             header: t('access_members'),
             width: '164px',
             render: (g) => <AvatarStack members={g.members ?? []} total={g.members_count} />,
         },
-        { key: 'department', header: t('access_department'), width: '180px', render: (g) => <TruncText text={deptLabel(g)} /> },
+        {
+            key: 'department',
+            sortable: 'asc',
+            resizeMin: 120,
+            header: t('access_department'),
+            width: '180px',
+            render: (g) => <TruncText text={deptLabel(g)} />,
+        },
         actionsCol<EmailGroup>(openEmailGroup),
     ];
 
     const fsColumns: Column<FileShare>[] = [
         {
             key: 'name',
+            sortable: 'asc',
+            resizeMin: 150,
             header: t('access_name'),
             minWidth: '14rem',
             render: (s) => <NameCell icon={Folder} color="#0d9488" name={s.name} sub={s.path} badge={newFs.isNew(s) ? <NewBadge /> : undefined} />,
         },
         {
             key: 'size',
+            sortable: 'desc',
+            resizeMin: 90,
             header: t('access_size'),
             width: '110px',
             align: 'right',
             render: (s) => <span className="text-[12.5px] whitespace-nowrap">{sizeText(s.size, s.size_unit) ?? '—'}</span>,
         },
-        { key: 'owner', header: t('access_owner'), width: '200px', render: (s) => <OwnerCell owner={ownerLabel(s)} photoUrl={s.owner_photo_url} /> },
-        { key: 'department', header: t('access_department'), width: '180px', render: (s) => <TruncText text={deptLabel(s)} /> },
+        {
+            key: 'owner',
+            sortable: 'asc',
+            resizeMin: 120,
+            header: t('access_owner'),
+            width: '200px',
+            render: (s) => <OwnerCell owner={ownerLabel(s)} photoUrl={s.owner_photo_url} />,
+        },
+        {
+            key: 'department',
+            sortable: 'asc',
+            resizeMin: 120,
+            header: t('access_department'),
+            width: '180px',
+            render: (s) => <TruncText text={deptLabel(s)} />,
+        },
         {
             key: 'members',
+            sortable: 'desc',
+            resizeMin: 120,
             header: t('access_members'),
             width: '164px',
             render: (s) => <AvatarStack members={s.members ?? []} total={s.members_count} />,
@@ -560,6 +643,8 @@ export default function AccessControlPage() {
     const spColumns: Column<SocialPlatform>[] = [
         {
             key: 'name',
+            sortable: 'asc',
+            resizeMin: 150,
             header: t('access_name'),
             minWidth: '14rem',
             render: (p) => (
@@ -573,9 +658,11 @@ export default function AccessControlPage() {
                 />
             ),
         },
-        { key: 'policy', header: t('access_policy'), width: '200px', render: (p) => <TruncText text={p.policy} /> },
+        { key: 'policy', sortable: 'asc', resizeMin: 110, header: t('access_policy'), width: '200px', render: (p) => <TruncText text={p.policy} /> },
         {
             key: 'members',
+            sortable: 'desc',
+            resizeMin: 120,
             header: t('access_members'),
             width: '164px',
             render: (p) => <AvatarStack members={p.members ?? []} total={p.members_count} />,
@@ -586,26 +673,39 @@ export default function AccessControlPage() {
     const swColumns: Column<Software>[] = [
         {
             key: 'name',
+            sortable: 'asc',
+            resizeMin: 150,
             header: t('access_name'),
             minWidth: '16rem',
             render: (s) => (
                 <NameCell icon={Package} color="#f59e0b" name={s.name} logoUrl={s.logo_url} badge={newSw.isNew(s) ? <NewBadge /> : undefined} />
             ),
         },
-        { key: 'publisher', header: t('access_publisher'), width: '160px', render: (s) => <TruncText text={s.publisher} /> },
+        {
+            key: 'publisher',
+            sortable: 'asc',
+            resizeMin: 110,
+            header: t('access_publisher'),
+            width: '172px',
+            render: (s) => <TruncText text={s.publisher} />,
+        },
         {
             key: 'license_type',
+            sortable: 'asc',
+            resizeMin: 110,
             header: t('access_license_type'),
             width: '130px',
             render: (s) => <span className="whitespace-nowrap">{t(`access_lic_${s.license_type}`)}</span>,
         },
         {
             key: 'seats',
+            sortable: 'desc',
+            resizeMin: 100,
             header: t('access_seats'),
-            width: '120px',
+            width: '134px',
             align: 'right',
             render: (s) => {
-                const used = s.seats_used ?? s.members?.length ?? 0;
+                const used = seatsUsed(s);
                 const over = s.seats != null && used > s.seats;
                 return (
                     <span className={cn('inline-flex items-center text-[12.5px] whitespace-nowrap', over && 'text-destructive font-semibold')}>
@@ -628,6 +728,8 @@ export default function AccessControlPage() {
         },
         {
             key: 'members',
+            sortable: 'desc',
+            resizeMin: 120,
             header: t('access_members'),
             width: '164px',
             render: (s) => <AvatarStack members={s.members ?? []} total={s.members_count} />,
@@ -654,7 +756,9 @@ export default function AccessControlPage() {
                     {tab === 'email-groups' && (
                         <DataTable
                             columns={egColumns}
-                            rows={egFiltered}
+                            rows={sortedGroups}
+                            sort={egSort.table}
+                            resizeKey="access-email-groups"
                             pinned={newEg.pinned}
                             rowKey={(g) => g.id}
                             rowClassName={(g) => (newEg.isNew(g) ? NEW_ROW_CLASS : undefined)}
@@ -679,7 +783,9 @@ export default function AccessControlPage() {
                     {tab === 'file-shares' && (
                         <DataTable
                             columns={fsColumns}
-                            rows={fsFiltered}
+                            rows={sortedShares}
+                            sort={fsSort.table}
+                            resizeKey="access-file-shares"
                             pinned={newFs.pinned}
                             rowKey={(s) => s.id}
                             rowClassName={(s) => (newFs.isNew(s) ? NEW_ROW_CLASS : undefined)}
@@ -704,7 +810,9 @@ export default function AccessControlPage() {
                     {tab === 'social-platforms' && (
                         <DataTable
                             columns={spColumns}
-                            rows={spRows}
+                            rows={sortedPlatforms}
+                            sort={spSort.table}
+                            resizeKey="access-social"
                             pinned={newSp.pinned}
                             rowKey={(p) => p.id}
                             rowClassName={(p) => (newSp.isNew(p) ? NEW_ROW_CLASS : undefined)}
@@ -721,7 +829,9 @@ export default function AccessControlPage() {
                     {tab === 'software' && (
                         <DataTable
                             columns={swColumns}
-                            rows={swFiltered}
+                            rows={sortedSoftware}
+                            sort={swSort.table}
+                            resizeKey="access-software"
                             pinned={newSw.pinned}
                             rowKey={(s) => s.id}
                             rowClassName={(s) => (newSw.isNew(s) ? NEW_ROW_CLASS : undefined)}

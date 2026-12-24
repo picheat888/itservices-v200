@@ -13,6 +13,7 @@ import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useLocalName } from '@/shared/hooks/use-local-name';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
+import { useRowSort } from '@/shared/hooks/use-row-sort';
 import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { refusalReason, refusalText } from '@/shared/lib/api-errors';
@@ -149,6 +150,7 @@ export function MembersDrawer({
     // Every opening starts with an empty add-member picker and the owner in display mode.
     useSeedOnce(target ? `${target.kind}:${target.id}` : null, () => {
         setMemberQuery('');
+        sorted.table.onChange(null);
         setEmpId('');
         setLevel('');
         setEditingOwner(false);
@@ -278,10 +280,22 @@ export function MembersDrawer({
         toast(t('access_member_added'), 'users');
     };
 
-    // Small department tag chip for a member row (resolved from the employee record).
-    const deptChip = (m: AccessMember) => {
+    // Department tag of a member (resolved from the employee record)
+    const deptOf = (m: AccessMember) => {
         const emp = empById.get(m.employee_id);
-        const dept = emp?.department_id != null ? deptTag.get(emp.department_id) : undefined;
+        return emp?.department_id != null ? deptTag.get(emp.department_id) : undefined;
+    };
+    const sorted = useRowSort(sortedMembers, {
+        member: memberName,
+        dept: deptOf,
+        level: (m) => {
+            const label = LEVEL_LABEL[m.access_level ?? ''];
+            return label ? t(label) : m.access_level;
+        },
+    });
+
+    const deptChip = (m: AccessMember) => {
+        const dept = deptOf(m);
         return dept ? (
             <span className="bg-accent text-muted-foreground inline-block rounded px-1.5 py-0.5 text-[10px] font-medium">{dept}</span>
         ) : (
@@ -292,6 +306,9 @@ export function MembersDrawer({
     const columns: Column<AccessMember>[] = [
         {
             key: 'member',
+            sortable: 'asc',
+            resizeMin: 170,
+            minWidth: '14rem',
             header: t('access_name'),
             render: (m) => {
                 const emp = empById.get(m.employee_id);
@@ -310,15 +327,25 @@ export function MembersDrawer({
                 );
             },
         },
-        { key: 'dept', header: t('access_department'), render: deptChip },
+        { key: 'dept', sortable: 'asc', resizeMin: 110, width: '150px', header: t('access_department'), render: deptChip },
         ...(kind === 'file-shares'
-            ? [{ key: 'level', header: t('access_access_level'), render: (m: AccessMember) => <AccessBadge level={m.access_level} /> }]
+            ? [
+                  {
+                      key: 'level',
+                      sortable: 'asc' as const,
+                      resizeMin: 110,
+                      width: '170px',
+                      header: t('access_access_level'),
+                      render: (m: AccessMember) => <AccessBadge level={m.access_level} />,
+                  },
+              ]
             : []),
         ...(mayEdit
             ? [
                   {
                       key: 'actions',
                       header: '',
+                      width: '64px',
                       align: 'right' as const,
                       render: (m: AccessMember) => (
                           <div className="flex justify-end">
@@ -435,7 +462,9 @@ export function MembersDrawer({
                             <div className="flex min-h-0 flex-1 flex-col">
                                 <DataTable
                                     columns={columns}
-                                    rows={sortedMembers}
+                                    rows={sorted.rows}
+                                    sort={sorted.table}
+                                    resizeKey={`access-${kind}-members`}
                                     rowKey={(m) => m.id}
                                     searchPlaceholder={t('access_members_search')}
                                     searchable={memberSearch}

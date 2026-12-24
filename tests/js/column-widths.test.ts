@@ -8,7 +8,7 @@ const holding = (text: string | null) => useStorage({ getItem: () => text, setIt
 afterEach(() => useStorage(undefined));
 
 test('a width stays between its limits', () => {
-    assert.deepEqual([clampWidth(10), clampWidth(9999), clampWidth(NaN), clampWidth(200.4), clampWidth(80, 110)], [72, 640, 72, 200, 110]);
+    assert.deepEqual([clampWidth(10), clampWidth(9999), clampWidth(NaN), clampWidth(200.4), clampWidth(80, 110)], [72, 2400, 72, 200, 110]);
 });
 
 test('saved widths come back under the table name', () => {
