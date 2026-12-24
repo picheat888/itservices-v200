@@ -67,8 +67,16 @@ async function mutate<T>(method: 'post' | 'put' | 'delete', url: string, body?: 
 }
 
 export const assetApi = {
-    list: (params: { page: number; per_page: number; search?: string; type?: string; source?: string; status?: string; warehouse?: string }) =>
-        http.get<AssetPageResponse>('/assets', { params }).then((r) => r.data),
+    list: (params: {
+        page: number;
+        per_page: number;
+        search?: string;
+        type?: string;
+        source?: string;
+        status?: string;
+        warehouse?: string;
+        sort?: string;
+    }) => http.get<AssetPageResponse>('/assets', { params }).then((r) => r.data),
     summary: (period: OverviewPeriod) => http.get<AssetSummary>('/assets/summary', { params: overviewPeriodParams(period) }).then((r) => r.data),
     // One page of the contract form's link picker (free assets not written off + this contract's own), searched on the server
     linkable: (params: { contract_id?: number; search?: string; page: number }) =>
@@ -79,7 +87,7 @@ export const assetApi = {
             }>('/assets/linkable', { params })
             .then((r) => r.data),
     // One page of the ownership log, searched on the server
-    transfers: (params: { page: number; per_page: number; search?: string }) =>
+    transfers: (params: { page: number; per_page: number; search?: string; sort?: string }) =>
         http.get<{ data: AssetTransferLog[]; meta: { total: number } }>('/assets/transfers', { params }).then((r) => r.data),
     get: (id: number) => http.get<ApiEnvelope<Asset>>(`/assets/${id}`).then((r) => r.data.data),
     // The contract linked to an asset (read-only "peek"); gated by assets.view, not contracts.view.

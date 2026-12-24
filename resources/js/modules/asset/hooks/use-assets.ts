@@ -4,6 +4,7 @@ import { SIDEBAR_BADGES_KEY } from '@/shared/hooks/use-sidebar-badges';
 import { FRESH_LIST, FRESH_VIEW } from '@/shared/lib/freshness';
 import { dropNew, markNew } from '@/stores/new-rows';
 import { useToastStore } from '@/stores/toast';
+import { useUiStore } from '@/stores/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { assetApi, type AssetPayload, type AssetTransferPayload } from '../api/assetApi';
 
@@ -12,7 +13,7 @@ const SUMMARY = ['assets-summary'] as const;
 /** Mutation key for accepting a hand-over — see the accept mutation and the drawer's Assets tab (my-assets-tab.tsx). */
 export const ACCEPT_KEY = ['asset-accept'] as const;
 
-/** Paginated asset list with search + type/source/status filters. */
+/** Paginated asset list with search, filters and sort; names sort in the reader's language, so it loads again on a switch. */
 export const useAssets = (
     params: {
         page: number;
@@ -22,11 +23,13 @@ export const useAssets = (
         source?: string;
         status?: string;
         warehouse?: string;
+        sort?: string;
     },
     enabled = true,
-) =>
-    useQuery({
-        queryKey: ['assets-list', params],
+) => {
+    const lang = useUiStore((s) => s.lang);
+    return useQuery({
+        queryKey: ['assets-list', params, lang],
         enabled,
         queryFn: () =>
             assetApi.list({
@@ -37,10 +40,12 @@ export const useAssets = (
                 source: params.source || undefined,
                 status: params.status || undefined,
                 warehouse: params.warehouse || undefined,
+                sort: params.sort || undefined,
             }),
         placeholderData: (prev) => prev,
         ...FRESH_VIEW,
     });
+};
 
 /** Full single asset (incl. transfer history + related tickets) — used by the detail dialog. */
 export const useAsset = (id: number | null | undefined) =>
@@ -92,14 +97,16 @@ export const useAssetSummary = (period: OverviewPeriod = 'all', enabled = true) 
         ...FRESH_VIEW,
     });
 
-export const useAssetTransfers = (params: { page: number; per_page: number; search?: string }, enabled = true) =>
-    useQuery({
-        queryKey: ['asset-transfers', params],
+export const useAssetTransfers = (params: { page: number; per_page: number; search?: string; sort?: string }, enabled = true) => {
+    const lang = useUiStore((s) => s.lang);
+    return useQuery({
+        queryKey: ['asset-transfers', params, lang],
         queryFn: () => assetApi.transfers(params),
         enabled,
         placeholderData: (prev) => prev,
         ...FRESH_VIEW,
     });
+};
 
 export function useAssetMutations() {
     const qc = useQueryClient();

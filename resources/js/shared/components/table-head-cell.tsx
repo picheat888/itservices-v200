@@ -50,15 +50,19 @@ interface ResetWidthsButtonProps {
     /** Some column has a width the reader set. */
     active: boolean;
     onReset: (header: HTMLElement) => void;
+    /** Takes the place of the tick-all box while shown; a direct child of that <th>. */
+    overTickAll?: boolean;
 }
 
-/** In the table's top-left corner while there is something to reset; its motion is `.reset-widths` in app.css. */
-export function ResetWidthsButton({ active, onReset }: ResetWidthsButtonProps) {
+/** In the table's top-left corner (or over its tick-all box, `overTickAll`) while there is something to reset; its motion is `.reset-widths` in app.css. */
+export function ResetWidthsButton({ active, onReset, overTickAll }: ResetWidthsButtonProps) {
     const t = useT();
     const [leaving, setLeaving] = useState(false);
     if (!active && !leaving) return null;
 
     const reset = (e: React.MouseEvent<HTMLButtonElement>) => {
+        // The tick-all header ticks the page on a click
+        e.stopPropagation();
         const header = e.currentTarget.closest('tr')!;
         // The button is about to go, so keyboard focus moves on to the first grip
         header.querySelector<HTMLElement>('[role=separator]')?.focus();
@@ -72,11 +76,15 @@ export function ResetWidthsButton({ active, onReset }: ResetWidthsButtonProps) {
             onClick={reset}
             onAnimationEnd={(e) => e.target === e.currentTarget && leaving && setLeaving(false)}
             data-leaving={leaving || undefined}
+            data-over-tick-all={overTickAll || undefined}
             aria-label={t('table_reset_widths')}
             title={t('table_reset_widths')}
-            className="reset-widths text-brand-ink focus-visible:outline-ring absolute top-0 left-0 z-[2] grid h-6.5 w-6.5 place-items-center rounded-br-xl focus-visible:outline-2 focus-visible:-outline-offset-2"
+            className={cn(
+                'reset-widths text-brand-ink focus-visible:outline-ring absolute grid place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2',
+                overTickAll ? 'inset-0 m-auto h-7 w-7 cursor-pointer rounded-md' : 'top-0 left-0 z-[2] h-6.5 w-6.5 rounded-br-xl',
+            )}
         >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+            <RotateCcw className={overTickAll ? 'h-4 w-4' : 'h-3.5 w-3.5'} aria-hidden />
         </button>
     );
 }

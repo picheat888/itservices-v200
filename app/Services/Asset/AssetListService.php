@@ -13,6 +13,7 @@ use App\Models\Asset\AssetTransfer;
 use App\Models\Contract\Contract;
 use App\Models\Employee\Employee;
 use App\Models\User;
+use App\Support\ListSort;
 use App\Support\SearchTerms;
 use App\Support\SystemTime;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -25,13 +26,15 @@ class AssetListService
     private const ROW_RELATIONS = ['contract.vendor', 'location', 'brand', 'model', 'category', 'vendor', 'warehouse', 'ownerEmployee.position', 'ownerEmployee.department', 'latestHandover'];
 
     /**
-     * The register, newest first, searched and filtered by type / source / status / warehouse (type and warehouse by name).
+     * The register, newest first unless a column is picked, searched and filtered by type / source / status / warehouse (type and warehouse by name).
      *
-     * @param  array{search: mixed, type: ?string, source: ?string, status: ?string, warehouse: ?string, per_page: int}  $filters
+     * @param  array{search: mixed, type: ?string, source: ?string, status: ?string, warehouse: ?string, sort?: mixed, per_page: int}  $filters
      */
     public function page(array $filters): LengthAwarePaginator
     {
-        $query = Asset::query()->with(self::ROW_RELATIONS)->latest('id');
+        $query = Asset::query()->with(self::ROW_RELATIONS);
+        ListSort::apply($query, $filters['sort'] ?? null, $this->sortColumns());
+        $query->latest('id');
 
         SearchTerms::apply($query, $filters['search'], [
             'asset_code', 'tag', 'serial',
@@ -61,6 +64,44 @@ class AssetListService
         }
 
         return $query->paginate($filters['per_page']);
+    }
+
+    /**
+     * What each column of the register orders by: the text or date its cell shows.
+     *
+     * @return array<string, string>
+     */
+    private function sortColumns(): array
+    {
+        $employee = ListSort::employeeName();
+        $category = ListSort::localName('categories');
+        $vendor = ListSort::localName('vendors');
+        $brand = '(SELECT brands.name FROM brands WHERE brands.id = assets.brand_id)';
+        $model = '(SELECT asset_models.name FROM asset_models WHERE asset_models.id = assets.model_id)';
+        $warehouse = '(SELECT warehouses.name FROM warehouses WHERE warehouses.id = assets.warehouse_id)';
+        $location = '(SELECT locations.name FROM locations WHERE locations.id = assets.location_id)';
+        $contractVendor = '(SELECT contracts.vendor_id FROM contracts WHERE contracts.id = assets.contract_id)';
+        $statusRank = ListSort::rank('assets.status', array_column(AssetStatus::cases(), 'value'));
+        $returnedRank = count(AssetStatus::cases());
+
+        return [
+            'code' => ListSort::text('assets.asset_code'),
+            'model' => ListSort::text(ListSort::joined($brand, $model)),
+            'type' => ListSort::text("(SELECT {$category} FROM categories WHERE categories.id = assets.category_id)"),
+            'serial' => ListSort::text('assets.serial'),
+            'holder' => ListSort::text("COALESCE((SELECT {$employee} FROM employees WHERE employees.id = assets.owner_employee_id), assets.owner)"),
+            'place' => ListSort::text("CASE WHEN assets.status IN ('ready', 'pending_return') THEN {$warehouse} ELSE COALESCE({$location}, {$warehouse}) END"),
+            'status' => "CASE WHEN assets.returned_to_vendor_at IS NOT NULL THEN {$returnedRank} ELSE {$statusRank} END",
+            // A lifetime warranty outlasts every date
+            'cover' => "CASE WHEN assets.source = 'rented' THEN (SELECT contracts.end_date FROM contracts WHERE contracts.id = assets.contract_id)"
+                ." WHEN assets.warranty_lifetime = 1 THEN '9999-12-31' ELSE assets.warranty_end END",
+            'purchased' => 'assets.purchase_date',
+            'handed_over' => "CASE WHEN assets.status IN ('ready', 'writeoff') THEN NULL ELSE (SELECT MAX(asset_transfers.created_at) FROM asset_transfers"
+                ." WHERE asset_transfers.asset_id = assets.id AND asset_transfers.kind = 'handover') END",
+            'supplier' => ListSort::text("(SELECT {$vendor} FROM vendors WHERE vendors.id = CASE WHEN assets.source = 'rented' THEN {$contractVendor} ELSE assets.vendor_id END)"),
+            // A rented asset shows no price of its own
+            'value' => "CASE WHEN assets.source = 'rented' THEN NULL ELSE assets.value END",
+        ];
     }
 
     /**
@@ -173,16 +214,18 @@ class AssetListService
     }
 
     /**
-     * Ownership changes across all assets, newest first (location corrections stay on each asset's own history).
+     * Ownership changes across all assets, newest first unless a column is picked (location corrections stay on each asset's own history).
      *
      * @return array{page: LengthAwarePaginator, rows: Collection<int, array<string, mixed>>}
      */
-    public function transfers(mixed $search, int $perPage): array
+    public function transfers(mixed $search, int $perPage, mixed $sort = null): array
     {
-        $page = AssetTransfer::with('performer.employee:id,first_name_th,last_name_th')->whereNot('kind', AssetTransferKind::Relocate)
-            ->searchFor($search)
-            ->latest()->latest('id')
-            ->paginate($perPage);
+        $query = AssetTransfer::with('performer.employee:id,first_name_th,last_name_th')->whereNot('kind', AssetTransferKind::Relocate)
+            ->searchFor($search);
+        if (! ListSort::apply($query, $sort, $this->transferSortColumns())) {
+            $query->latest();
+        }
+        $page = $query->latest('id')->paginate($perPage);
         $rows = collect($page->items());
         $names = AssetTransfer::employeeNamesFor($rows);
         $namesTh = AssetTransfer::employeeThaiNamesFor($rows);
@@ -209,6 +252,26 @@ class AssetListService
                 'performed_by' => $tr->performed_by,
                 'performed_by_th' => $tr->performer?->name_th,
             ]),
+        ];
+    }
+
+    /**
+     * What each column of the transfer log orders by; an end that is an employee code orders by that person's name.
+     *
+     * @return array<string, string>
+     */
+    private function transferSortColumns(): array
+    {
+        $employee = ListSort::employeeName();
+        $end = fn (string $column) => ListSort::text("COALESCE((SELECT {$employee} FROM employees WHERE employees.code = {$column}), {$column})");
+
+        return [
+            'date' => 'asset_transfers.created_at',
+            'asset' => ListSort::text('asset_transfers.asset_tag'),
+            'event' => ListSort::rank('asset_transfers.kind', array_column(AssetTransferKind::cases(), 'value')),
+            'from' => $end('asset_transfers.from_owner'),
+            'to' => $end('asset_transfers.to_owner'),
+            'by' => ListSort::text(ListSort::personName('asset_transfers.performed_by', 'asset_transfers.performed_by_user_id')),
         ];
     }
 }

@@ -636,6 +636,26 @@
 .reset-widths:hover {
     background: color-mix(in srgb, var(--brand) 26%, var(--card));
 }
+/* Standing in for the tick-all box, which comes back as the button fades */
+.dark .reset-widths[data-over-tick-all] {
+    background: color-mix(in srgb, var(--brand) 26%, var(--card));
+}
+.dark .reset-widths[data-over-tick-all]:hover {
+    background: color-mix(in srgb, var(--brand) 36%, var(--card));
+}
+th:has(> .reset-widths[data-over-tick-all]) > :not(.reset-widths) {
+    visibility: hidden;
+}
+th:has(> .reset-widths[data-over-tick-all]) {
+    pointer-events: none;
+}
+.reset-widths[data-over-tick-all]:not([data-leaving]) {
+    pointer-events: auto;
+}
+th:has(> .reset-widths[data-over-tick-all][data-leaving]) > :not(.reset-widths) {
+    visibility: visible;
+    animation: fade-in-only 120ms ease-out 360ms backwards;
+}
 .reset-widths[data-leaving] {
     pointer-events: none;
     animation: fade-out-only 120ms ease-in 360ms forwards;
@@ -661,7 +681,8 @@ th[data-column]:first-child:has(.reset-widths:not([data-leaving])) .truncate {
 @media (prefers-reduced-motion: reduce) {
     .reset-widths,
     .reset-widths[data-leaving],
-    .reset-widths[data-leaving] svg {
+    .reset-widths[data-leaving] svg,
+    th:has(> .reset-widths[data-over-tick-all][data-leaving]) > :not(.reset-widths) {
         animation-duration: 1ms;
         animation-delay: 0ms;
     }

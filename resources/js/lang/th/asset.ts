@@ -129,7 +129,7 @@ export const asset: Dict = {
     asset_open_contract: 'เปิดสัญญา',
     asset_view_contract: 'ดูสัญญา',
     asset_history_title: 'ประวัติทรัพย์สิน',
-    asset_history_desc: 'การโอนย้ายเจ้าของ การรับคืนเข้าคลัง และการย้ายที่ตั้งทั้งหมดของทรัพย์สินนี้ เรียงจากล่าสุด',
+    asset_history_desc: 'การโอนย้ายเจ้าของ การรับคืนเข้าคลัง และการย้ายที่ตั้งทั้งหมดของทรัพย์สินนี้',
     asset_tk_subject: 'เรื่อง',
     asset_tk_category: 'หมวดหมู่',
     asset_tk_priority: 'ความสำคัญ',

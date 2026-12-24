@@ -47,11 +47,27 @@ class ListSort
         if (! App::isLocale('th')) {
             return $storedName;
         }
-        $first = "COALESCE(employees.first_name_th, '')";
-        $last = "COALESCE(employees.last_name_th, '')";
-        $thaiName = self::isSqlite() ? "{$first} || ' ' || {$last}" : "CONCAT({$first}, ' ', {$last})";
+        $thaiName = self::joined('employees.first_name_th', 'employees.last_name_th');
 
-        return "COALESCE((SELECT NULLIF(TRIM({$thaiName}), '') FROM users JOIN employees ON employees.id = users.employee_id WHERE users.id = {$userIdColumn}), {$storedName})";
+        return "COALESCE((SELECT NULLIF({$thaiName}, '') FROM users JOIN employees ON employees.id = users.employee_id WHERE users.id = {$userIdColumn}), {$storedName})";
+    }
+
+    /** The name an employees row shows in the reader's language: Thai when there is one, else English. */
+    public static function employeeName(): string
+    {
+        $english = self::joined('employees.first_name', 'employees.last_name');
+        $thai = self::joined('employees.first_name_th', 'employees.last_name_th');
+
+        return App::isLocale('th') ? "COALESCE(NULLIF({$thai}, ''), {$english})" : $english;
+    }
+
+    /** Two text columns read as one, with a space between; an empty one is left out. */
+    public static function joined(string $first, string $second): string
+    {
+        $first = "COALESCE({$first}, '')";
+        $second = "COALESCE({$second}, '')";
+
+        return self::isSqlite() ? "TRIM({$first} || ' ' || {$second})" : "TRIM(CONCAT({$first}, ' ', {$second}))";
     }
 
     /** The place of a stored code in a fixed order, e.g. a status by its workflow. @param  list<string>  $codes */

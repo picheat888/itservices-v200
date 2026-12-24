@@ -1,5 +1,5 @@
 import { useT } from '@/lang';
-import { AssetDetailDrawer, AssetStatusBadge, assetApi } from '@/modules/asset';
+import { AssetDetailDrawer, AssetStatusBadge, assetApi, linkedAssetStatusPlace } from '@/modules/asset';
 import { type Column, DataTable } from '@/shared/components/data-table';
 import { EmptyPane } from '@/shared/components/empty-pane';
 import { StatusBadge } from '@/shared/components/status-badge';
@@ -9,14 +9,6 @@ import { type Asset, type AssetStatus, type ContractLinkedAsset } from '@/shared
 import { useUiStore } from '@/stores/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-
-const STATUS_ORDER: AssetStatus[] = ['ready', 'pending_acceptance', 'deployed', 'common', 'pending_return', 'writeoff'];
-
-/** An asset's place when sorted by status: its workflow order, then the ones returned to the lessor; none when it has no status. */
-function statusPlace(asset: ContractLinkedAsset): number | null {
-    if (asset.returned_to_vendor) return STATUS_ORDER.length;
-    return asset.status ? STATUS_ORDER.indexOf(asset.status as AssetStatus) : null;
-}
 
 /** Assets tab: a fill-height data table of the contract's linked assets; a row opens the asset detail (read-only). */
 export function ContractAssetsTab({ assets }: { assets: ContractLinkedAsset[] }) {
@@ -38,7 +30,7 @@ export function ContractAssetsTab({ assets }: { assets: ContractLinkedAsset[] })
         type: (a) => localPair(a.type, a.type_th, lang),
         serial: (a) => a.serial,
         owner: (a) => localPair(a.owner, a.owner_th, lang),
-        status: (a) => statusPlace(a),
+        status: linkedAssetStatusPlace,
     });
 
     if (assets.length === 0) {

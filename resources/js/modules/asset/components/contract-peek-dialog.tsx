@@ -7,6 +7,7 @@ import { StatusBadge } from '@/shared/components/status-badge';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
+import { useRowSort } from '@/shared/hooks/use-row-sort';
 import { useTabFreshness } from '@/shared/hooks/use-tab-freshness';
 import { perCycle } from '@/shared/lib/currency';
 import { localPair } from '@/shared/lib/local-name';
@@ -17,7 +18,7 @@ import { useUiStore } from '@/stores/ui';
 import { Clock, Cog, FileText, Laptop, Loader2, type LucideIcon, Package, Wifi } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAssetContract } from '../hooks/use-assets';
-import { AssetStatusBadge } from './asset-meta';
+import { AssetStatusBadge, linkedAssetStatusPlace } from './asset-meta';
 
 /** Icon per contract type — mirrors the Contract detail drawer. */
 const TYPE_ICON: Record<ContractType, LucideIcon> = {
@@ -141,14 +142,60 @@ export function ContractPeekDialog({ assetId, onClose }: { assetId: number | nul
             </span>
         );
 
+    const sortedAssets = useRowSort(c?.linked_assets ?? [], {
+        asset_code: (a) => a.asset_code,
+        name: (a) => a.name,
+        type: (a) => localPair(a.type, a.type_th, lang),
+        serial: (a) => a.serial,
+        owner: (a) => localPair(a.owner, a.owner_th, lang),
+        status: linkedAssetStatusPlace,
+    });
     const assetColumns: Column<ContractLinkedAsset>[] = [
-        { key: 'asset_code', header: t('contract_asset_col_id'), render: (a) => <span className="text-xs">{a.asset_code}</span> },
-        { key: 'name', header: t('asset_owner_name'), render: (a) => <span className="font-medium">{a.name}</span> },
-        { key: 'type', header: t('asset_type'), render: (a) => localPair(a.type, a.type_th, lang) ?? '—' },
-        { key: 'serial', header: t('contract_asset_col_serial'), render: (a) => <span className="text-xs">{a.serial ?? '—'}</span> },
-        { key: 'owner', header: t('asset_peek_owner'), render: (a) => localPair(a.owner, a.owner_th, lang) ?? '—' },
+        {
+            key: 'asset_code',
+            sortable: 'asc',
+            resizeMin: 100,
+            width: '140px',
+            header: t('contract_asset_col_id'),
+            render: (a) => <span className="text-xs">{a.asset_code}</span>,
+        },
+        {
+            key: 'name',
+            sortable: 'asc',
+            resizeMin: 130,
+            minWidth: '11rem',
+            header: t('asset_owner_name'),
+            render: (a) => <span className="font-medium">{a.name}</span>,
+        },
+        {
+            key: 'type',
+            sortable: 'asc',
+            resizeMin: 96,
+            width: '140px',
+            header: t('asset_type'),
+            render: (a) => localPair(a.type, a.type_th, lang) ?? '—',
+        },
+        {
+            key: 'serial',
+            sortable: 'asc',
+            resizeMin: 100,
+            width: '150px',
+            header: t('contract_asset_col_serial'),
+            render: (a) => <span className="text-xs">{a.serial ?? '—'}</span>,
+        },
+        {
+            key: 'owner',
+            sortable: 'asc',
+            resizeMin: 110,
+            width: '170px',
+            header: t('asset_peek_owner'),
+            render: (a) => localPair(a.owner, a.owner_th, lang) ?? '—',
+        },
         {
             key: 'status',
+            sortable: 'asc',
+            resizeMin: 110,
+            width: '160px',
             header: t('asset_status'),
             render: (a) => (a.status ? <AssetStatusBadge status={a.status as AssetStatus} t={t} returned={a.returned_to_vendor} /> : '—'),
         },
@@ -288,7 +335,9 @@ export function ContractPeekDialog({ assetId, onClose }: { assetId: number | nul
                             <DataTable
                                 fillHeight
                                 columns={assetColumns}
-                                rows={c.linked_assets}
+                                rows={sortedAssets.rows}
+                                sort={sortedAssets.table}
+                                resizeKey="asset-contract-peek"
                                 rowKey={(a) => a.id}
                                 search={{ value: assetQuery, onChange: setAssetQuery }}
                                 empty={{

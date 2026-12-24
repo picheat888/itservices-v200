@@ -616,7 +616,7 @@ test('new-row pins fetch off-page rows only on the unfiltered list, and "show im
     assert.ok(page.indexOf('const hasActiveFilters') < page.indexOf('useNewRows({'));
     assert.match(
         page,
-        /const showImported = \(\) => \{\s*if \(tab === 'inventory' && !hasActiveFilters\) return;[\s\S]*?LIST_KEYS\.forEach\(\(key\) => next\.delete\(key\)\)/,
+        /const showImported = \(\) => \{\s*if \(tab === 'inventory' && !hasActiveFilters && !inventorySort\.param\) return;[\s\S]*?LIST_KEYS\.forEach\(\(key\) => next\.delete\(key\)\)/,
     );
     assert.match(page, /else current\.showImported\(\);/);
 });

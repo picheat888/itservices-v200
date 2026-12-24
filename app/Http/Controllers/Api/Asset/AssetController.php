@@ -69,7 +69,7 @@ class AssetController extends Controller
         return response()->json(['data' => $this->lists->contractOptions()]);
     }
 
-    /** The register, newest first, with search and type / source / status / warehouse filters. */
+    /** The register with search, sort and type / source / status / warehouse filters. */
     public function index(Request $request): JsonResponse
     {
         $this->gateView($request);
@@ -80,6 +80,7 @@ class AssetController extends Controller
             'source' => $request->filled('source') ? $request->query('source') : null,
             'status' => $request->filled('status') ? $request->query('status') : null,
             'warehouse' => $request->filled('warehouse') ? $request->query('warehouse') : null,
+            'sort' => $request->query('sort'),
             'per_page' => PerPage::from($request),
         ]);
 
@@ -127,12 +128,12 @@ class AssetController extends Controller
         return response()->json(['data' => AssetResource::collection($this->lists->mine($request->user()))]);
     }
 
-    /** Ownership-change history across all assets, newest first, paged and searched on the server. */
+    /** Ownership-change history across all assets, paged, searched and sorted on the server. */
     public function transfers(Request $request): JsonResponse
     {
         $this->gateView($request);
 
-        ['page' => $page, 'rows' => $rows] = $this->lists->transfers($request->query('search'), PerPage::from($request));
+        ['page' => $page, 'rows' => $rows] = $this->lists->transfers($request->query('search'), PerPage::from($request), $request->query('sort'));
 
         return response()->json([
             'data' => $rows,

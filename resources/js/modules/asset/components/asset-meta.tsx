@@ -1,7 +1,7 @@
 import { useCategories } from '@/modules/settings';
 import { StatusBadge, ToneDot } from '@/shared/components/status-badge';
 import { getLucideIcon } from '@/shared/lib/lucide-icons';
-import type { AssetStatus, AssetType } from '@/shared/types';
+import type { AssetStatus, AssetType, ContractLinkedAsset } from '@/shared/types';
 import { useUiStore } from '@/stores/ui';
 import { Box, Laptop, Monitor, Network, Printer, Server, Smartphone, type LucideIcon } from 'lucide-react';
 
@@ -30,6 +30,14 @@ export function AssetStatusBadge({ status, t, returned = false }: { status: Asse
             {returned && status === 'writeoff' ? t('asset_returned_to_vendor_label') : t(meta.key)}
         </StatusBadge>
     );
+}
+
+const STATUS_ORDER: AssetStatus[] = ['ready', 'pending_acceptance', 'deployed', 'common', 'pending_return', 'writeoff'];
+
+/** A linked asset's place when sorted by status: its workflow order, then the ones returned to the lessor; none when it has no status. */
+export function linkedAssetStatusPlace(asset: ContractLinkedAsset): number | null {
+    if (asset.returned_to_vendor) return STATUS_ORDER.length;
+    return asset.status ? STATUS_ORDER.indexOf(asset.status as AssetStatus) : null;
 }
 
 /** Small colored dot for an asset status — same color as AssetStatusBadge

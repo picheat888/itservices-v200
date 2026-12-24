@@ -2,9 +2,14 @@ import { useT } from '@/lang';
 import { type Column, DataTable } from '@/shared/components/data-table';
 import { DateTimeCell } from '@/shared/components/date-time-cell';
 import { EmptyState } from '@/shared/components/empty-state';
+import { useDateColumnWidth } from '@/shared/hooks/use-date-column-width';
 import { useLocalPair } from '@/shared/hooks/use-local-name';
+import { useRowSort } from '@/shared/hooks/use-row-sort';
 import type { AssetTransferEntry } from '@/shared/types';
 import { AssetEventBadge } from './asset-event-badge';
+
+// The order events sort in; the server's transfer log uses the same one
+const EVENT_ORDER = ['handover', 'return', 'recall', 'relocate'];
 
 /**
  * One end of a move. The trail stores an employee code, a warehouse name or a shared label in
@@ -26,20 +31,65 @@ export function Party({ label, name, muted }: { label: string | null; name: stri
 export function AssetHistoryTab({ transfers, loading }: { transfers: AssetTransferEntry[]; loading?: boolean }) {
     const t = useT();
     const pairOf = useLocalPair();
+    const dateWidth = useDateColumnWidth();
+    const sorted = useRowSort(
+        transfers,
+        {
+            date: (r) => r.date,
+            event: (r) => (r.kind ? EVENT_ORDER.indexOf(r.kind) : null),
+            from: (r) => pairOf(r.from_name, r.from_name_th) ?? r.from_owner,
+            to: (r) => pairOf(r.to_name, r.to_name_th) ?? r.to_owner,
+            by: (r) => pairOf(r.performed_by, r.performed_by_th),
+        },
+        { key: 'date', dir: 'desc' },
+    );
 
     const columns: Column<AssetTransferEntry>[] = [
         {
             key: 'date',
+            sortable: 'desc',
+            resizeMin: 90,
+            width: `max(${dateWidth}, 116px)`,
             header: t('asset_hist_date'),
             render: (r) => <DateTimeCell value={r.date} className="text-muted-foreground" />,
         },
-        { key: 'event', header: t('asset_hist_event'), render: (r) => <AssetEventBadge kind={r.kind} /> },
+        {
+            key: 'event',
+            sortable: 'asc',
+            resizeMin: 100,
+            width: '146px',
+            header: t('asset_hist_event'),
+            render: (r) => <AssetEventBadge kind={r.kind} />,
+        },
         // From and To in their own columns so the trail reads down
-        { key: 'from', header: t('asset_hist_from'), render: (r) => <Party label={r.from_owner} name={pairOf(r.from_name, r.from_name_th)} muted /> },
-        { key: 'to', header: t('asset_hist_to'), render: (r) => <Party label={r.to_owner} name={pairOf(r.to_name, r.to_name_th)} /> },
-        { key: 'reason', header: t('asset_hist_reason'), render: (r) => <span className="text-[13px]">{r.reason ?? '—'}</span> },
+        {
+            key: 'from',
+            sortable: 'asc',
+            resizeMin: 100,
+            width: '150px',
+            header: t('asset_hist_from'),
+            render: (r) => <Party label={r.from_owner} name={pairOf(r.from_name, r.from_name_th)} muted />,
+        },
+        {
+            key: 'to',
+            sortable: 'asc',
+            resizeMin: 100,
+            width: '150px',
+            header: t('asset_hist_to'),
+            render: (r) => <Party label={r.to_owner} name={pairOf(r.to_name, r.to_name_th)} />,
+        },
+        {
+            key: 'reason',
+            resizeMin: 110,
+            minWidth: '9rem',
+            header: t('asset_hist_reason'),
+            render: (r) => <span className="text-[13px]">{r.reason ?? '—'}</span>,
+        },
         {
             key: 'by',
+            sortable: 'asc',
+            resizeMin: 100,
+            width: '140px',
             header: t('asset_hist_by'),
             render: (r) => <span className="text-muted-foreground text-[13px]">{pairOf(r.performed_by, r.performed_by_th) ?? '—'}</span>,
         },
@@ -64,7 +114,16 @@ export function AssetHistoryTab({ transfers, loading }: { transfers: AssetTransf
                 // are — denser than the shell's density setting, the way the employee drawer's
                 // tables do it, because a trail is scanned rather than read.
                 <div className="min-h-0 flex-1 [--row-py:0.3125rem]">
-                    <DataTable fillHeight rowHeight={32} columns={columns} rows={transfers} rowKey={(r) => r.id} loading={loading} />
+                    <DataTable
+                        fillHeight
+                        rowHeight={32}
+                        columns={columns}
+                        rows={sorted.rows}
+                        rowKey={(r) => r.id}
+                        loading={loading}
+                        sort={sorted.table}
+                        resizeKey="asset-history"
+                    />
                 </div>
             )}
         </div>

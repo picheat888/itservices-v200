@@ -32,6 +32,6 @@ test('the linked assets sort their loaded rows and remember their widths', () =>
     const values = tab.slice(tab.indexOf('useRowSort('));
     const sortable = names(tab, /key: '(\w+)',\s*sortable: '/g);
     assert.equal(sortable.length, 6);
-    for (const column of sortable) assert.match(values, new RegExp(`${column}: \\(`), column);
+    for (const column of sortable) assert.match(values, new RegExp(`\\b${column}: `), column);
     assert.match(tab, /resizeKey="contract-assets"/);
 });

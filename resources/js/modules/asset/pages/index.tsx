@@ -15,7 +15,10 @@ import { RecordMissingDialog } from '@/shared/components/record-missing';
 import { SearchableSelect } from '@/shared/components/searchable-select';
 import { StatCard } from '@/shared/components/stat-card';
 import { StatusBadge, ToneDot } from '@/shared/components/status-badge';
+import { ResetWidthsButton } from '@/shared/components/table-head-cell';
 import { TruncText } from '@/shared/components/trunc-text';
+import { SPARE_COLUMN } from '@/shared/hooks/use-column-widths';
+import { useDateColumnWidth } from '@/shared/hooks/use-date-column-width';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import { useHeldHeight } from '@/shared/hooks/use-held-height';
@@ -29,6 +32,7 @@ import { useSidebarBadge } from '@/shared/hooks/use-sidebar-badges';
 import { useTabFreshness } from '@/shared/hooks/use-tab-freshness';
 import { useTabParam } from '@/shared/hooks/use-tab-param';
 import { useTableFitsWidth } from '@/shared/hooks/use-table-fits-width';
+import { useTableSort } from '@/shared/hooks/use-table-sort';
 import { DARK_GROUND, LIGHT_GROUND, readableInk } from '@/shared/lib/contrast';
 import { isRecordMissing } from '@/shared/lib/http-errors';
 import { localName, localPair } from '@/shared/lib/local-name';
@@ -37,7 +41,8 @@ import { formatNumber } from '@/shared/lib/number';
 import { rowDelay } from '@/shared/lib/row-in';
 import { searchLabel } from '@/shared/lib/search-words';
 import { seedRowCopy } from '@/shared/lib/seed-row';
-import { CARD_HEADING, TABLE_HEAD } from '@/shared/lib/surface';
+import { CARD_HEADING } from '@/shared/lib/surface';
+import { type TableSort } from '@/shared/lib/table-sort';
 import { cn, toRecordId } from '@/shared/lib/utils';
 import type { Asset, AssetStatus, AssetSummary, AssetTransferLog, AssetType } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -82,6 +87,7 @@ import { AssetDetailDrawer } from '../components/asset-detail-drawer';
 import { AssetEventBadge } from '../components/asset-event-badge';
 import { AssetFormDrawer } from '../components/asset-form-drawer';
 import { Party } from '../components/asset-history-tab';
+import { INVENTORY_SORT_KEYS, InventoryHead, useInventoryColumns } from '../components/asset-inventory-head';
 import { AssetLinkContractDialog } from '../components/asset-link-contract-dialog';
 import { AssetLocationDialog } from '../components/asset-location-dialog';
 import { ASSET_STATUS_META, AssetStatusBadge, AssetStatusDot, AssetTypeIcon } from '../components/asset-meta';
@@ -106,7 +112,10 @@ type Tab = (typeof TAB_IDS)[number];
 
 const isAssetTab = (v: string | null): v is Tab => (TAB_IDS as readonly string[]).includes(v ?? '');
 // List keys of the Inventory and Transfers tabs (rows-per-page `per` is shared and kept).
-const LIST_KEYS = ['search', 'type', 'source', 'status', 'warehouse', 'page'];
+const LIST_KEYS = ['search', 'type', 'source', 'status', 'warehouse', 'sort', 'page'];
+// What ?sort= may name on the Transfers tab; the log is newest first
+const TRANSFER_SORT_KEYS = ['date', 'asset', 'event', 'from', 'to', 'by'];
+const TRANSFER_SORT_FALLBACK: TableSort = { key: 'date', dir: 'desc' };
 
 const ALL = '__all__';
 
@@ -261,7 +270,7 @@ function AssetPlace({ asset, t }: { asset: Asset; t: (key: string) => string }) 
     // resolves against the document (nothing up to the app's scrolling <main> is positioned), so
     // labels in lower rows stretched the page and added a second, outer scrollbar.
     return (
-        <span className="relative flex max-w-[7rem] min-w-0 items-center gap-1.5">
+        <span className="relative flex min-w-0 items-center gap-1.5">
             <Icon className="text-muted-foreground/70 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="sr-only">{kindLabel}: </span>
             <TruncText text={place.name} />
@@ -310,6 +319,8 @@ export default function AssetsPage() {
 
     // Inventory search, filters and page live in the URL (?search, type, source, status, warehouse, page, per).
     const list = useListParams();
+    const inventorySort = useTableSort(list, INVENTORY_SORT_KEYS, null);
+    const transferSort = useTableSort(list, TRANSFER_SORT_KEYS, TRANSFER_SORT_FALLBACK);
     const setListParams = list.setParams;
     const search = searchParams.get('search') ?? '';
     const sentSearch = useDebouncedSearch(search);
@@ -434,12 +445,16 @@ export default function AssetsPage() {
             source: sourceFilter || undefined,
             status: statusFilter || undefined,
             warehouse: warehouseFilter || undefined,
+            sort: inventorySort.param,
         },
         tab === 'inventory',
     );
     const { data: listData, isLoading, isFetching, isPlaceholderData } = listQuery;
     const { accept } = useAssetMutations();
-    const transfersQuery = useAssetTransfers({ page: searchChanged ? 1 : page, per_page: perPage, search: sentSearch }, tab === 'transfers');
+    const transfersQuery = useAssetTransfers(
+        { page: searchChanged ? 1 : page, per_page: perPage, search: sentSearch, sort: transferSort.param },
+        tab === 'transfers',
+    );
     const { data: transferLog, isLoading: transfersLoading, isFetching: transfersFetching, isPlaceholderData: transfersPlaceholder } = transfersQuery;
     const marks = useTabFreshness(tab, { overview: [summaryQuery], inventory: [listQuery], transfers: [transfersQuery] });
     const transfers = transferLog?.data ?? [];
@@ -450,14 +465,21 @@ export default function AssetsPage() {
 
     // Transfer log — the same columns the asset's own History tab uses, plus the asset itself,
     // since this list spans every asset in the system.
+    const dateWidth = useDateColumnWidth();
     const transferLogColumns: Column<AssetTransferLog>[] = [
         {
             key: 'date',
+            sortable: 'desc',
+            resizeMin: 90,
+            width: `max(${dateWidth}, 108px)`,
             header: t('asset_hist_date'),
             render: (tr) => <DateTimeCell value={tr.date} className="text-muted-foreground" />,
         },
         {
             key: 'asset',
+            sortable: 'asc',
+            resizeMin: 110,
+            width: '160px',
             header: t('asset_no'),
             render: (tr) => (
                 <div className="leading-tight">
@@ -466,16 +488,42 @@ export default function AssetsPage() {
                 </div>
             ),
         },
-        { key: 'event', header: t('asset_hist_event'), render: (tr) => <AssetEventBadge kind={tr.kind} /> },
+        {
+            key: 'event',
+            sortable: 'asc',
+            resizeMin: 100,
+            width: lang === 'th' ? '122px' : '142px',
+            header: t('asset_hist_event'),
+            render: (tr) => <AssetEventBadge kind={tr.kind} />,
+        },
         {
             key: 'from',
+            sortable: 'asc',
+            resizeMin: 100,
+            width: '146px',
             header: t('asset_hist_from'),
             render: (tr) => <Party label={tr.from_owner} name={localPair(tr.from_name, tr.from_name_th, lang)} muted />,
         },
-        { key: 'to', header: t('asset_hist_to'), render: (tr) => <Party label={tr.to_owner} name={localPair(tr.to_name, tr.to_name_th, lang)} /> },
-        { key: 'reason', header: t('asset_hist_reason'), render: (tr) => <span className="text-[13px]">{tr.reason ?? '—'}</span> },
+        {
+            key: 'to',
+            sortable: 'asc',
+            resizeMin: 100,
+            width: '148px',
+            header: t('asset_hist_to'),
+            render: (tr) => <Party label={tr.to_owner} name={localPair(tr.to_name, tr.to_name_th, lang)} />,
+        },
+        {
+            key: 'reason',
+            resizeMin: 120,
+            minWidth: '11rem',
+            header: t('asset_hist_reason'),
+            render: (tr) => <span className="text-[13px]">{tr.reason ?? '—'}</span>,
+        },
         {
             key: 'by',
+            sortable: 'asc',
+            resizeMin: 100,
+            width: '146px',
             header: t('asset_hist_by'),
             render: (tr) => <span className="text-muted-foreground text-[13px]">{localPair(tr.performed_by, tr.performed_by_th, lang) ?? '—'}</span>,
         },
@@ -511,9 +559,9 @@ export default function AssetsPage() {
     const showAwaiting = () => {
         if (!(tab === 'inventory' && searchParams.get('status') === AWAITING_CONTRACT)) showStatus(AWAITING_CONTRACT);
     };
-    // Lists the imported rows on top: the inventory with no search or filter they might not match, in one URL write
+    // Lists the imported rows on top: the inventory newest first, with no search or filter they might not match, in one URL write
     const showImported = () => {
-        if (tab === 'inventory' && !hasActiveFilters) return;
+        if (tab === 'inventory' && !hasActiveFilters && !inventorySort.param) return;
         setSearchParams((sp) => {
             const next = new URLSearchParams(sp);
             LIST_KEYS.forEach((key) => next.delete(key));
@@ -641,6 +689,12 @@ export default function AssetsPage() {
     const tableBoxRef = useRef<HTMLDivElement>(null);
     const heldTableHeight = useHeldHeight(tableBoxRef, tableLoading);
     const tableFitsWidth = useTableFitsWidth(tableBoxRef);
+    const inventoryTable = useInventoryColumns();
+    const inventoryColumns = inventoryTable.columns;
+    const hasSpareColumn = inventoryColumns.some((c) => c.key === SPARE_COLUMN.key);
+    const inventoryMinWidth = `calc(${inventoryColumns.map((c) => c.width ?? c.minWidth ?? '0px').join(' + ')})`;
+    /** Tints a cell of the column the reader ordered the register by. */
+    const sortedCell = (key: string) => inventorySort.table.value?.key === key && 'sorted-cell';
     const searchRef = useRef<HTMLInputElement>(null);
     const filterIdBase = useId();
     const filterIds = {
@@ -1198,21 +1252,21 @@ export default function AssetsPage() {
                                 className={cn(!tableFitsWidth && 'overflow-x-auto')}
                                 style={heldTableHeight ? { minHeight: heldTableHeight } : undefined}
                             >
-                                <table className="w-full text-sm" aria-label={t('asset_inventory_table')} aria-busy={tableLoading}>
-                                    <thead
-                                        className={cn(
-                                            tableFitsWidth && 'bg-card sticky top-[var(--sticky-top,0px)] z-10 shadow-[0_1px_0_var(--color-border)]',
-                                        )}
-                                    >
-                                        <tr
-                                            className={cn(
-                                                TABLE_HEAD,
-                                                'border-border text-muted-foreground border-b text-left text-[11.5px] font-semibold tracking-wide uppercase',
-                                            )}
-                                        >
+                                {/* The columns' own padding, shared by the sort buttons and the measured date widths */}
+                                <table
+                                    className="w-full min-w-(--table-min) table-fixed text-sm [--row-px:0.625rem]"
+                                    style={{ '--table-min': inventoryMinWidth } as CSSProperties}
+                                    aria-label={t('asset_inventory_table')}
+                                    aria-busy={tableLoading}
+                                >
+                                    <InventoryHead
+                                        table={inventoryTable}
+                                        sort={inventorySort.table}
+                                        sticky={tableFitsWidth}
+                                        selectAll={
                                             <th
                                                 className={cn(
-                                                    'w-10 px-2 py-2.5',
+                                                    'px-2',
                                                     'bg-card dark:bg-muted sticky left-0 z-[2]',
                                                     eligibleStatus ? 'cursor-pointer' : 'cursor-not-allowed',
                                                 )}
@@ -1221,7 +1275,7 @@ export default function AssetsPage() {
                                                     if (eligibleStatus) toggleAllOnPage(!allGroupSelected);
                                                 }}
                                             >
-                                                <div className="flex items-center justify-center px-2 py-1.5">
+                                                <div className="flex items-center justify-center px-2 py-1">
                                                     <Checkbox
                                                         aria-label={t(linkFilterOn ? 'asset_select_page_all' : 'asset_select_page_group')}
                                                         checked={allGroupSelected}
@@ -1230,33 +1284,21 @@ export default function AssetsPage() {
                                                         onClick={(e) => e.stopPropagation()}
                                                     />
                                                 </div>
+                                                <ResetWidthsButton
+                                                    overTickAll
+                                                    active={Object.keys(inventoryTable.widths).length > 0}
+                                                    onReset={inventoryTable.resetAll}
+                                                />
                                             </th>
-                                            <th className="bg-card dark:bg-muted sticky left-10 z-[2] px-3 py-2.5">{t('asset_col_code_tag')}</th>
-                                            <th className="px-3 py-2.5">{t('asset_col_brand_model')}</th>
-                                            <th className="px-3 py-2.5">{t('asset_type')}</th>
-                                            <th className="px-3 py-2.5">{t('asset_col_serial')}</th>
-                                            <th className="px-3 py-2.5">{t('asset_col_holder_dept')}</th>
-                                            <th className="px-3 py-2.5">{t('asset_col_place')}</th>
-                                            <th className="px-3 py-2.5">{t('asset_status')}</th>
-                                            <th className="px-3 py-2.5 whitespace-nowrap">{t('asset_col_cover')}</th>
-                                            <th className="px-3 py-2.5 whitespace-nowrap">{t('asset_col_purchased')}</th>
-                                            <th className="px-3 py-2.5 whitespace-nowrap">{t('asset_col_handed_over')}</th>
-                                            <th className="px-3 py-2.5">{t('asset_supplier')}</th>
-                                            <th className="px-3 py-2.5 text-right">{t('asset_value')}</th>
-                                            <th className="bg-card dark:bg-muted sticky right-0 z-[2] w-14 px-3 py-2.5">
-                                                <span className="sr-only">{t('asset_actions')}</span>
-                                            </th>
-                                        </tr>
-                                    </thead>
+                                        }
+                                    />
                                     <tbody>
                                         {tableLoading ? (
-                                            // As many rows as the page on screen, each as tall as a real two-line row,
-                                            // so the table keeps its height while the next page loads — a shorter
-                                            // table pulled the scroll position up and the page jumped.
+                                            // As many rows as the page on screen, each as tall as a real one, so the page does not jump
                                             Array.from({ length: rows.length || 8 }).map((_, r) => (
                                                 <tr key={`skeleton-${r}`} aria-hidden="true" className="border-border/60 border-b last:border-0">
-                                                    {Array.from({ length: 14 }).map((_, c) => (
-                                                        <td key={c} className="px-3 py-2.5">
+                                                    {inventoryColumns.map((c) => (
+                                                        <td key={c.key} className="px-(--row-px) py-2.5">
                                                             <div className="flex h-9 flex-col justify-center gap-1.5">
                                                                 <div className="bg-muted h-3 w-1/2 max-w-[90px] rounded motion-safe:animate-pulse" />
                                                                 <div className="bg-muted h-4 w-3/4 max-w-[160px] rounded motion-safe:animate-pulse" />
@@ -1316,7 +1358,7 @@ export default function AssetsPage() {
                                                                 )}
                                                             </div>
                                                         </td>
-                                                        <td className={cn(PINNED_CELL, 'left-10 px-3 py-2.5 whitespace-nowrap')}>
+                                                        <td className={cn(PINNED_CELL, 'left-13 px-(--row-px) py-2.5', sortedCell('code'))}>
                                                             <button
                                                                 type="button"
                                                                 onClick={(e) => {
@@ -1336,7 +1378,7 @@ export default function AssetsPage() {
                                                             )}
                                                         </td>
                                                         {/* Brand over model: "Latitude 5440" alone does not say Dell. */}
-                                                        <td className="max-w-[10rem] px-3 py-2.5">
+                                                        <td className={cn('px-(--row-px) py-2.5', sortedCell('model'))}>
                                                             {a.brand && (
                                                                 <div className="text-muted-foreground truncate text-xs" title={a.brand}>
                                                                     {a.brand}
@@ -1346,23 +1388,25 @@ export default function AssetsPage() {
                                                                 {a.model ?? '—'}
                                                             </div>
                                                         </td>
-                                                        <td className="px-3 py-2.5">
-                                                            <span className="flex items-center gap-2 whitespace-nowrap">
+                                                        <td className={cn('px-(--row-px) py-2.5', sortedCell('type'))}>
+                                                            <span className="flex items-center gap-2">
                                                                 <AssetTypeIcon
                                                                     type={a.type}
-                                                                    className="text-muted-foreground h-4 w-4"
+                                                                    className="text-muted-foreground h-4 w-4 shrink-0"
                                                                     aria-hidden="true"
                                                                 />
-                                                                {catLabel(a.type)}
+                                                                <TruncText text={catLabel(a.type)} />
                                                             </span>
                                                         </td>
                                                         {/* What IT reads off the sticker; the search already matches it. */}
-                                                        <td className="max-w-[8rem] truncate px-3 py-2.5 text-xs" title={a.serial ?? undefined}>
+                                                        <td
+                                                            className={cn('truncate px-(--row-px) py-2.5 text-xs', sortedCell('serial'))}
+                                                            title={a.serial ?? undefined}
+                                                        >
                                                             {a.serial || <span className="text-muted-foreground">—</span>}
                                                         </td>
-                                                        {/* Holder with their department under it (the department alone was a column
-                                                        empty for every pool and shared asset). */}
-                                                        <td className="max-w-[8.5rem] px-3 py-2.5">
+                                                        {/* Holder with their department under it */}
+                                                        <td className={cn('px-(--row-px) py-2.5', sortedCell('holder'))}>
                                                             {a.owner_name ? (
                                                                 <>
                                                                     <TruncText text={localPair(a.owner_name, a.owner_name_th, lang)} />
@@ -1377,10 +1421,10 @@ export default function AssetsPage() {
                                                                 <span className="text-muted-foreground">—</span>
                                                             )}
                                                         </td>
-                                                        <td className="px-3 py-2.5">
+                                                        <td className={cn('px-(--row-px) py-2.5', sortedCell('place'))}>
                                                             <AssetPlace asset={a} t={t} />
                                                         </td>
-                                                        <td className="px-3 py-2.5 whitespace-nowrap">
+                                                        <td className={cn('px-(--row-px) py-2.5', sortedCell('status'))}>
                                                             <div className="flex flex-col items-start gap-1">
                                                                 <AssetStatusBadge status={a.status} t={t} returned={!!a.returned_to_vendor_at} />
                                                                 {isAwaitingContract(a) && (
@@ -1391,30 +1435,39 @@ export default function AssetsPage() {
                                                                 )}
                                                             </div>
                                                         </td>
-                                                        <td className="px-3 py-2.5 whitespace-nowrap">
+                                                        <td className={cn('px-(--row-px) py-2.5 whitespace-nowrap', sortedCell('cover'))}>
                                                             <AssetCoverCell asset={a} />
                                                         </td>
-                                                        <td className="px-3 py-2.5 text-xs whitespace-nowrap">
+                                                        <td className={cn('px-(--row-px) py-2.5 text-xs whitespace-nowrap', sortedCell('purchased'))}>
                                                             {a.purchase_date ? (
                                                                 fmt.date(a.purchase_date)
                                                             ) : (
                                                                 <span className="text-muted-foreground">—</span>
                                                             )}
                                                         </td>
-                                                        <td className="px-3 py-2.5 text-xs whitespace-nowrap">
+                                                        <td
+                                                            className={cn(
+                                                                'px-(--row-px) py-2.5 text-xs whitespace-nowrap',
+                                                                sortedCell('handed_over'),
+                                                            )}
+                                                        >
                                                             {a.handed_over_at ? (
                                                                 fmt.date(a.handed_over_at)
                                                             ) : (
                                                                 <span className="text-muted-foreground">—</span>
                                                             )}
                                                         </td>
-                                                        <td className="max-w-[9rem] px-3 py-2.5">
+                                                        <td className={cn('px-(--row-px) py-2.5', sortedCell('supplier'))}>
                                                             <TruncText text={localPair(a.supplier, a.supplier_th, lang)} />
                                                         </td>
-                                                        <td className="px-3 py-2.5 text-right text-xs whitespace-nowrap tabular-nums">
+                                                        <td
+                                                            className={cn(
+                                                                'px-(--row-px) py-2.5 text-right text-xs [overflow-wrap:anywhere] tabular-nums',
+                                                                sortedCell('value'),
+                                                            )}
+                                                        >
                                                             {a.source === 'rented' ? (
-                                                                // The contract's rent is for the whole contract — repeated on every unit it read as
-                                                                // each one's value. A "Rented" badge with the contract code under it instead.
+                                                                // The rent covers the whole contract, so it is no value of this one unit
                                                                 <div className="flex flex-col items-end">
                                                                     <StatusBadge tone="violet" dot={false}>
                                                                         {t('asset_rented_badge')}
@@ -1427,7 +1480,8 @@ export default function AssetsPage() {
                                                                 a.value_display
                                                             )}
                                                         </td>
-                                                        <td className={cn(PINNED_CELL, 'right-0 px-3 py-2.5')}>
+                                                        {hasSpareColumn && <td />}
+                                                        <td className={cn(PINNED_CELL, 'right-0 px-(--row-px) py-2.5')}>
                                                             <AssetRowMenu
                                                                 asset={a}
                                                                 canAccept={a.status === 'pending_acceptance' && !!myEmpCode && a.owner === myEmpCode}
@@ -1446,7 +1500,7 @@ export default function AssetsPage() {
                                                 {/* Nothing matched: said under any pinned new asset, like every other list */}
                                                 {rows.length === 0 && (
                                                     <tr>
-                                                        <td colSpan={14} className="px-4">
+                                                        <td colSpan={inventoryColumns.length} className="px-4">
                                                             {hasActiveFilters ? (
                                                                 <EmptyState
                                                                     kind="search"
@@ -1548,6 +1602,8 @@ export default function AssetsPage() {
                             loading={transfersLoading || (transfersFetching && transfersPlaceholder)}
                             search={list.table.search}
                             server={{ ...list.table.paging, total: transferLog?.meta.total ?? 0 }}
+                            sort={transferSort.table}
+                            resizeKey="asset-transfers"
                             // The box only; the server matches asset, brand, either end (Thai or English) and who moved it
                             searchPlaceholder={t('asset_transfer_search')}
                             searchable={() => ''}

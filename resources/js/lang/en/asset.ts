@@ -130,7 +130,7 @@ export const asset: Dict = {
     asset_open_contract: 'Open contract',
     asset_view_contract: 'View contract',
     asset_history_title: 'Asset history',
-    asset_history_desc: 'Every ownership transfer, return-to-pool and location change for this asset, most recent first.',
+    asset_history_desc: 'Every ownership transfer, return-to-pool and location change for this asset.',
     asset_tk_subject: 'Subject',
     asset_tk_category: 'Category',
     asset_tk_priority: 'Priority',
