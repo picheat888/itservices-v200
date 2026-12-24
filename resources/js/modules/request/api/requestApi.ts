@@ -31,8 +31,8 @@ export interface RequestPageResponse {
 }
 
 export interface RequestListParams {
-    /** activity = last moved first (dashboard feed); oldest = filed first (approval queue card). */
-    sort?: 'activity' | 'oldest';
+    /** A list column (`<key>_asc|desc`); activity = last moved first (dashboard feed); oldest = filed first (approval queue card). */
+    sort?: string;
     page: number;
     per_page: number;
     search?: string;

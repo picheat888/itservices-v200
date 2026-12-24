@@ -11,6 +11,7 @@ use App\Enums\Request\WorkflowStepKind;
 use App\Models\Request\RequestApproval;
 use App\Models\Request\ServiceRequest;
 use App\Models\User;
+use App\Support\ListSort;
 use App\Support\OverviewPeriod;
 use App\Support\SearchTerms;
 use Closure;
@@ -18,9 +19,13 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\App;
 
 class RequestListService
 {
+    /** Statuses by what still needs doing, first to last. */
+    private const STATUS_ORDER = [RequestStatus::Pending, RequestStatus::Approved, RequestStatus::Completed, RequestStatus::Rejected, RequestStatus::Cancelled];
+
     public function __construct(private readonly RequestPeriodStats $periodStats) {}
 
     /**
@@ -37,15 +42,12 @@ class RequestListService
 
         // Actionable first, newest within each group; approver.user and ticket.assignee avoid a query per row
         $query = $this->visibleTo($viewer)(ServiceRequest::with([...self::approvalsWithParent(), 'approvals.approver.user', 'approvals.actedBy.employee', 'ticket.assignee.employee', 'employee.position', 'employee.department']));
-        // Both orders end on the id so server-side pages never repeat or drop a row
+        // Every order ends on the id so server-side pages never repeat or drop a row
         match ($filters['sort']) {
             'activity' => $query->orderByDesc('last_activity_at')->latest('id'),
             // Overview "waiting on you" card: longest-waiting first
             'oldest' => $query->oldest()->oldest('id'),
-            default => $query
-                ->orderByRaw("CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 WHEN 'completed' THEN 2 WHEN 'rejected' THEN 3 ELSE 4 END")
-                ->latest()
-                ->latest('id'),
+            default => $this->inListOrder($query, $filters['sort']),
         };
 
         if ($status = $filters['status']) {
@@ -92,6 +94,54 @@ class RequestListService
         RequestApproval::preloadGroupCandidates($paginator->getCollection()->flatMap->approvals);
 
         return $paginator;
+    }
+
+    /** The column the reader picked, else the actionable statuses first; newest first within equal values. */
+    private function inListOrder(Builder $query, mixed $sort): Builder
+    {
+        $columns = $this->sortColumns();
+        if (! ListSort::apply($query, $sort, $columns)) {
+            $query->orderByRaw($columns['status']);
+        }
+
+        return $query->latest()->latest('id');
+    }
+
+    /**
+     * What each column of the list orders by: the text, date or status its cell shows.
+     *
+     * @return array<string, string>
+     */
+    private function sortColumns(): array
+    {
+        $isThai = App::isLocale('th');
+        $requester = 'service_requests.requester_name';
+        $department = 'service_requests.department_name';
+        $approver = 'request_approvals.approver_name';
+        if ($isThai) {
+            // The stored name stays the fallback, as in the cell
+            $thaiName = ListSort::joined('employees.first_name_th', 'employees.last_name_th');
+            $requester = "COALESCE((SELECT NULLIF({$thaiName}, '') FROM employees WHERE employees.id = service_requests.employee_id), {$requester})";
+            $department = "COALESCE((SELECT NULLIF(departments.name_th, '') FROM employees JOIN departments ON departments.id = employees.department_id WHERE employees.id = service_requests.employee_id), {$department})";
+            $approver = "(SELECT NULLIF({$thaiName}, '') FROM employees WHERE employees.id = request_approvals.approver_employee_id), {$approver}";
+        }
+        $services = array_map(
+            fn (RequestType $type) => "WHEN '{$type->value}' THEN '".($isThai ? $type->labelTh() : $type->label())."'",
+            RequestType::cases(),
+        );
+        $current = ApprovalStatus::Current->value;
+        $pending = RequestStatus::Pending->value;
+
+        return [
+            'reference' => 'service_requests.reference',
+            'title' => ListSort::text('CASE service_requests.type '.implode(' ', $services).' END'),
+            'requester' => ListSort::text($requester),
+            'department' => ListSort::text($department),
+            'submitted' => 'service_requests.created_at',
+            // The current step's approver, or its label when it is open to a group
+            'waiting' => ListSort::text("CASE WHEN service_requests.status = '{$pending}' THEN (SELECT COALESCE({$approver}, request_approvals.label) FROM request_approvals WHERE request_approvals.service_request_id = service_requests.id AND request_approvals.status = '{$current}' ORDER BY request_approvals.position LIMIT 1) END"),
+            'status' => ListSort::rank('service_requests.status', array_column(self::STATUS_ORDER, 'value')),
+        ];
     }
 
     /**

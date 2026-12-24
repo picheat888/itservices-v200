@@ -2,13 +2,15 @@ import { SIDEBAR_BADGES_KEY } from '@/shared/hooks/use-sidebar-badges';
 import { FRESH_MS } from '@/shared/lib/freshness';
 import type { RequestSourceOption } from '@/shared/types';
 import { markNew } from '@/stores/new-rows';
+import { useUiStore } from '@/stores/ui';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { requestApi, type RequestListParams, type RequestManagedChoice, type SubmitRequestPayload } from '../api/requestApi';
 
-/** Server-paginated request list (KPI meta rides along). */
-export const useRequests = (params: RequestListParams, enabled = true) =>
-    useQuery({
-        queryKey: ['requests-list', params],
+/** Server-paginated request list (KPI meta rides along); names sort in the reader's language. */
+export function useRequests(params: RequestListParams, enabled = true) {
+    const lang = useUiStore((s) => s.lang);
+    return useQuery({
+        queryKey: ['requests-list', params, lang],
         queryFn: () =>
             requestApi.list({
                 ...params,
@@ -21,6 +23,7 @@ export const useRequests = (params: RequestListParams, enabled = true) =>
         refetchOnWindowFocus: true,
         enabled,
     });
+}
 
 /** One full request (approvals + ticket) — powers the detail dialog / deep links. */
 export const useRequest = (id: number | null) =>

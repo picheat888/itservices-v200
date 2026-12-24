@@ -40,10 +40,12 @@ test('the request list keeps every column in view from a 1440px screen up and it
     const narrowing = [...list.matchAll(/(?:width|minWidth): listColumn\((\d+), (\d+)\)/g)].map((m) => ({ full: Number(m[1]), min: Number(m[2]) }));
     assert.deepEqual(
         narrowing.map((c) => c.full),
-        [224, 180, 176, 200],
+        [224, 180, 176, 140, 200],
     );
     const viewButton = Number(list.match(/can_approve\) \? '[^']+' : '(\d+)px'/)![1]);
-    const fixed = pxWidth('reference') + pxWidth('workflow') + pxWidth('status') + viewButton + WIDEST_DATE;
+    // English, whose first header is the longer one
+    const reference = Number(list.match(/lang === 'th' \? '\d+px' : '(\d+)px'/)![1]);
+    const fixed = reference + pxWidth('status') + viewButton + WIDEST_DATE;
     const sum = (pick: (c: { full: number; min: number }) => number) => narrowing.reduce((total, c) => total + pick(c), 0);
     // Full widths from the screen that holds them, minimum widths still inside the frame at the smallest screen
     assert.equal(fixed + sum((c) => c.full) + AROUND_FRAME, from);

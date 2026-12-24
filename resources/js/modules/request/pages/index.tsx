@@ -21,6 +21,7 @@ import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { usePageDialogs } from '@/shared/hooks/use-page-dialogs';
 import { useRefreshMark } from '@/shared/hooks/use-refresh-mark';
 import { useTabParam } from '@/shared/hooks/use-tab-param';
+import { useTableSort } from '@/shared/hooks/use-table-sort';
 import { narrowingWidth } from '@/shared/lib/column-width';
 import { localName, localPair } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
@@ -77,12 +78,12 @@ function headlineValue(request: ServiceRequest, lang: 'en' | 'th'): string {
 }
 
 /**
- * The request list at full width needs a 1701px screen beside the sidebar when its date column is at
+ * The request list at full width needs a 1747px screen beside the sidebar when its date column is at
  * its widest (English month names, cozy rows). Below that its text columns (title, requester,
- * department, waiting on) narrow with the screen and cut their text, so every column stays in view
+ * department, waiting on) and the approval track narrow with the screen, so every column stays in view
  * down to 1440px instead of the status and approver sliding under the pinned buttons.
  */
-const listColumn = (full: number, min: number) => narrowingWidth(full, min, 1701, 1440);
+const listColumn = (full: number, min: number) => narrowingWidth(full, min, 1747, 1440);
 
 /** Sentinel for the filters' "all" row — a SearchableSelect option cannot be empty. */
 const ALL = '__all__';
@@ -91,7 +92,8 @@ const TABS = ['overview', 'all', 'approvals', 'queue'] as const;
 type Tab = (typeof TABS)[number];
 const isTab = (v: string | null): v is Tab => TABS.includes(v as Tab);
 /** URL keys of the list, cleared when the overview is entered or left (?per stays). */
-const LIST_KEYS = ['search', 'status', 'type', 'filed_days', 'filed_from', 'filed_to', 'page'];
+const LIST_KEYS = ['search', 'status', 'type', 'filed_days', 'filed_from', 'filed_to', 'sort', 'page'];
+const SORT_KEYS = ['reference', 'title', 'requester', 'department', 'submitted', 'waiting', 'status'];
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A URL value when it is one of `allowed`, else '' (all). */
@@ -128,9 +130,10 @@ export default function RequestsPage() {
     const [tab, setTab] = useTabParam(isTab, 'overview');
     const isListTab = tab !== 'overview';
 
-    // List search, filters and page live in the URL (?search, status, type, page, per).
+    // List search, filters and page live in the URL (?search, status, type, sort, page, per).
     const list = useListParams();
     const { page, perPage } = list;
+    const sort = useTableSort(list, SORT_KEYS, null);
     const search = list.get('search');
     const sentSearch = useDebouncedSearch(search);
     const status = pickAllowed(list.get('status'), REQUEST_STATUSES);
@@ -176,12 +179,12 @@ export default function RequestsPage() {
     const [period, setPeriod] = useOverviewPeriod();
     const listParams =
         tab === 'approvals'
-            ? { page, per_page: perPage, search: sentSearch, status, type, ...filed, scope: 'approvals' as const }
+            ? { page, per_page: perPage, search: sentSearch, status, type, sort: sort.param, ...filed, scope: 'approvals' as const }
             : tab === 'queue'
-              ? { page, per_page: perPage, search: sentSearch, status, type, ...filed, scope: 'queue' as const }
+              ? { page, per_page: perPage, search: sentSearch, status, type, sort: sort.param, ...filed, scope: 'queue' as const }
               : tab === 'all'
-                ? { page, per_page: perPage, search: sentSearch, status, type, ...filed }
-                : { page: 1, per_page: 6, sort: 'activity' as const, ...overviewPeriodParams(period) };
+                ? { page, per_page: perPage, search: sentSearch, status, type, sort: sort.param, ...filed }
+                : { page: 1, per_page: 6, sort: 'activity', ...overviewPeriodParams(period) };
     const { data: pageData, isLoading, isFetching, isPlaceholderData, isError, refetch, dataUpdatedAt } = useRequests(listParams);
     const rows = pageData?.data ?? [];
     // A request the user just submitted stays on top for a minute
@@ -247,9 +250,12 @@ export default function RequestsPage() {
     const columns: Column<ServiceRequest>[] = [
         {
             key: 'reference',
+            sortable: 'asc',
+            resizeMin: 100,
             sticky: 'left',
             header: t('dash_col_request'),
-            width: '100px',
+            // The English header is longer; both keep room for the reset button
+            width: lang === 'th' ? '112px' : '146px',
             className: 'whitespace-nowrap',
             render: (r) => (
                 <div className="flex flex-col items-start gap-0.5">
@@ -260,8 +266,10 @@ export default function RequestsPage() {
         },
         {
             key: 'title',
+            sortable: 'asc',
+            resizeMin: 130,
             header: t('req_col_title'),
-            minWidth: listColumn(224, 144),
+            minWidth: listColumn(224, 132),
             render: (r) => {
                 const Icon = REQUEST_TYPE_META[r.type].icon;
                 return (
@@ -277,8 +285,10 @@ export default function RequestsPage() {
         },
         {
             key: 'requester',
+            sortable: 'asc',
+            resizeMin: 110,
             header: t('req_col_requester'),
-            width: listColumn(180, 130),
+            width: listColumn(180, 116),
             render: (r) => (
                 <div className="min-w-0">
                     <TruncText text={localPair(r.requester.name, r.requester.name_th, lang)} className="text-sm font-medium" />
@@ -294,28 +304,35 @@ export default function RequestsPage() {
         },
         {
             key: 'department',
+            sortable: 'asc',
+            resizeMin: 100,
             header: t('req_department'),
-            width: listColumn(176, 100),
+            width: listColumn(176, 126),
             render: (r) => <TruncText text={localPair(r.requester.department, r.requester.department_th, lang)} className="text-sm" />,
         },
         {
             key: 'submitted',
+            sortable: 'desc',
+            resizeMin: 110,
             header: t('req_col_submitted'),
-            width: dateWidth,
+            width: `max(${dateWidth}, 118px)`,
             className: 'whitespace-nowrap',
             render: (r) => <DateTimeCell value={r.created_at} className="text-muted-foreground" />,
         },
         {
             key: 'workflow',
+            resizeMin: 100,
             header: t('req_col_workflow'),
-            width: '140px',
+            width: listColumn(140, 112),
             className: 'whitespace-nowrap',
             render: (r) => <WorkflowMini request={r} fit />,
         },
         {
             key: 'waiting',
+            sortable: 'asc',
+            resizeMin: 120,
             header: t('req_col_waiting'),
-            width: listColumn(200, 143),
+            width: listColumn(200, 126),
             render: (r) =>
                 r.status === 'pending' && r.progress.current_label ? (
                     <div className="min-w-0">
@@ -331,6 +348,8 @@ export default function RequestsPage() {
         },
         {
             key: 'status',
+            sortable: 'asc',
+            resizeMin: 100,
             header: t('req_col_status'),
             width: '110px',
             className: 'whitespace-nowrap',
@@ -735,6 +754,8 @@ export default function RequestsPage() {
                             onRowClick={openDetail}
                             rowClassName={(r) => (newRequests.isNew(r) ? NEW_ROW_CLASS : onboardingRowClass(r))}
                             server={{ ...list.table.paging, total: meta?.total ?? 0 }}
+                            sort={sort.table}
+                            resizeKey="requests"
                             emptyState={isError ? <LoadFailed onRetry={() => refetch()} /> : undefined}
                             empty={listEmpty}
                         />
