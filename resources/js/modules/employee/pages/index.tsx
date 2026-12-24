@@ -32,12 +32,14 @@ import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
 import { useSelectRefresh, type SelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { useTabFreshness } from '@/shared/hooks/use-tab-freshness';
 import { useTabParam } from '@/shared/hooks/use-tab-param';
+import { useTableSort } from '@/shared/hooks/use-table-sort';
 import { isRecordMissing } from '@/shared/lib/http-errors';
 import { localName, localPair } from '@/shared/lib/local-name';
 import { rowDelay } from '@/shared/lib/row-in';
 import { searchLabel } from '@/shared/lib/search-words';
 import { seedRowCopy } from '@/shared/lib/seed-row';
 import { CARD_HEADING } from '@/shared/lib/surface';
+import { sortRows, type TableSort } from '@/shared/lib/table-sort';
 import { cn, toRecordId } from '@/shared/lib/utils';
 import type { Department, Employee, Position } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -100,6 +102,12 @@ const isTab = (v: string | null): v is Tab => (TAB_IDS as readonly string[]).inc
 // List keys shared by the tabs; cleared when the tab changes (rows-per-page stays).
 const LIST_KEYS = ['search', 'dept', 'status', 'sort', 'page'];
 const clearListKeys = (params: URLSearchParams) => LIST_KEYS.forEach((key) => params.delete(key));
+
+const DIRECTORY_SORT_KEYS = ['code', 'name', 'position', 'department', 'email', 'joined', 'status'];
+const DEPT_SORT_KEYS = ['code', 'tag', 'name', 'sections', 'members'];
+const POS_SORT_KEYS = ['code', 'title', 'members'];
+// The order the server lists positions in
+const POS_SORT_FALLBACK: TableSort = { key: 'code', dir: 'asc' };
 
 // Icon-only row action buttons
 const ICON_BTN =
@@ -164,8 +172,29 @@ export default function EmployeesPage() {
     // Positions / Departments tables: search, page and rows-per-page in the URL (?search, page, per).
     const list = useListParams();
     // A department or position the user just added stays on top for a minute
-    const newDepts = useNewRows({ scope: 'departments', rows: departments, rowKey: (d) => d.id, view: list.view() });
-    const newPositions = useNewRows({ scope: 'positions', rows: positions, rowKey: (p) => p.id, view: list.view() });
+    const newDepts = useNewRows({ scope: 'departments', rows: departments, rowKey: (d) => d.id, view: list.view('sort') });
+    const newPositions = useNewRows({ scope: 'positions', rows: positions, rowKey: (p) => p.id, view: list.view('sort') });
+
+    const deptSort = useTableSort(list, DEPT_SORT_KEYS, null);
+    const sortedDepartments = sortRows(
+        departments,
+        deptSort.table.value,
+        {
+            code: (d) => d.code,
+            tag: (d) => d.tag,
+            name: (d) => localName(d, lang),
+            sections: (d) => d.sections_count ?? 0,
+            members: (d) => d.active_employees_count ?? 0,
+        },
+        lang,
+    );
+    const posSort = useTableSort(list, POS_SORT_KEYS, POS_SORT_FALLBACK);
+    const sortedPositions = sortRows(
+        positions,
+        posSort.table.value,
+        { code: (p) => p.code, title: (p) => p.title, members: (p) => p.active_employees_count ?? 0 },
+        lang,
+    );
 
     const [editEmp, setEditEmp] = useState<Employee | null>(null);
     const [resignEmp, setResignEmp] = useState<Employee | null>(null);
@@ -380,6 +409,9 @@ export default function EmployeesPage() {
     const posColumns: Column<Position>[] = [
         {
             key: 'code',
+            sortable: 'asc',
+            resizeMin: 110,
+            width: '150px',
             header: t('pos_code'),
             render: (p) => (
                 <div className="flex flex-col items-start gap-0.5">
@@ -388,9 +420,19 @@ export default function EmployeesPage() {
                 </div>
             ),
         },
-        { key: 'title', header: t('pos_title'), render: (p) => <span className="font-medium">{p.title}</span> },
+        {
+            key: 'title',
+            sortable: 'asc',
+            resizeMin: 140,
+            minWidth: '14rem',
+            header: t('pos_title'),
+            render: (p) => <span className="font-medium">{p.title}</span>,
+        },
         {
             key: 'members',
+            sortable: 'desc',
+            resizeMin: 96,
+            width: '130px',
             header: t('dept_members'),
             align: 'right',
             render: (p) => (
@@ -402,6 +444,9 @@ export default function EmployeesPage() {
         },
         {
             key: 'allow_special',
+            resizeMin: 150,
+            width: '220px',
+            label: t('pos_allow_special'),
             header: (
                 <span className="inline-flex items-center gap-1">
                     {t('pos_allow_special')}
@@ -445,6 +490,7 @@ export default function EmployeesPage() {
         },
         {
             key: 'actions',
+            width: '120px',
             header: t('actions'),
             align: 'right',
             render: (p) =>
@@ -511,6 +557,9 @@ export default function EmployeesPage() {
     const deptColumns: Column<Department>[] = [
         {
             key: 'code',
+            sortable: 'asc',
+            resizeMin: 110,
+            width: '150px',
             header: t('section_code'),
             render: (d) => (
                 <div className="flex flex-col items-start gap-0.5">
@@ -519,14 +568,27 @@ export default function EmployeesPage() {
                 </div>
             ),
         },
-        { key: 'tag', header: t('dept_code'), render: (d) => <span className="bg-muted rounded-md px-2 py-0.5 text-xs">{d.tag}</span> },
+        {
+            key: 'tag',
+            sortable: 'asc',
+            resizeMin: 96,
+            width: '150px',
+            header: t('dept_code'),
+            render: (d) => <span className="bg-muted rounded-md px-2 py-0.5 text-xs">{d.tag}</span>,
+        },
         {
             key: 'name',
+            sortable: 'asc',
+            resizeMin: 140,
+            minWidth: '14rem',
             header: t('department'),
             render: (d) => <span className="font-medium">{deptName(d)}</span>,
         },
         {
             key: 'sections',
+            sortable: 'desc',
+            resizeMin: 110,
+            width: '150px',
             header: t('sub_sections'),
             align: 'right',
             render: (d) => (
@@ -538,6 +600,9 @@ export default function EmployeesPage() {
         },
         {
             key: 'members',
+            sortable: 'desc',
+            resizeMin: 96,
+            width: '130px',
             header: t('dept_members'),
             align: 'right',
             render: (d) => (
@@ -549,6 +614,7 @@ export default function EmployeesPage() {
         },
         {
             key: 'actions',
+            width: '120px',
             header: t('actions'),
             align: 'right',
             render: (d) =>
@@ -651,7 +717,9 @@ export default function EmployeesPage() {
                     {tab === 'positions' && (
                         <DataTable
                             columns={posColumns}
-                            rows={positions}
+                            rows={sortedPositions}
+                            sort={posSort.table}
+                            resizeKey="positions"
                             pinned={newPositions.pinned}
                             rowKey={(p) => p.id}
                             rowClassName={(p) => (newPositions.isNew(p) ? NEW_ROW_CLASS : undefined)}
@@ -694,7 +762,9 @@ export default function EmployeesPage() {
                     {tab === 'departments' && (
                         <DataTable
                             columns={deptColumns}
-                            rows={departments}
+                            rows={sortedDepartments}
+                            sort={deptSort.table}
+                            resizeKey="departments"
                             pinned={newDepts.pinned}
                             rowKey={(d) => d.id}
                             rowClassName={(d) => (newDepts.isNew(d) ? NEW_ROW_CLASS : undefined)}
@@ -847,6 +917,7 @@ function DirectoryTab({
     const statusParam = list.get('status');
     const statusFilter = isDirStatus(statusParam) ? statusParam : 'all';
     const { page, perPage } = list;
+    const sort = useTableSort(list, DIRECTORY_SORT_KEYS, null);
     const sentSearch = useDebouncedSearch(search);
 
     const { data, isLoading, isFetching, isPlaceholderData } = useEmployeeDirectory({
@@ -855,6 +926,7 @@ function DirectoryTab({
         search: sentSearch,
         department_id: deptFilter,
         status: statusFilter,
+        sort: sort.param,
     });
     const rows = data?.data ?? [];
     const total = data?.meta?.total ?? 0;
@@ -901,8 +973,10 @@ function DirectoryTab({
     const columns: Column<Employee>[] = [
         {
             key: 'code',
+            sortable: 'asc',
+            resizeMin: 100,
             header: t('tbl_emp_id'),
-            width: '96px',
+            width: '128px',
             sticky: 'left',
             className: 'text-xs',
             render: (e) => (
@@ -914,6 +988,8 @@ function DirectoryTab({
         },
         {
             key: 'name',
+            sortable: 'asc',
+            resizeMin: 160,
             header: t('sub_directory'),
             minWidth: '14rem',
             render: (e) => (
@@ -923,17 +999,36 @@ function DirectoryTab({
                 </div>
             ),
         },
-        { key: 'position', header: t('position'), width: '180px', render: (e) => <TruncText text={e.position} /> },
+        { key: 'position', sortable: 'asc', resizeMin: 110, header: t('position'), width: '180px', render: (e) => <TruncText text={e.position} /> },
         {
             key: 'department',
+            sortable: 'asc',
+            resizeMin: 110,
             header: t('department'),
             width: '180px',
             render: (e) => <TruncText text={localPair(e.department, e.department_th, lang)} />,
         },
-        { key: 'email', header: t('emp_email'), width: '220px', render: (e) => <TruncText text={e.email} className="text-xs" /> },
-        { key: 'joined', header: t('joined'), width: dateWidth, className: 'text-xs whitespace-nowrap', render: (e) => fmt.date(e.joined_at) },
+        {
+            key: 'email',
+            sortable: 'asc',
+            resizeMin: 110,
+            header: t('emp_email'),
+            width: '220px',
+            render: (e) => <TruncText text={e.email} className="text-xs" />,
+        },
+        {
+            key: 'joined',
+            sortable: 'desc',
+            resizeMin: 110,
+            header: t('joined'),
+            width: dateWidth,
+            className: 'text-xs whitespace-nowrap',
+            render: (e) => fmt.date(e.joined_at),
+        },
         {
             key: 'status',
+            sortable: 'asc',
+            resizeMin: 130,
             header: t('status'),
             width: '216px',
             className: 'whitespace-nowrap',
@@ -1081,6 +1176,8 @@ function DirectoryTab({
                 onRowClick={onView}
                 loading={isLoading || (isFetching && isPlaceholderData)}
                 server={{ ...list.table.paging, total }}
+                sort={sort.table}
+                resizeKey="employees"
                 empty={
                     search || activeFilterCount > 0
                         ? { kind: 'search', title: t('emp_empty_directory_search'), hint: t('emp_empty_directory_search_hint') }

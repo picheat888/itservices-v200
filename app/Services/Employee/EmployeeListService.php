@@ -4,11 +4,13 @@
 
 namespace App\Services\Employee;
 
+use App\Enums\Employee\EmployeeStatus;
 use App\Models\Asset\Asset;
 use App\Models\Employee\Employee;
 use App\Models\Request\ServiceRequest;
 use App\Models\Ticket\Ticket;
 use App\Services\Access\AccessService;
+use App\Support\ListSort;
 use App\Support\SearchTerms;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -21,9 +23,9 @@ class EmployeeListService
     ) {}
 
     /**
-     * Directory order, searched by name, code, email and username, by department and active / resigned / account status.
+     * Directory order unless a column is picked, searched by name, code, email and username, by department and active / resigned / account status.
      *
-     * @param  array{search: mixed, department_id: ?int, status: mixed, per_page: int}  $filters
+     * @param  array{search: mixed, department_id: ?int, status: mixed, sort?: mixed, per_page: int}  $filters
      */
     public function page(array $filters): LengthAwarePaginator
     {
@@ -46,10 +48,34 @@ class EmployeeListService
             default => null,
         };
 
-        // Names and codes starting with the search first, then the directory order
-        SearchTerms::rank($query, $filters['search'], [...SearchTerms::personNameColumns(), 'code']);
+        // A picked column decides alone; else names and codes starting with the search come first
+        if (! ListSort::apply($query, $filters['sort'] ?? null, $this->sortColumns())) {
+            SearchTerms::rank($query, $filters['search'], [...SearchTerms::personNameColumns(), 'code']);
+        }
 
         return $this->employees->inDirectoryOrder($query)->paginate($filters['per_page']);
+    }
+
+    /**
+     * What each column of the directory orders by: the text or date its cell shows.
+     *
+     * @return array<string, string>
+     */
+    private function sortColumns(): array
+    {
+        $department = ListSort::localName('departments');
+        $resigned = EmployeeStatus::Resigned->value;
+
+        return [
+            'code' => ListSort::text('employees.code'),
+            'name' => ListSort::text(ListSort::employeeName()),
+            'position' => ListSort::text('(SELECT positions.title FROM positions WHERE positions.id = employees.position_id)'),
+            'department' => ListSort::text("(SELECT {$department} FROM departments WHERE departments.id = employees.department_id)"),
+            'email' => ListSort::text('employees.email'),
+            'joined' => 'employees.joined_at',
+            // At work without a login, at work with one, then leavers
+            'status' => "CASE WHEN employees.status = '{$resigned}' THEN 2 WHEN EXISTS (SELECT 1 FROM users WHERE users.employee_id = employees.id) THEN 1 ELSE 0 END",
+        ];
     }
 
     /** @return Collection<int, array<string, mixed>> */

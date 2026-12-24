@@ -7,9 +7,7 @@ import { test } from 'node:test';
 const read = (rel: string) => readFileSync(join(import.meta.dirname, '../../resources/js', rel), 'utf8');
 
 const VIEW_WITH_SEARCH = [
-    'modules/employee/components/department-members-dialog.tsx',
-    'modules/employee/components/position-members-dialog.tsx',
-    'modules/employee/components/section-members-dialog.tsx',
+    'modules/employee/components/members-dialog.tsx',
     'modules/access/components/members-drawer.tsx',
     'modules/report/components/manage-schedules-dialog.tsx',
 ];

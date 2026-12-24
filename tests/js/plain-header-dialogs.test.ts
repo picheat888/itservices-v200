@@ -6,11 +6,7 @@ import { test } from 'node:test';
 
 const read = (rel: string) => readFileSync(join(import.meta.dirname, '../../resources/js', rel), 'utf8');
 
-const MEMBERS = [
-    'modules/employee/components/department-members-dialog.tsx',
-    'modules/employee/components/position-members-dialog.tsx',
-    'modules/employee/components/section-members-dialog.tsx',
-];
+const MEMBERS = ['modules/employee/components/members-dialog.tsx'];
 const WITH_FOOTER = [
     'modules/employee/components/resign-modal.tsx',
     'modules/stock/components/movement-drawer.tsx',

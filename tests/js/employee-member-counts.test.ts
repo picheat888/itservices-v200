@@ -44,12 +44,10 @@ test('one active member reads in the singular', () => {
 });
 
 test('a members list that fails to load says so instead of looking empty', () => {
-    for (const name of ['department', 'position', 'section']) {
-        const dialog = read(`modules/employee/components/${name}-members-dialog.tsx`);
-        assert.match(dialog, /const failed = membersQuery\.isError && !membersQuery\.data;/, name);
-        assert.match(dialog, /loading=\{isLoading \|\| failed\}/, name);
-        assert.match(dialog, /\{failed \? \(\s*<LoadFailedPanel onRetry=\{\(\) => membersQuery\.refetch\(\)\} \/>\s*\) : \(\s*<DataTable/, name);
-    }
+    const dialog = read('modules/employee/components/members-dialog.tsx');
+    assert.match(dialog, /const failed = membersQuery\.isError && !membersQuery\.data;/);
+    assert.match(dialog, /loading=\{isLoading \|\| failed\}/);
+    assert.match(dialog, /\{failed \? \(\s*<LoadFailedPanel onRetry=\{\(\) => membersQuery\.refetch\(\)\} \/>\s*\) : \(\s*<DataTable/);
 });
 
 test('without position_special the position form does not send the special flag', () => {
@@ -74,15 +72,17 @@ test('the three tables show the active count, never the total', () => {
     assert.doesNotMatch(page, /active_count \?\? d\.count/);
     const sections = read('modules/employee/components/sections-tab.tsx');
     assert.match(sections, /fmtN\(s\.active_employees_count \?\? 0\)/);
-    assert.match(sections, /\(b\.active_employees_count \?\? 0\) - \(a\.active_employees_count \?\? 0\)/);
+    assert.match(sections, /members: \(s\) => s\.active_employees_count \?\? 0/);
 });
 
-test('the three members dialogs count active staff and keep the server order', () => {
+test('the three members dialogs count active staff and keep the server order until a header is picked', () => {
     for (const name of ['department', 'position', 'section']) {
         const dialog = read(`modules/employee/components/${name}-members-dialog.tsx`);
-        assert.match(dialog, /<MemberCount[\s\S]*?rowActive=\{view\?\.active_employees_count\}/, name);
-        assert.match(dialog, /rows=\{members\}/, name);
+        assert.match(dialog, /<MembersDialog[\s\S]*?rowActive=\{view\?\.active_employees_count\}/, name);
     }
+    const shared = read('modules/employee/components/members-dialog.tsx');
+    assert.match(shared, /useRowSort\(members, \{/);
+    assert.match(shared, /rows=\{sorted\.rows\}/);
 });
 
 test('the three cannot-delete notices put the counts on their own line', () => {

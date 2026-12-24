@@ -83,12 +83,7 @@ test('every dialog frame is 384, 560, 768 or 1100 wide', () => {
 });
 
 test('768 dialogs use the shared medium class instead of their own width', () => {
-    const MEDIUM = [
-        'modules/employee/components/department-members-dialog.tsx',
-        'modules/employee/components/position-members-dialog.tsx',
-        'modules/employee/components/section-members-dialog.tsx',
-        'shared/components/attachment-preview.tsx',
-    ];
+    const MEDIUM = ['modules/employee/components/members-dialog.tsx', 'shared/components/attachment-preview.tsx'];
     for (const rel of MEDIUM) {
         const tags = openTags(read(rel), ['DialogContent']);
         assert.ok(

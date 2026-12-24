@@ -7,17 +7,28 @@ import { DateTimeCell } from '@/shared/components/date-time-cell';
 import { EmptyPane } from '@/shared/components/empty-pane';
 import { ModelPhoto } from '@/shared/components/model-photo';
 import { StatusBadge } from '@/shared/components/status-badge';
+import { useDateColumnWidth } from '@/shared/hooks/use-date-column-width';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { useRowSort } from '@/shared/hooks/use-row-sort';
 import { localPair } from '@/shared/lib/local-name';
-import { isOnBehalfRequest, REQUEST_ONBOARDING_BADGE, REQUEST_STATUS_META, REQUEST_TYPE_META, requestTitle } from '@/shared/lib/request-meta';
+import {
+    isOnBehalfRequest,
+    REQUEST_ONBOARDING_BADGE,
+    REQUEST_STATUS_META,
+    REQUEST_STATUSES,
+    REQUEST_TYPE_META,
+    requestTitle,
+} from '@/shared/lib/request-meta';
 import { cn } from '@/shared/lib/utils';
-import type { EmployeeAccess, EmployeeAccessRow } from '@/shared/types';
+import type { EmployeeAccess, EmployeeAccessRow, TicketStatus } from '@/shared/types';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { useUiStore } from '@/stores/ui';
 import { Check, Copy, Folder, Globe, Laptop, Mail, Package, Tag, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { EmployeeHeldAsset, EmployeeRequestedTicket, EmployeeServiceRequest } from '../api/employeeApi';
 import { HELD_STATUS_META } from '../lib/held-assets';
+
+const TICKET_STATUSES: TicketStatus[] = ['open', 'in_progress', 'completed', 'canceled'];
 
 /** Title and hint a pane shows when its list is empty; the caller owns the words. */
 export interface PaneEmpty {
@@ -219,6 +230,13 @@ export function AccessPane({ access, loading, empty }: { access: EmployeeAccess 
 export function AssetsPane({ assets, lang, loading, empty }: { assets: EmployeeHeldAsset[]; lang: string; loading?: boolean; empty: PaneEmpty }) {
     const t = useT();
     const fmt = useDateFormat();
+    const dateWidth = useDateColumnWidth();
+    const sorted = useRowSort(assets, {
+        device: (a) => a.model ?? a.asset_code,
+        tag: (a) => a.tag,
+        serial: (a) => a.serial ?? a.asset_code,
+        received: (a) => a.owned_since,
+    });
     // Empty only once this person's list has arrived; until then the table shows loading rows
     if (assets.length === 0 && !loading) {
         return <EmptyPane kind="empty" title={empty.title} hint={empty.hint} />;
@@ -227,6 +245,9 @@ export function AssetsPane({ assets, lang, loading, empty }: { assets: EmployeeH
     const columns: Column<EmployeeHeldAsset>[] = [
         {
             key: 'device',
+            sortable: 'asc',
+            resizeMin: 140,
+            minWidth: '13rem',
             header: t('emp_v_col_device'),
             render: (a) => {
                 const meta = HELD_STATUS_META[a.status] ?? null;
@@ -258,6 +279,9 @@ export function AssetsPane({ assets, lang, loading, empty }: { assets: EmployeeH
         },
         {
             key: 'tag',
+            sortable: 'asc',
+            resizeMin: 100,
+            width: '160px',
             header: t('emp_v_col_tag'),
             render: (a) =>
                 a.tag ? (
@@ -271,11 +295,17 @@ export function AssetsPane({ assets, lang, loading, empty }: { assets: EmployeeH
         },
         {
             key: 'serial',
+            sortable: 'asc',
+            resizeMin: 100,
+            width: '160px',
             header: t('emp_v_col_serial'),
             render: (a) => <span className="text-foreground text-xs">{a.serial ?? a.asset_code}</span>,
         },
         {
             key: 'received',
+            sortable: 'desc',
+            resizeMin: 110,
+            width: `max(${dateWidth}, 110px)`,
             header: t('emp_v_col_received'),
             render: (a) => <span className="text-muted-foreground text-xs font-semibold">{fmt.date(a.owned_since)}</span>,
         },
@@ -284,7 +314,16 @@ export function AssetsPane({ assets, lang, loading, empty }: { assets: EmployeeH
     // Same compact rows as the Tickets tab, so both tabs read as one table style
     return (
         <div className="flex min-h-0 flex-1 flex-col [--row-py:0.375rem]">
-            <DataTable fillHeight rowHeight={48} columns={columns} rows={assets} rowKey={(a) => a.id} loading={loading} />
+            <DataTable
+                fillHeight
+                rowHeight={48}
+                columns={columns}
+                rows={sorted.rows}
+                sort={sorted.table}
+                resizeKey="employee-assets"
+                rowKey={(a) => a.id}
+                loading={loading}
+            />
         </div>
     );
 }
@@ -300,6 +339,13 @@ export function TicketsPane({
     empty: PaneEmpty;
 }) {
     const t = useT();
+    const dateWidth = useDateColumnWidth();
+    const sorted = useRowSort(tickets, {
+        requested: (tk) => tk.created_at,
+        subject: (tk) => tk.subject,
+        category: (tk) => t(`ticket_cat_${tk.category}`),
+        status: (tk) => TICKET_STATUSES.indexOf(tk.status),
+    });
     if (tickets.length === 0 && !loading) {
         return <EmptyPane kind="empty" title={empty.title} hint={empty.hint} />;
     }
@@ -307,15 +353,18 @@ export function TicketsPane({
     const columns: Column<Omit<EmployeeRequestedTicket, 'priority'>>[] = [
         {
             key: 'requested',
+            sortable: 'desc',
+            resizeMin: 110,
+            width: `max(${dateWidth}, 130px)`,
             header: t('ticket_request_at'),
-            className: 'w-[14%]',
             render: (tk) => <DateTimeCell value={tk.created_at} className="text-muted-foreground font-semibold" />,
         },
         {
             key: 'subject',
+            sortable: 'asc',
+            resizeMin: 140,
+            minWidth: '14rem',
             header: t('ticket_subject'),
-            // max-w-0 keeps the truncated text from stretching the column past its 50% share
-            className: 'w-[50%] max-w-0',
             // Two-line cell: subject on top, ticket number underneath.
             render: (tk) => (
                 <div className="min-w-0">
@@ -326,8 +375,10 @@ export function TicketsPane({
         },
         {
             key: 'category',
+            sortable: 'asc',
+            resizeMin: 110,
+            width: '140px',
             header: t('ticket_category'),
-            className: 'w-[16%]',
             render: (tk) => (
                 <span className="text-muted-foreground inline-flex items-center gap-1.5 text-xs whitespace-nowrap">
                     <TicketCategoryIcon category={tk.category} className="h-3.5 w-3.5" />
@@ -337,8 +388,10 @@ export function TicketsPane({
         },
         {
             key: 'status',
+            sortable: 'asc',
+            resizeMin: 120,
+            width: '160px',
             header: t('status'),
-            className: 'w-[20%]',
             render: (tk) => <TicketStatusBadge status={tk.status} t={t} />,
         },
     ];
@@ -346,7 +399,16 @@ export function TicketsPane({
     // fillHeight fits rows-per-page to the pane so the tab never scrolls; extra tickets go to the pager
     return (
         <div className="flex min-h-0 flex-1 flex-col [--row-py:0.375rem]">
-            <DataTable fillHeight rowHeight={44} columns={columns} rows={tickets} rowKey={(tk) => tk.id} loading={loading} />
+            <DataTable
+                fillHeight
+                rowHeight={44}
+                columns={columns}
+                rows={sorted.rows}
+                sort={sorted.table}
+                resizeKey="employee-tickets"
+                rowKey={(tk) => tk.id}
+                loading={loading}
+            />
         </div>
     );
 }
@@ -355,6 +417,13 @@ export function TicketsPane({
 export function RequestsPane({ requests, loading, empty }: { requests: EmployeeServiceRequest[]; loading?: boolean; empty: PaneEmpty }) {
     const t = useT();
     const lang = useUiStore((s) => s.lang);
+    const dateWidth = useDateColumnWidth();
+    const sorted = useRowSort(requests, {
+        submitted: (r) => r.created_at,
+        title: (r) => requestTitle(r, t, lang),
+        type: (r) => t(REQUEST_TYPE_META[r.type].labelKey),
+        status: (r) => REQUEST_STATUSES.indexOf(r.status),
+    });
     if (requests.length === 0 && !loading) {
         return <EmptyPane kind="empty" title={empty.title} hint={empty.hint} />;
     }
@@ -362,14 +431,17 @@ export function RequestsPane({ requests, loading, empty }: { requests: EmployeeS
     const columns: Column<EmployeeServiceRequest>[] = [
         {
             key: 'submitted',
+            sortable: 'desc',
+            resizeMin: 110,
+            width: `max(${dateWidth}, 130px)`,
             header: t('req_col_submitted'),
-            className: 'w-[14%]',
             render: (r) => <DateTimeCell value={r.created_at} className="text-muted-foreground font-semibold" />,
         },
         {
             key: 'title',
-            // max-w-0 keeps the truncating cell inside its share of the table (see TicketsPane).
-            className: 'w-[50%] max-w-0',
+            sortable: 'asc',
+            resizeMin: 140,
+            minWidth: '14rem',
             header: t('req_col_title'),
             // The service name is in the reader's language; the reference below is what both sides quote
             render: (r) => (
@@ -388,8 +460,10 @@ export function RequestsPane({ requests, loading, empty }: { requests: EmployeeS
         },
         {
             key: 'type',
+            sortable: 'asc',
+            resizeMin: 110,
+            width: '160px',
             header: t('req_col_type'),
-            className: 'w-[16%]',
             render: (r) => {
                 const meta = REQUEST_TYPE_META[r.type];
                 const Icon = meta.icon;
@@ -403,8 +477,10 @@ export function RequestsPane({ requests, loading, empty }: { requests: EmployeeS
         },
         {
             key: 'status',
+            sortable: 'asc',
+            resizeMin: 120,
+            width: '160px',
             header: t('req_col_status'),
-            className: 'w-[20%]',
             render: (r) => <StatusBadge tone={REQUEST_STATUS_META[r.status].tone}>{t(REQUEST_STATUS_META[r.status].labelKey)}</StatusBadge>,
         },
     ];
@@ -412,7 +488,16 @@ export function RequestsPane({ requests, loading, empty }: { requests: EmployeeS
     // Same sizing as the Tickets tab so the two read as one table style.
     return (
         <div className="flex min-h-0 flex-1 flex-col [--row-py:0.375rem]">
-            <DataTable fillHeight rowHeight={44} columns={columns} rows={requests} rowKey={(r) => r.id} loading={loading} />
+            <DataTable
+                fillHeight
+                rowHeight={44}
+                columns={columns}
+                rows={sorted.rows}
+                sort={sorted.table}
+                resizeKey="employee-requests"
+                rowKey={(r) => r.id}
+                loading={loading}
+            />
         </div>
     );
 }

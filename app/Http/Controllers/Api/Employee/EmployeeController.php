@@ -48,7 +48,7 @@ class EmployeeController extends Controller
         return $this->service->withStoredPhoto($data, $request->hasFile('photo') ? $request->file('photo') : null, $oldPath);
     }
 
-    /** Directory page: search (name, code, email, username), department and status filters. */
+    /** Directory page: search (name, code, email, username), sort, department and status filters. */
     public function index(Request $request): JsonResponse
     {
         $this->guard->canView($request->user())->authorize();
@@ -57,6 +57,7 @@ class EmployeeController extends Controller
             'search' => $request->query('search'),
             'department_id' => $request->filled('department_id') ? (int) $request->query('department_id') : null,
             'status' => $request->query('status'),
+            'sort' => $request->query('sort'),
             'per_page' => PerPage::from($request),
         ]);
 

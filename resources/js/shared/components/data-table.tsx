@@ -18,6 +18,8 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 export interface Column<T> {
     key: string;
     header: React.ReactNode;
+    /** The header's name in words, for a resizable column whose `header` is more than text. */
+    label?: string;
     render?: (row: T) => React.ReactNode;
     /**
      * Classes for every cell of the column. In a table with column widths a cell wraps text too long
@@ -441,7 +443,7 @@ export function DataTable<T>({
                                     )}
                                     {resizeKey && c.resizeMin && (
                                         <ResizeGrip
-                                            label={typeof c.header === 'string' ? c.header : c.key}
+                                            label={typeof c.header === 'string' ? c.header : (c.label ?? c.key)}
                                             min={c.resizeMin}
                                             width={widths[c.key]}
                                             last={index === columns.length - 1}

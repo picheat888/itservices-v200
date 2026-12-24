@@ -227,7 +227,7 @@ export const employeeApi = {
     requests: (id: number) => http.get<ApiEnvelope<EmployeeServiceRequest[]>>(`/employees/${id}/requests`).then((r) => r.data.data),
     summary: (period: OverviewPeriod) =>
         http.get<EmployeeSummary>('/employees/summary', { params: overviewPeriodParams(period) }).then((r) => r.data),
-    listDirectory: (params: { page: number; per_page: number; search?: string; department_id?: string; status?: string }) =>
+    listDirectory: (params: { page: number; per_page: number; search?: string; department_id?: string; status?: string; sort?: string }) =>
         http.get<EmployeePageResponse>('/employees', { params }).then((r) => r.data),
     /**
      * Creates the employee and returns it together with what became of the day-one

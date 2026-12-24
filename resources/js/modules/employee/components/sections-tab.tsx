@@ -10,13 +10,15 @@ import { useListParams } from '@/shared/hooks/use-list-params';
 import { useNewRows } from '@/shared/hooks/use-new-rows';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
+import { useTableSort } from '@/shared/hooks/use-table-sort';
 import { localName, localPair } from '@/shared/lib/local-name';
+import { sortRows } from '@/shared/lib/table-sort';
 import { cn } from '@/shared/lib/utils';
 import type { Section } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { useConfirm } from '@/shared/ui/confirm-dialog';
 import { useUiStore } from '@/stores/ui';
-import { ArrowUpDown, Building2, Plus, SquarePen, Trash2, Users } from 'lucide-react';
+import { Building2, Plus, SquarePen, Trash2, Users } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { useDepartments } from '../hooks/use-departments';
 import { useSectionMutations, useSections } from '../hooks/use-sections';
@@ -24,11 +26,7 @@ import { blockedMembersLine, memberWords } from '../lib/member-counts';
 import { SectionMembersDialog } from './section-members-dialog';
 import { SectionModal } from './section-modal';
 
-const SORT_KEYS = ['dept', 'name', 'members', 'code'] as const;
-type SortKey = (typeof SORT_KEYS)[number];
-const DEFAULT_SORT: SortKey = 'dept';
-const SORT_LABEL = { dept: 'department', name: 'order_name', members: 'section_members', code: 'section_code' } as const;
-const isSortKey = (v: string): v is SortKey => (SORT_KEYS as readonly string[]).includes(v);
+const SORT_KEYS = ['code', 'name', 'department', 'members'];
 
 // Icon-only row action buttons
 const ICON_BTN =
@@ -52,14 +50,11 @@ export function SectionsTab({ canAdd, canEdit, canDelete }: { canAdd: boolean; c
     const list = useListParams();
     const deptParam = list.get('dept');
     const deptFilter = departments.length === 0 || departments.some((d) => String(d.id) === deptParam) ? deptParam : '';
-    const sortParam = list.get('sort');
-    const sort: SortKey = isSortKey(sortParam) ? sortParam : DEFAULT_SORT;
+    const sort = useTableSort(list, SORT_KEYS, null);
     const setDeptFilter = (value: string) => list.setFilter('dept', value);
-    const setSort = (value: SortKey) => list.setFilter('sort', value === DEFAULT_SORT ? '' : value);
-    const activeFilterCount = (deptFilter ? 1 : 0) + (sort !== DEFAULT_SORT ? 1 : 0);
+    const activeFilterCount = deptFilter ? 1 : 0;
     const deptFieldId = useId();
-    const sortFieldId = useId();
-    const clearFilters = () => list.setParams({ dept: null, sort: null, page: null });
+    const clearFilters = () => list.setParams({ dept: null, page: null });
     // A section the user just added stays on top for a minute, whatever the department filter
     const newSections = useNewRows({ scope: 'sections', rows: sections, rowKey: (s) => s.id, view: list.view('dept', 'sort') });
     const [membersOf, setMembersOf] = useState<Section | null>(null);
@@ -81,18 +76,19 @@ export function SectionsTab({ canAdd, canEdit, canDelete }: { canAdd: boolean; c
         [departments, lang, t],
     );
 
-    // Filter by department, then order ('dept' keeps the API order)
-    const view = useMemo(() => {
-        const rows = deptFilter ? sections.filter((s) => String(s.department_id) === deptFilter) : sections;
-        if (sort === 'code') return [...rows].sort((a, b) => a.code.localeCompare(b.code));
-        if (sort === 'name') return [...rows].sort((a, b) => sectionLabel(a).localeCompare(sectionLabel(b)));
-        if (sort === 'members')
-            return [...rows].sort(
-                (a, b) => (b.active_employees_count ?? 0) - (a.active_employees_count ?? 0) || sectionLabel(a).localeCompare(sectionLabel(b)),
-            );
-        return rows;
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [sections, deptFilter, sort, lang]);
+    // Filter by department, then the picked column; with none picked the API order stays (department, then name)
+    const inDepartment = deptFilter ? sections.filter((s) => String(s.department_id) === deptFilter) : sections;
+    const view = sortRows(
+        inDepartment,
+        sort.table.value,
+        {
+            code: (s) => s.code,
+            name: (s) => sectionLabel(s),
+            department: (s) => deptLabel(s),
+            members: (s) => s.active_employees_count ?? 0,
+        },
+        lang,
+    );
 
     // Only an empty section can be deleted; otherwise a notice
     const handleDelete = (s: Section) => {
@@ -123,6 +119,9 @@ export function SectionsTab({ canAdd, canEdit, canDelete }: { canAdd: boolean; c
     const columns: Column<Section>[] = [
         {
             key: 'code',
+            sortable: 'asc',
+            resizeMin: 110,
+            width: '150px',
             header: t('section_code'),
             render: (s) => (
                 <div className="flex flex-col items-start gap-0.5">
@@ -131,10 +130,27 @@ export function SectionsTab({ canAdd, canEdit, canDelete }: { canAdd: boolean; c
                 </div>
             ),
         },
-        { key: 'name', header: t('section'), render: (s) => <span className="font-medium">{localName(s, lang)}</span> },
-        { key: 'department', header: t('department'), render: (s) => <span className="text-muted-foreground">{deptLabel(s) ?? '—'}</span> },
+        {
+            key: 'name',
+            sortable: 'asc',
+            resizeMin: 140,
+            minWidth: '14rem',
+            header: t('section'),
+            render: (s) => <span className="font-medium">{localName(s, lang)}</span>,
+        },
+        {
+            key: 'department',
+            sortable: 'asc',
+            resizeMin: 120,
+            width: '260px',
+            header: t('department'),
+            render: (s) => <span className="text-muted-foreground">{deptLabel(s) ?? '—'}</span>,
+        },
         {
             key: 'members',
+            sortable: 'desc',
+            resizeMin: 96,
+            width: '130px',
             header: t('section_members'),
             align: 'right',
             render: (s) => (
@@ -146,6 +162,7 @@ export function SectionsTab({ canAdd, canEdit, canDelete }: { canAdd: boolean; c
         },
         {
             key: 'actions',
+            width: '120px',
             header: t('actions'),
             align: 'right',
             render: (s) =>
@@ -187,6 +204,8 @@ export function SectionsTab({ canAdd, canEdit, canDelete }: { canAdd: boolean; c
             <DataTable
                 columns={columns}
                 rows={view}
+                sort={sort.table}
+                resizeKey="sections"
                 pinned={newSections.pinned}
                 rowKey={(s) => s.id}
                 rowClassName={(s) => (newSections.isNew(s) ? NEW_ROW_CLASS : undefined)}
@@ -208,43 +227,22 @@ export function SectionsTab({ canAdd, canEdit, canDelete }: { canAdd: boolean; c
                 paging={list.table.paging}
                 filters={
                     <>
-                        <FilterPopover count={activeFilterCount} width={460} onClear={clearFilters} resultCount={view.length}>
+                        <FilterPopover count={activeFilterCount} onClear={clearFilters} resultCount={view.length}>
                             {() => (
-                                <div className="grid grid-cols-2 gap-3">
-                                    <div>
-                                        <label
-                                            htmlFor={deptFieldId}
-                                            className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium"
-                                        >
-                                            <Building2 className="h-3.5 w-3.5" />
-                                            {t('department')}
-                                        </label>
-                                        <SearchableSelect
-                                            id={deptFieldId}
-                                            refresh={refreshDepartments}
-                                            active={deptFilter !== ''}
-                                            value={deptFilter}
-                                            onChange={setDeptFilter}
-                                            options={deptOptions}
-                                            placeholder={t('all_departments')}
-                                        />
-                                    </div>
-                                    <div>
-                                        <label
-                                            htmlFor={sortFieldId}
-                                            className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium"
-                                        >
-                                            <ArrowUpDown className="h-3.5 w-3.5" />
-                                            {t('order_by')}
-                                        </label>
-                                        <SearchableSelect
-                                            id={sortFieldId}
-                                            active={sort !== DEFAULT_SORT}
-                                            value={sort}
-                                            onChange={(v) => setSort(v as SortKey)}
-                                            options={SORT_KEYS.map((key) => ({ value: key, label: t(SORT_LABEL[key]), search: t(SORT_LABEL[key]) }))}
-                                        />
-                                    </div>
+                                <div>
+                                    <label htmlFor={deptFieldId} className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium">
+                                        <Building2 className="h-3.5 w-3.5" />
+                                        {t('department')}
+                                    </label>
+                                    <SearchableSelect
+                                        id={deptFieldId}
+                                        refresh={refreshDepartments}
+                                        active={deptFilter !== ''}
+                                        value={deptFilter}
+                                        onChange={setDeptFilter}
+                                        options={deptOptions}
+                                        placeholder={t('all_departments')}
+                                    />
                                 </div>
                             )}
                         </FilterPopover>

@@ -46,11 +46,9 @@ test('the positions, departments and sections tables load with a skeleton and sa
 test('member counts in the three member dialogs go through fmtN', () => {
     assert.match(read('components/member-count.tsx'), /fmtN\(counts\.active\)/);
     assert.match(read('components/member-count.tsx'), /fmtN\(counts\.left\)/);
-    for (const name of ['department', 'position', 'section']) {
-        const dialog = read(`components/${name}-members-dialog.tsx`);
-        assert.match(dialog, /<MemberCount/, name);
-        assert.doesNotMatch(dialog, /members\.length\}/, name);
-    }
+    const dialog = read('components/members-dialog.tsx');
+    assert.match(dialog, /<MemberCount/);
+    assert.doesNotMatch(dialog, /members\.length\}/);
 });
 
 test('the create-login warning asks the server about this employee each time the dialog opens', () => {

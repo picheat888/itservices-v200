@@ -3,6 +3,7 @@ import { SIDEBAR_BADGES_KEY } from '@/shared/hooks/use-sidebar-badges';
 import { FRESH_MS, FRESH_VIEW } from '@/shared/lib/freshness';
 import { ME_KEY } from '@/shared/lib/query-client';
 import { dropNew, markNew } from '@/stores/new-rows';
+import { useUiStore } from '@/stores/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { employeeApi, type EmployeePayload, type UpdateCredentialsPayload } from '../api/employeeApi';
@@ -124,10 +125,18 @@ export function useMyOrgChart(enabled = true) {
     return useQuery({ queryKey: ['org-chart', 'mine'], queryFn: employeeApi.myOrgChart, enabled, ...FRESH_VIEW });
 }
 
-/** Paginated directory query — search and department filter are server-side. */
-export const useEmployeeDirectory = (params: { page: number; per_page: number; search: string; department_id: string; status: string }) =>
-    useQuery({
-        queryKey: ['employees-directory', params],
+/** Paginated directory query — search, filters and sort are server-side; names sort in the reader's language. */
+export function useEmployeeDirectory(params: {
+    page: number;
+    per_page: number;
+    search: string;
+    department_id: string;
+    status: string;
+    sort?: string;
+}) {
+    const lang = useUiStore((s) => s.lang);
+    return useQuery({
+        queryKey: ['employees-directory', params, lang],
         queryFn: () =>
             employeeApi.listDirectory({
                 page: params.page,
@@ -135,10 +144,12 @@ export const useEmployeeDirectory = (params: { page: number; per_page: number; s
                 search: params.search || undefined,
                 department_id: params.department_id !== 'all' ? params.department_id : undefined,
                 status: params.status !== 'all' ? params.status : undefined,
+                sort: params.sort,
             }),
         placeholderData: (prev) => prev,
         ...FRESH_VIEW,
     });
+}
 
 export function useEmployeeMutations() {
     const qc = useQueryClient();

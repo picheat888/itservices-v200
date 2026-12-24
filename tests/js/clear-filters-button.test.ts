@@ -21,7 +21,7 @@ test('clearing resets every filter of the list and returns to page 1', () => {
     const clears = (path: string, keys: string[]) =>
         assert.ok(read(path).includes(`list.setParams({ ${[...keys, 'page'].map((k) => `${k}: null`).join(', ')} })`), path);
     clears('modules/employee/pages/index.tsx', ['dept', 'status']);
-    clears('modules/employee/components/sections-tab.tsx', ['dept', 'sort']);
+    clears('modules/employee/components/sections-tab.tsx', ['dept']);
     clears('modules/request/pages/index.tsx', ['status', 'type', 'filed_days', 'filed_from', 'filed_to']);
     clears('modules/access/pages/index.tsx', ['license', 'brand']);
 });
@@ -36,11 +36,11 @@ test('the other lists use the shared button with their own condition and clear f
     uses('modules/permission/components/login-log-tab.tsx', 'hasFilter', 'clearFilters');
 });
 
-test('the sections tab keeps its department and sort fields inside the Filters popover', () => {
+test('the sections tab keeps its department field inside the Filters popover', () => {
     const tab = read('modules/employee/components/sections-tab.tsx');
     const popover = tab.slice(tab.indexOf('<FilterPopover '), tab.indexOf('</FilterPopover>'));
-    assert.equal(tab.match(/<SearchableSelect\n/g)?.length, 2);
-    assert.equal(popover.match(/<SearchableSelect\n/g)?.length, 2);
+    assert.equal(tab.match(/<SearchableSelect\n/g)?.length, 1);
+    assert.equal(popover.match(/<SearchableSelect\n/g)?.length, 1);
 });
 
 test('the stock movements and requests tabs keep their filter inside the Filters popover', () => {
