@@ -38,3 +38,14 @@ test('the reset button needs the resizeKey prop and sits in the first header onl
     assert.equal(table.match(/<ResetWidthsButton/g)?.length, 1);
     assert.match(table, /data-column=\{resizeKey \? c\.key : undefined\}/);
 });
+
+test('a finger can drag the grip, and a quick release does not swallow the next tap', () => {
+    const cell = read('components/table-head-cell.tsx');
+    assert.doesNotMatch(cell, /pointer:coarse\)\]:hidden/);
+    assert.match(cell, /addEventListener\('touchstart', holdGestures, \{ passive: false \}\)/);
+});
+
+test('the line down the table is for touch and pen drags only, and covers the count sheet rows too', () => {
+    assert.match(read('components/table-head-cell.tsx'), /pointerType !== 'mouse'\) setTouchDragging\(true\)/);
+    assert.match(read('components/sortable-scroll-table.tsx'), /data-resize-area/);
+});

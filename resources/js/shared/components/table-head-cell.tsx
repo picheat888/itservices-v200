@@ -5,7 +5,8 @@ import { clampWidth, MAX_COLUMN_WIDTH } from '@/shared/lib/column-widths';
 import type { SortDir } from '@/shared/lib/table-sort';
 import { cn } from '@/shared/lib/utils';
 import { RotateCcw } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 /** Two triangles; the one matching the current order is solid, the other faint. */
 function SortIcon({ dir }: { dir: SortDir | undefined }) {
@@ -80,8 +81,12 @@ export function ResetWidthsButton({ active, onReset, overTickAll }: ResetWidthsB
             aria-label={t('table_reset_widths')}
             title={t('table_reset_widths')}
             className={cn(
-                'reset-widths text-brand-ink focus-visible:outline-ring absolute grid place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2',
-                overTickAll ? 'inset-0 m-auto h-7 w-7 cursor-pointer rounded-md' : 'top-0 left-0 z-[2] h-6.5 w-6.5 rounded-br-xl',
+                'reset-widths text-brand-ink focus-visible:outline-ring grid place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2',
+                // Touch screens: a tap area of at least 40px, reaching past the button
+                'absolute after:absolute',
+                overTickAll
+                    ? 'inset-0 m-auto h-7 w-7 cursor-pointer rounded-md [@media(pointer:coarse)]:after:-inset-1.5'
+                    : 'top-0 left-0 z-[2] h-6.5 w-6.5 rounded-br-xl after:top-0 after:left-0 [@media(pointer:coarse)]:after:h-11 [@media(pointer:coarse)]:after:w-10',
             )}
         >
             <RotateCcw className={overTickAll ? 'h-4 w-4' : 'h-3.5 w-3.5'} aria-hidden />
@@ -100,6 +105,20 @@ interface ResizeGripProps {
     onDone: () => void;
 }
 
+/** The part of the grip's table that is on screen, inside every box that clips it. */
+function visibleTable(grip: HTMLElement) {
+    const table = grip.closest<HTMLElement>('[data-resize-area]') ?? grip.closest('table')!;
+    let { left, right, bottom } = table.getBoundingClientRect();
+    for (let box = table.parentElement; box && box !== document.body; box = box.parentElement) {
+        if (getComputedStyle(box).overflow === 'visible') continue;
+        const edge = box.getBoundingClientRect();
+        left = Math.max(left, edge.left);
+        right = Math.min(right, edge.right);
+        bottom = Math.min(bottom, edge.bottom);
+    }
+    return { left, right, bottom };
+}
+
 const KEY_STEP: Record<string, number> = { ArrowLeft: -16, ArrowRight: 16 };
 
 export function ResizeGrip({ label, min, width, last, onResize, onDone }: ResizeGripProps) {
@@ -113,12 +132,35 @@ export function ResizeGrip({ label, min, width, last, onResize, onDone }: Resize
     const announceWidth = () => gripRef.current?.setAttribute('aria-valuenow', String(cellWidth(gripRef.current)));
     useEffect(announceWidth);
 
+    // A quick release would count as a fling, and the browser would drop the next tap
+    useEffect(() => {
+        const grip = gripRef.current!;
+        const holdGestures = (e: TouchEvent) => e.preventDefault();
+        grip.addEventListener('touchstart', holdGestures, { passive: false });
+        return () => grip.removeEventListener('touchstart', holdGestures);
+    }, []);
+
+    // A finger covers the grip, so a line down the whole table shows the edge it drags
+    const [touchDragging, setTouchDragging] = useState(false);
+    const lineRef = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const line = lineRef.current;
+        const grip = gripRef.current;
+        if (!touchDragging || !line || !grip) return;
+        const { top, right } = grip.closest('th')!.getBoundingClientRect();
+        const table = visibleTable(grip);
+        line.style.left = `${right - 2}px`;
+        line.style.top = `${top}px`;
+        line.style.height = `${Math.max(0, table.bottom - top)}px`;
+        line.hidden = right < table.left || right > table.right + 1;
+    });
+
     const startDrag = (e: React.PointerEvent<HTMLSpanElement>) => {
         if (e.button !== 0) return;
         e.preventDefault();
         stopDrag.current?.();
         const grip = e.currentTarget;
-        const { clientX: startX, pointerId } = e;
+        const { clientX: startX, pointerId, pointerType } = e;
         const startWidth = cellWidth(grip);
         let moved = false;
         let frame = 0;
@@ -127,6 +169,7 @@ export function ResizeGrip({ label, min, width, last, onResize, onDone }: Resize
         const move = (ev: PointerEvent) => {
             const distance = ev.clientX - startX;
             if (!moved && Math.abs(distance) < 3) return;
+            if (!moved && pointerType !== 'mouse') setTouchDragging(true);
             moved = true;
             cancelAnimationFrame(frame);
             frame = requestAnimationFrame(() => onResize(clampWidth(startWidth + distance, min)));
@@ -154,6 +197,7 @@ export function ResizeGrip({ label, min, width, last, onResize, onDone }: Resize
             window.removeEventListener('keydown', cancelOnEscape, true);
             if (grip.hasPointerCapture(pointerId)) grip.releasePointerCapture(pointerId);
             stopDrag.current = null;
+            setTouchDragging(false);
         };
         grip.addEventListener('pointermove', move);
         grip.addEventListener('pointerup', end);
@@ -174,7 +218,7 @@ export function ResizeGrip({ label, min, width, last, onResize, onDone }: Resize
         onDone();
     };
 
-    return (
+    const grip = (
         <span
             ref={gripRef}
             role="separator"
@@ -188,11 +232,20 @@ export function ResizeGrip({ label, min, width, last, onResize, onDone }: Resize
             onPointerDown={startDrag}
             onDoubleClick={reset}
             onKeyDown={stepWidth}
-            // Touch screens have no grip: they scroll the table sideways instead
             className={cn(
-                'after:bg-border hover:after:bg-brand focus-visible:after:bg-brand active:after:bg-brand absolute inset-y-0 z-[1] w-6 cursor-col-resize touch-none outline-none select-none after:absolute after:inset-y-1.5 after:w-0.5 after:rounded-full hover:after:inset-y-0 focus-visible:after:inset-y-0 active:after:inset-y-0 [@media(pointer:coarse)]:hidden',
+                'after:bg-border hover:after:bg-brand focus-visible:after:bg-brand active:after:bg-brand absolute inset-y-0 z-[1] w-6 cursor-col-resize touch-none outline-none select-none after:absolute after:inset-y-1.5 after:w-0.5 after:rounded-full hover:after:inset-y-0 focus-visible:after:inset-y-0 active:after:inset-y-0',
                 last ? 'right-0 after:right-0' : '-right-3 after:right-3',
             )}
         />
+    );
+    return (
+        <>
+            {grip}
+            {touchDragging &&
+                createPortal(
+                    <div ref={lineRef} data-resize-line aria-hidden className="bg-brand pointer-events-none fixed z-[60] w-0.5" />,
+                    document.body,
+                )}
+        </>
     );
 }

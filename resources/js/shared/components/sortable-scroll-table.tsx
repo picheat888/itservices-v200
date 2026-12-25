@@ -66,7 +66,11 @@ export function SortableScrollTable({ columns: givenColumns, sort, resizeKey, cl
     );
 
     return (
-        <div className={cn('flex min-h-0 flex-col overflow-hidden', className)} style={{ '--table-min': tableMin } as React.CSSProperties}>
+        <div
+            data-resize-area
+            className={cn('flex min-h-0 flex-col overflow-hidden', className)}
+            style={{ '--table-min': tableMin } as React.CSSProperties}
+        >
             {/* The header strip reserves the same scrollbar gutter as the rows, so the columns line up */}
             <div ref={headRef} onScroll={follow(rowsRef)} className={cn('shrink-0 overflow-hidden [scrollbar-gutter:stable]', TABLE_HEAD)}>
                 {/* Only its buttons are read out; the rows' own table below has the column headers */}
