@@ -80,7 +80,6 @@ export const common: Dict = {
     section: 'หน่วยงาน',
     add_section: 'เพิ่มหน่วยงาน',
     edit_section: 'แก้ไขหน่วยงาน',
-    order_by: 'เรียงตาม',
     order_name: 'ชื่อ',
     sub_org_chart: 'ผังองค์กร',
     loading: 'กำลังโหลด…',

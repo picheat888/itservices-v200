@@ -1,6 +1,7 @@
-// Role Groups tab: the groups as a table (search, role filter, sort), the default group for new employees, and the group dialog.
+// Role Groups tab: the groups as a table (search, role filter, header sort), the default group for new employees, and the group dialog.
 import { useT } from '@/lang';
 import { useAuth } from '@/modules/auth';
+import { ClearFiltersButton } from '@/shared/components/clear-filters-button';
 import { DataTable, type Column } from '@/shared/components/data-table';
 import { FilterPopover } from '@/shared/components/filter-popover';
 import { InfoHint } from '@/shared/components/info-hint';
@@ -17,11 +18,14 @@ import { usePageDialogs } from '@/shared/hooks/use-page-dialogs';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
 import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
+import { useTableSort } from '@/shared/hooks/use-table-sort';
+import { sortRows, type SortValues } from '@/shared/lib/table-sort';
 import { cn, toRecordId } from '@/shared/lib/utils';
 import { SUPER_ROLE } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
-import { ArrowUpDown, Plus, Shield, ShieldCheck, Users } from 'lucide-react';
+import { useUiStore } from '@/stores/ui';
+import { Plus, Shield, ShieldCheck, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { GroupRole } from '../api/permissionApi';
 import { useDeleteGroup } from '../hooks/use-delete-group';
@@ -33,9 +37,13 @@ import { GroupRoleDialog } from './group-role-dialog';
 import { GroupRowMenu } from './group-row-menu';
 import { RoleBar } from './role-bar';
 
-const SORTS = ['default_first', 'name_asc', 'name_desc', 'members_desc', 'members_asc'] as const;
-type Sort = (typeof SORTS)[number];
-const isSort = (v: string): v is Sort => (SORTS as readonly string[]).includes(v);
+/** What each column sorts the groups by (?sort=); without one the default group leads, then names. */
+const SORT_VALUES: SortValues<GroupRole> = {
+    name: (g) => g.name,
+    role: (g) => g.role_label,
+    members: (g) => g.member_count,
+};
+const SORT_KEYS = Object.keys(SORT_VALUES);
 const ALL = '__all__';
 const NONE = '__none__';
 // Focus after an alert whose opener is gone: the default-group picker
@@ -46,6 +54,7 @@ type DefaultStep = { to: number | null; step: 'confirm' | 'saving' | 'done'; err
 export function GroupRolesTab() {
     const t = useT();
     const fmtN = useNumberFormat();
+    const lang = useUiStore((s) => s.lang);
     const { user, isSuper } = useAuth();
     const groupsQuery = useGroupRoles();
     const { data, isLoading, isFetching, isError, refetch } = groupsQuery;
@@ -79,8 +88,7 @@ export function GroupRolesTab() {
 
     // List state in the URL: ?search, ?role, ?sort, ?page, ?per; the dialog is ?view=<id> or ?add=1
     const roleFilter = list.get('role');
-    const sortParam = list.get('sort');
-    const sort: Sort = isSort(sortParam) ? sortParam : 'default_first';
+    const sort = useTableSort(list, SORT_KEYS, null);
     const viewId = toRecordId(list.get('view') || null);
     const adding = list.get('add') !== '';
     const viewing = viewId !== null ? (groups.find((g) => g.id === viewId) ?? null) : null;
@@ -95,24 +103,25 @@ export function GroupRolesTab() {
 
     // A group the user just added stays on top for a minute, whatever the role filter
     const newGroups = useNewRows({ scope: 'group-roles', rows: groups, rowKey: (g) => g.id, view: list.view('role', 'sort') });
-    const rows = useMemo(() => {
-        const byName = (a: GroupRole, b: GroupRole) => a.name.localeCompare(b.name, 'th', { sensitivity: 'base' });
-        return groups
-            .filter((g) => !roleFilter || g.role === roleFilter)
-            .sort((a, b) => {
-                if (sort === 'name_desc') return byName(b, a);
-                if (sort === 'members_desc' || sort === 'members_asc') {
-                    const diff = a.member_count - b.member_count;
-                    return (sort === 'members_desc' ? -diff : diff) || byName(a, b);
-                }
-                if (sort === 'default_first' && (a.id === defaultGroupId) !== (b.id === defaultGroupId)) return a.id === defaultGroupId ? -1 : 1;
-                return byName(a, b);
-            });
-    }, [groups, roleFilter, sort, defaultGroupId]);
+    // Their own order: the default group first, then by name
+    const listed = useMemo(
+        () =>
+            groups
+                .filter((g) => !roleFilter || g.role === roleFilter)
+                .sort(
+                    (a, b) =>
+                        Number(b.id === defaultGroupId) - Number(a.id === defaultGroupId) ||
+                        a.name.localeCompare(b.name, 'th', { sensitivity: 'base' }),
+                ),
+        [groups, roleFilter, defaultGroupId],
+    );
+    const rows = sortRows(listed, sort.table.value, SORT_VALUES, lang);
 
     const columns: Column<GroupRole>[] = [
         {
             key: 'name',
+            sortable: 'asc',
+            resizeMin: 150,
             header: t('gr_name'),
             minWidth: '14rem',
             render: (g) => (
@@ -130,6 +139,8 @@ export function GroupRolesTab() {
         },
         {
             key: 'role',
+            sortable: 'asc',
+            resizeMin: 110,
             header: t('gr_role'),
             width: '34%',
             render: (g) => (
@@ -141,6 +152,8 @@ export function GroupRolesTab() {
         },
         {
             key: 'members',
+            sortable: 'desc',
+            resizeMin: 110,
             header: t('gr_col_members'),
             render: (g) =>
                 g.member_count > 0 ? (
@@ -171,7 +184,7 @@ export function GroupRolesTab() {
         { value: ALL, label: t('all'), search: t('all') },
         ...roleOptions.map((r) => ({ value: r.key, label: roleLabel(r), search: roleLabel(r) })),
     ];
-    const filterCount = (roleFilter ? 1 : 0) + (sort !== 'default_first' ? 1 : 0);
+    const clearFilters = () => list.setParams({ role: null, page: null });
     const fieldLabel = (htmlFor: string, icon: React.ReactNode, label: string) => (
         <label htmlFor={htmlFor} className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium">
             {icon}
@@ -179,7 +192,7 @@ export function GroupRolesTab() {
         </label>
     );
     const filters = (
-        <FilterPopover count={filterCount} onClear={() => list.setParams({ role: null, sort: null, page: null })} resultCount={rows.length}>
+        <FilterPopover count={roleFilter ? 1 : 0} onClear={clearFilters} resultCount={rows.length}>
             {() => (
                 <div className="grid gap-3">
                     <div>
@@ -193,25 +206,6 @@ export function GroupRolesTab() {
                             refresh={refreshRoles}
                             searchPlaceholder={t('gr_role_search')}
                         />
-                    </div>
-                    <div>
-                        {fieldLabel('gr-filter-sort', <ArrowUpDown className="h-3.5 w-3.5" aria-hidden />, t('order_by'))}
-                        <Select value={sort} onValueChange={(v) => list.setFilter('sort', v === 'default_first' ? '' : v)}>
-                            <SelectTrigger
-                                id="gr-filter-sort"
-                                className={cn(sort !== 'default_first' && 'border-brand/50 bg-brand/5 text-brand font-medium')}
-                            >
-                                <SelectValue />
-                            </SelectTrigger>
-                            {/* The menu is portaled outside the filter panel: keep its clicks and keys from closing the panel */}
-                            <SelectContent onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                                {SORTS.map((s) => (
-                                    <SelectItem key={s} value={s}>
-                                        {t(`gr_sort_${s}`)}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
                     </div>
                 </div>
             )}
@@ -314,13 +308,20 @@ export function GroupRolesTab() {
                 rows={rows}
                 pinned={newGroups.pinned}
                 rowKey={(g) => g.id}
+                sort={sort.table}
+                resizeKey="role-groups"
                 rowClassName={(g) => (newGroups.isNew(g) ? NEW_ROW_CLASS : undefined)}
                 searchPlaceholder={t('gr_search_ph')}
                 searchable={(g) => `${g.name} ${g.role_label ?? ''}`}
                 onRowClick={openGroup}
                 loading={isLoading || (isError && !data && isFetching)}
                 emptyState={isError && !data ? <LoadFailed onRetry={() => void refetch()} /> : undefined}
-                filters={filters}
+                filters={
+                    <>
+                        {filters}
+                        <ClearFiltersButton active={!!roleFilter} onClear={clearFilters} />
+                    </>
+                }
                 actions={actions}
                 paging={list.table.paging}
                 search={list.table.search}

@@ -80,7 +80,6 @@ export const common: Dict = {
     section: 'Section',
     add_section: 'Add section',
     edit_section: 'Edit section',
-    order_by: 'Sort by',
     order_name: 'Name',
     sub_org_chart: 'Org chart',
     loading: 'Loading…',

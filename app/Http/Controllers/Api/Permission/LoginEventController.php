@@ -23,7 +23,7 @@ class LoginEventController extends Controller
             'event' => ['nullable', Rule::enum(LoginEventType::class)],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d'],
-            'sort' => ['nullable', Rule::in(LoginEventLogService::SORTS)],
+            'sort' => ['nullable', 'string'],
             'per_page' => ['nullable', 'integer', 'min:10', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);

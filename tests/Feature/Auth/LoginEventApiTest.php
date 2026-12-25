@@ -84,7 +84,7 @@ class LoginEventApiTest extends TestCase
         $row = $this->event(['user_id' => $user->id, 'event' => LoginEventType::ForcedOut, 'reason' => DeviceEndReason::Profile, 'remembered' => true]);
         $this->event(['event' => LoginEventType::Failed, 'login_name' => 'ghost']);
 
-        $data = $this->asAdmin()->getJson('/api/login-events?sort=created_at')->assertOk()->json('data');
+        $data = $this->asAdmin()->getJson('/api/login-events?sort=time_asc')->assertOk()->json('data');
 
         $this->assertSame([
             'id' => $row->id,
@@ -113,9 +113,11 @@ class LoginEventApiTest extends TestCase
         $this->asAdmin();
 
         $this->assertSame([$tied->id, $new->id, $old->id], $this->ids());
-        $this->assertSame([$tied->id, $new->id, $old->id], $this->ids('?sort=-created_at'));
-        $this->assertSame([$old->id, $new->id, $tied->id], $this->ids('?sort=created_at'));
-        $this->getJson('/api/login-events?sort=ip')->assertUnprocessable()->assertJsonValidationErrors('sort');
+        $this->assertSame([$tied->id, $new->id, $old->id], $this->ids('?sort=time_desc'));
+        $this->assertSame([$old->id, $new->id, $tied->id], $this->ids('?sort=time_asc'));
+        // The list's own order for a sort it does not know
+        $this->assertSame([$tied->id, $new->id, $old->id], $this->ids('?sort=password_asc'));
+        $this->getJson('/api/login-events?sort[]=ip_asc')->assertUnprocessable()->assertJsonValidationErrors('sort');
     }
 
     public function test_search_finds_a_username_an_ip_a_typed_name_and_a_place(): void

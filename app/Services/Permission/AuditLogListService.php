@@ -5,6 +5,7 @@
 namespace App\Services\Permission;
 
 use App\Models\AuditLog;
+use App\Support\ListSort;
 use App\Support\SearchTerms;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -52,12 +53,11 @@ class AuditLogListService
      * `event_keys` are the keys of the action names the screen shows that match the search (comma-separated),
      * so a Thai name finds the English action it stands for.
      *
-     * @param  array{search?: ?string, event_keys?: ?string, category?: ?string, user?: ?string, per_page?: ?int}  $filters
+     * @param  array{search?: ?string, event_keys?: ?string, category?: ?string, user?: ?string, sort?: ?string, per_page?: ?int}  $filters
      */
     public function page(array $filters): LengthAwarePaginator
     {
-        // Newest first; id breaks ties between entries written in the same second.
-        $query = AuditLog::query()->latest()->latest('id');
+        $query = $this->inListOrder(AuditLog::query(), $filters['sort'] ?? null);
 
         $search = $filters['search'] ?? null;
         $eventKeys = array_values(array_filter(explode(',', (string) ($filters['event_keys'] ?? ''))));
@@ -79,6 +79,31 @@ class AuditLogListService
         }
 
         return $query->paginate((int) ($filters['per_page'] ?? 20), ['id', 'user_name', 'action', 'target', 'subject_type', 'details', 'created_at']);
+    }
+
+    /** The column the reader picked, else newest first; id breaks ties between entries written in the same second. */
+    private function inListOrder(Builder $query, ?string $sort): Builder
+    {
+        // Time alone stays on its index
+        if ($sort === 'time_asc') {
+            return $query->oldest()->oldest('id');
+        }
+        ListSort::apply($query, $sort, $this->sortColumns());
+
+        return $query->latest()->latest('id');
+    }
+
+    /**
+     * What each column but the time orders by: the text its cell shows.
+     *
+     * @return array<string, string>
+     */
+    private function sortColumns(): array
+    {
+        return [
+            'user' => ListSort::text('user_name'),
+            'target' => ListSort::text('target'),
+        ];
     }
 
     /**

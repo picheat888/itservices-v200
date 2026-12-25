@@ -23,6 +23,7 @@ class AuditLogController extends Controller
             'event_keys' => ['nullable', 'string', 'max:3000', 'regex:/^[a-z0-9_]+(,[a-z0-9_]+)*$/'],
             'category' => ['nullable', 'string', Rule::in(AuditLogListService::categories())],
             'user' => ['nullable', 'string', 'max:255'],
+            'sort' => ['nullable', 'string'],
             'per_page' => ['nullable', 'integer', 'min:10', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);

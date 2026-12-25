@@ -34,6 +34,8 @@ test('the other lists use the shared button with their own condition and clear f
     uses('modules/contract/pages/index.tsx', 'hasActiveFilters', 'clearFilters');
     uses('modules/stock/pages/index.tsx', 'activeItemFilterCount > 0', 'resetItemFilters');
     uses('modules/permission/components/login-log-tab.tsx', 'hasFilter', 'clearFilters');
+    uses('modules/permission/components/audit-log-tab.tsx', 'hasFilter', 'clearFilters');
+    uses('modules/permission/components/group-roles-tab.tsx', '!!roleFilter', 'clearFilters');
 });
 
 test('the sections tab keeps its department field inside the Filters popover', () => {

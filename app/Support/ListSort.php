@@ -35,6 +35,12 @@ class ListSort
         return "NULLIF({$sql}, '')".(self::isSqlite() ? '' : ' COLLATE utf8mb4_thai_520_w2');
     }
 
+    /** An IP address by its number, so 9.x comes before 10.x. */
+    public static function ip(string $column): string
+    {
+        return self::isSqlite() ? $column : "INET6_ATON({$column})";
+    }
+
     /** The name a master row shows in the reader's language: Thai when there is one, else the main name. */
     public static function localName(string $table): string
     {

@@ -26,7 +26,7 @@ test('a search that names too many actions sends none, so the URL stays short', 
 test('the audit tab sends the matching keys with the search', () => {
     const tab = read('components/audit-log-tab.tsx');
     assert.match(tab, /auditEventKeysMatching\(dictionaries\[lang\], sentSearch\)/);
-    assert.match(tab, /const filters: AuditFilters = \{ search: sentSearch, eventKeys, category, user \};/);
+    assert.match(tab, /const filters: AuditFilters = \{ search: sentSearch, eventKeys, category, user, sort: sort\.param \};/);
     const api = read('api/permissionApi.ts');
     assert.match(api, /event_keys: filters\.eventKeys\?\.length \? filters\.eventKeys\.join\(','\) : undefined,/);
 });

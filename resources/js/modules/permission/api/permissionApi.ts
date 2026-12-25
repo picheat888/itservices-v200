@@ -92,6 +92,8 @@ export interface AuditFilters {
     eventKeys?: string[];
     category?: string;
     user?: string;
+    /** A column of the log (`<key>_asc|desc`). */
+    sort?: string;
 }
 
 export interface AuditLogsResponse {
@@ -108,6 +110,8 @@ export interface LoginEventParams {
     /** Whole days (YYYY-MM-DD), `to` included. */
     from?: string;
     to?: string;
+    /** A column of the log (`<key>_asc|desc`). */
+    sort?: string;
 }
 
 export interface LoginEventsResponse {
@@ -207,6 +211,7 @@ export const permissionApi = {
                     event_keys: filters.eventKeys?.length ? filters.eventKeys.join(',') : undefined,
                     category: filters.category && filters.category !== 'all' ? filters.category : undefined,
                     user: filters.user && filters.user !== 'all' ? filters.user : undefined,
+                    sort: filters.sort,
                 },
             })
             .then((r) => r.data),
@@ -220,6 +225,7 @@ export const permissionApi = {
                     event: p.event || undefined,
                     from: p.from || undefined,
                     to: p.to || undefined,
+                    sort: p.sort,
                 },
             })
             .then((r) => r.data),

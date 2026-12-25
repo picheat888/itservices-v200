@@ -10,7 +10,9 @@ import { useDateColumnWidth } from '@/shared/hooks/use-date-column-width';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import { useListParams } from '@/shared/hooks/use-list-params';
+import { useTableSort } from '@/shared/hooks/use-table-sort';
 import { localName } from '@/shared/lib/local-name';
+import type { TableSort } from '@/shared/lib/table-sort';
 import { cn } from '@/shared/lib/utils';
 import { DateRangeInput } from '@/shared/ui/date-range-input';
 import { useUiStore } from '@/stores/ui';
@@ -18,6 +20,9 @@ import { useLoginEvents } from '../hooks/use-permissions';
 import { LOGIN_EVENT_FILTERS, readLoginEvent, readLoginRange } from '../lib/login-log-params';
 
 const ALL = 'all';
+// Columns the log sorts by (?sort=); without one it is newest first
+const SORT_KEYS = ['time', 'user', 'event', 'ip', 'place', 'device'];
+const NEWEST_FIRST: TableSort = { key: 'time', dir: 'desc' };
 const FAILED_TEXT = 'text-red-700 dark:text-destructive';
 const RANGE_ACTIVE = 'border-brand/50 bg-brand/5 text-brand font-medium';
 
@@ -62,12 +67,13 @@ export function LoginLogTab() {
     const t = useT();
     const fmt = useDateFormat();
     const dateWidth = useDateColumnWidth('text-xs', { oneLine: true });
-    // Search, filters, page and rows-per-page live in the URL (?search, event, from, to, page, per).
+    // Search, filters, page and rows-per-page live in the URL (?search, event, from, to, sort, page, per).
     const list = useListParams();
     const { page, perPage } = list;
     const search = list.get('search');
     const event = readLoginEvent(list.get('event'));
     const range = readLoginRange(list.get('from'), list.get('to'));
+    const sort = useTableSort(list, SORT_KEYS, NEWEST_FIRST);
     const sentSearch = useDebouncedSearch(search);
     const hasFilter = event !== '' || range !== null;
 
@@ -78,6 +84,7 @@ export function LoginLogTab() {
         event,
         from: range?.from,
         to: range?.to,
+        sort: sort.param,
     });
     // A failed refetch keeps the rows on screen
     const failed = isError && !data;
@@ -96,6 +103,8 @@ export function LoginLogTab() {
     const columns: Column<LoginEventRow>[] = [
         {
             key: 'time',
+            sortable: 'desc',
+            resizeMin: 110,
             sticky: 'left',
             header: t('audit_time'),
             width: dateWidth,
@@ -104,30 +113,40 @@ export function LoginLogTab() {
         },
         {
             key: 'user',
+            sortable: 'asc',
+            resizeMin: 110,
             header: t('audit_user'),
             width: 'var(--login-user-w)',
             render: (row) => <LoginUserCell row={row} />,
         },
         {
             key: 'event',
+            sortable: 'asc',
+            resizeMin: 110,
             header: t('perm_login_col_event'),
             width: 'var(--login-event-w)',
             render: (row) => <LoginEventCell row={row} />,
         },
         {
             key: 'ip',
+            sortable: 'asc',
+            resizeMin: 90,
             header: t('perm_login_col_ip'),
             width: 'var(--login-ip-w)',
             render: (row) => <TruncText text={row.ip} className="tabular-nums" />,
         },
         {
             key: 'place',
+            sortable: 'asc',
+            resizeMin: 100,
             header: t('perm_login_col_place'),
             minWidth: '10rem',
             render: (row) => <TruncText text={row.location} />,
         },
         {
             key: 'device',
+            sortable: 'asc',
+            resizeMin: 100,
             header: t('perm_login_col_device'),
             width: 'var(--login-device-w)',
             render: (row) => (
@@ -144,6 +163,8 @@ export function LoginLogTab() {
                 rows={rows}
                 rowKey={(row) => row.id}
                 caption={t('perm_logins')}
+                sort={sort.table}
+                resizeKey="login-log"
                 loading={isLoading || (isFetching && isPlaceholderData)}
                 searchable={() => ''}
                 searchPlaceholder={t('perm_logins_search')}

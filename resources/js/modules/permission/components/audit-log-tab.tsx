@@ -1,6 +1,7 @@
 // Audit Logs tab: the server-paged log on the shared DataTable, with filters and an expandable detail per entry.
 import { dictionaries, translate, useT } from '@/lang';
 import { useDepartments, useEmployeesByIds, usePositions, useSections } from '@/modules/employee';
+import { ClearFiltersButton } from '@/shared/components/clear-filters-button';
 import { DataTable, type Column } from '@/shared/components/data-table';
 import { LoadFailed } from '@/shared/components/load-failed';
 import { SearchableSelect } from '@/shared/components/searchable-select';
@@ -10,7 +11,9 @@ import { useDateColumnWidth } from '@/shared/hooks/use-date-column-width';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import { useListParams } from '@/shared/hooks/use-list-params';
+import { useTableSort } from '@/shared/hooks/use-table-sort';
 import { localName } from '@/shared/lib/local-name';
+import type { TableSort } from '@/shared/lib/table-sort';
 import { cn } from '@/shared/lib/utils';
 import type { Lang } from '@/shared/types';
 import { useUiStore } from '@/stores/ui';
@@ -28,6 +31,9 @@ import { actionLabel, moduleLabel } from '../lib/permission-labels';
 import { AuditMemberChanges } from './audit-member-changes';
 
 const AUDIT_CATEGORIES = ['auth', 'created', 'updated', 'deleted', 'access', 'requests', 'tickets', 'assets', 'other'];
+// Columns the log sorts by (?sort=); without one it is newest first
+const SORT_KEYS = ['time', 'user', 'target'];
+const NEWEST_FIRST: TableSort = { key: 'time', dir: 'desc' };
 
 const detailRowId = (entry: AuditEntry) => `audit-detail-${entry.id}`;
 
@@ -152,18 +158,19 @@ export function AuditLogTab() {
     const lang = useUiStore((s) => s.lang);
     const timeWidth = useDateColumnWidth('text-xs', { oneLine: true });
     const [expandedId, setExpandedId] = useState<number | null>(null);
-    // Search, filters, page and rows-per-page live in the URL (?search, category, user, page, per).
+    // Search, filters, page and rows-per-page live in the URL (?search, category, user, sort, page, per).
     const list = useListParams();
     const { page, perPage } = list;
     const search = list.get('search');
     const categoryParam = list.get('category');
     const category = AUDIT_CATEGORIES.includes(categoryParam) ? categoryParam : 'all';
     const user = list.get('user') || 'all';
+    const sort = useTableSort(list, SORT_KEYS, NEWEST_FIRST);
     const sentSearch = useDebouncedSearch(search);
     // The action names on screen are translations of stored English actions; the matching ones go along by key
     const eventKeys = useMemo(() => auditEventKeysMatching(dictionaries[lang], sentSearch), [lang, sentSearch]);
-    const filters: AuditFilters = { search: sentSearch, eventKeys, category, user };
-    const hasSearchOrFilter = search !== '' || category !== 'all' || user !== 'all';
+    const filters: AuditFilters = { search: sentSearch, eventKeys, category, user, sort: sort.param };
+    const hasFilter = category !== 'all' || user !== 'all';
 
     const { data, isLoading, isFetching, isPlaceholderData, isError, refetch } = useAuditLogs(page, perPage, filters);
     const failed = isError && !data;
@@ -192,9 +199,13 @@ export function AuditLogTab() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [unknownUser]);
 
-    // A filter, search or page change folds any open row.
+    // A filter, search, sort or page change folds any open row.
     const setFilter = (key: 'search' | 'category' | 'user', value: string) => {
         list.setFilter(key, value === 'all' ? '' : value);
+        setExpandedId(null);
+    };
+    const clearFilters = () => {
+        list.setParams({ category: null, user: null, page: null });
         setExpandedId(null);
     };
     const paging = list.table.paging;
@@ -212,12 +223,15 @@ export function AuditLogTab() {
     const columns: Column<AuditEntry>[] = [
         {
             key: 'time',
+            sortable: 'desc',
+            resizeMin: 110,
             header: t('audit_time'),
             width: timeWidth,
             render: (l) => <span className="text-muted-foreground block text-xs whitespace-nowrap tabular-nums">{fmt.dateTime(l.created_at)}</span>,
         },
         {
             key: 'action',
+            resizeMin: 130,
             header: t('audit_action'),
             width: 'var(--audit-action-w)',
             render: (l) => {
@@ -243,6 +257,8 @@ export function AuditLogTab() {
         },
         {
             key: 'user',
+            sortable: 'asc',
+            resizeMin: 100,
             header: t('audit_user'),
             width: 'var(--audit-user-w)',
             render: (l) => (
@@ -254,6 +270,8 @@ export function AuditLogTab() {
         },
         {
             key: 'target',
+            sortable: 'asc',
+            resizeMin: 90,
             header: t('audit_target'),
             minWidth: '7rem',
             render: (l) => (
@@ -300,6 +318,14 @@ export function AuditLogTab() {
                 columns={columns}
                 rows={logs}
                 rowKey={(l) => l.id}
+                sort={{
+                    ...sort.table,
+                    onChange: (next) => {
+                        sort.table.onChange(next);
+                        setExpandedId(null);
+                    },
+                }}
+                resizeKey="audit-log"
                 loading={isLoading || (isFetching && isPlaceholderData)}
                 searchable={() => ''}
                 searchPlaceholder={t('perm_audit_search')}
@@ -346,6 +372,7 @@ export function AuditLogTab() {
                                 />
                             </div>
                         </div>
+                        <ClearFiltersButton active={hasFilter} onClear={clearFilters} />
                     </>
                 }
                 onRowClick={(l) => toggleRow(l.id)}
@@ -356,7 +383,7 @@ export function AuditLogTab() {
                 renderExpanded={(l) => (expandedId === l.id && l.details ? <AuditDetailPanel entry={l} lang={lang} lookups={lookups} /> : null)}
                 emptyState={failed ? <LoadFailed onRetry={() => void refetch()} /> : undefined}
                 empty={
-                    hasSearchOrFilter
+                    search !== '' || hasFilter
                         ? { kind: 'search', title: t('perm_empty_audit_search'), hint: t('perm_empty_audit_search_hint') }
                         : { kind: 'empty', title: t('perm_empty_audit'), hint: t('perm_empty_audit_hint') }
                 }

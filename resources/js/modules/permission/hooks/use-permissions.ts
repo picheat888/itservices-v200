@@ -1,6 +1,7 @@
 import { FRESH_VIEW } from '@/shared/lib/freshness';
 import { ME_KEY } from '@/shared/lib/query-client';
 import { dropNew, markNew } from '@/stores/new-rows';
+import { useUiStore } from '@/stores/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     groupRoleApi,
@@ -161,10 +162,13 @@ export const useAuditLogs = (page: number, perPage: number, filters: AuditFilter
         ...FRESH_VIEW,
     });
 
-export const useLoginEvents = (params: LoginEventParams) =>
-    useQuery({
-        queryKey: ['login-events', params],
+/** One page of the login log; names sort in the reader's language. */
+export function useLoginEvents(params: LoginEventParams) {
+    const lang = useUiStore((s) => s.lang);
+    return useQuery({
+        queryKey: ['login-events', params, lang],
         queryFn: () => permissionApi.loginEvents(params),
         placeholderData: (prev) => prev,
         ...FRESH_VIEW,
     });
+}
