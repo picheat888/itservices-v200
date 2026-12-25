@@ -9,6 +9,19 @@ export type Box = { x: number; y: number; width: number; height: number };
 /** One card's trip: `fade` is 'in' for a card that opens, 'out' for one that closes. */
 export type CardMove = { from: Point; to: Point; fade: 'in' | 'out' | null };
 
+/** The highest head above `id` that has a place in `places`, or `id` itself; a manager loop ends the climb. */
+export function topHead(id: number, managerOf: Map<number, number | null>, places: Map<number, Point>): number {
+    const passed = new Set([id]);
+    let top = id;
+    let head = managerOf.get(id) ?? null;
+    while (head != null && places.has(head) && !passed.has(head)) {
+        passed.add(head);
+        top = head;
+        head = managerOf.get(head) ?? null;
+    }
+    return top;
+}
+
 /** Where the nearest head above `id` sits in `places`, if any head there; a manager loop ends the search. */
 function nearestHead(id: number, places: Map<number, Point>, managerOf: Map<number, number | null>): Point | undefined {
     const passed = new Set<number>();
@@ -72,10 +85,32 @@ export function plotMoves(
     return moves;
 }
 
+/** The person nearest the middle of the screen among those in both layouts, or null when there is none. */
+export function personInMiddle(
+    view: { x: number; y: number; zoom: number },
+    before: Map<number, Point>,
+    after: Map<number, Point>,
+    pane: { width: number; height: number },
+): number | null {
+    // The middle of the screen as the top-left corner of a card there, in chart units
+    const x = (pane.width / 2 - view.x) / view.zoom - NODE_W / 2;
+    const y = (pane.height / 2 - view.y) / view.zoom - NODE_H / 2;
+    let nearest: number | null = null;
+    let shortest = Infinity;
+    for (const [id, from] of before) {
+        const distance = Math.hypot(from.x - x, from.y - y);
+        if (after.has(id) && distance < shortest) {
+            shortest = distance;
+            nearest = id;
+        }
+    }
+    return nearest;
+}
+
 /**
- * The camera after a layout change that keeps the card nearest the middle of the screen (in `before`) where it was, at
- * the same zoom, so the chart turns around that person. A card that was off screen comes to the middle. Null when no
- * card is in both layouts.
+ * The camera after a layout change that keeps the person nearest the middle of the screen (in `before`) where they
+ * were, at the same zoom, so the chart turns around them. Someone who was off screen comes to the middle. Null when
+ * nobody is in both layouts.
  */
 export function viewKeepingMiddle(
     view: { x: number; y: number; zoom: number },
@@ -83,23 +118,14 @@ export function viewKeepingMiddle(
     after: Map<number, Point>,
     pane: { width: number; height: number },
 ): { x: number; y: number; zoom: number } | null {
-    const onScreen = (p: Point) => ({ x: (p.x + NODE_W / 2) * view.zoom + view.x, y: (p.y + NODE_H / 2) * view.zoom + view.y });
-    const middle = { x: pane.width / 2, y: pane.height / 2 };
-    let nearest: { spot: Point; to: Point } | null = null;
-    let shortest = Infinity;
-    for (const [id, from] of before) {
-        const to = after.get(id);
-        const spot = onScreen(from);
-        const distance = Math.hypot(spot.x - middle.x, spot.y - middle.y);
-        if (to && distance < shortest) {
-            shortest = distance;
-            nearest = { spot, to };
-        }
-    }
-    if (!nearest) {
+    const id = personInMiddle(view, before, after, pane);
+    const from = id == null ? undefined : before.get(id);
+    const to = id == null ? undefined : after.get(id);
+    if (!from || !to) {
         return null;
     }
-    const { spot, to } = nearest;
+    const spot = { x: (from.x + NODE_W / 2) * view.zoom + view.x, y: (from.y + NODE_H / 2) * view.zoom + view.y };
+    const middle = { x: pane.width / 2, y: pane.height / 2 };
     const seen = spot.x >= 0 && spot.x <= pane.width && spot.y >= 0 && spot.y <= pane.height;
     const at = seen ? spot : middle;
     return { x: at.x - (to.x + NODE_W / 2) * view.zoom, y: at.y - (to.y + NODE_H / 2) * view.zoom, zoom: view.zoom };
@@ -122,6 +148,12 @@ export function canGlide(moves: Map<number, CardMove>): boolean {
 /** Quick at first, gentle into place (cubic ease-out). */
 export function easeOut(t: number): number {
     return 1 - (1 - t) ** 3;
+}
+
+/** Gentle at both ends (cubic); below 0 and above 1 it stays at the ends. */
+export function easeInOut(t: number): number {
+    const k = Math.min(1, Math.max(0, t));
+    return k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2;
 }
 
 /** Every card's position `t` (0 to 1) of the way through its move, eased. */

@@ -536,6 +536,11 @@
     animation: org-late-spinner 0.15s ease-out 0.3s backwards;
 }
 
+/* Org chart turning between directions: copied cards play on their own layer over the hidden chart (use-org-turn.ts) */
+[data-turning] .react-flow__viewport {
+    opacity: 0;
+}
+
 /* Indeterminate progress: a short bar slides across its overflow-hidden track (under way, length unknown) */
 @keyframes progress-slide {
     from {

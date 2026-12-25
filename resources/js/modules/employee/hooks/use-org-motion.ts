@@ -15,8 +15,8 @@ export type OrgMotionFrame = { positions: Positions; moves: Map<number, CardMove
 export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * Card positions for the chart. A new `target` that comes with a new `motionKey` (a fold, or a direction change)
- * eases in from where the cards are now; a new target alone (fresh data) jumps. The first frame is set while
+ * Card positions for the chart. A new `target` that comes with a new `motionKey` (a fold) eases in from where the
+ * cards are now; a new target alone (fresh data, or a direction change, which useOrgTurn plays) jumps. The first frame is set while
  * rendering, so the new layout never flashes before the cards start moving. `seenDuringMove` gives the part of the chart the
  * camera passes over during the move, if known; cards that stay outside it jump. When too many cards would move at
  * once (the whole chart opening or closing), all of them jump.

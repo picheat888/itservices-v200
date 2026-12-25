@@ -50,7 +50,7 @@ test('a click or Enter on a card opens its profile through handlers that stay th
 test('the profile is read ahead on hover, press and focus, with the shared retry rule', () => {
     const src = tab();
     assert.match(src, /onNodeMouseEnter=\{canOpenProfile \? onNodeMouseEnter : undefined\}/);
-    assert.match(src, /onPointerDownCapture=\{canOpenProfile \? onCanvasPointerDownCapture : undefined\}/);
+    assert.match(src, /turn\.stop\(\);\s*if \(!canOpenProfile\) \{\s*return;/);
     assert.match(src, /onFocusCapture=\{canOpenProfile \? onCanvasFocusCapture : undefined\}/);
     const hook = read('modules/employee/hooks/use-employees.ts');
     const prefetch = hook.slice(hook.indexOf('export function usePrefetchEmployee'), hook.indexOf('/** Assets the employee'));
@@ -59,7 +59,7 @@ test('the profile is read ahead on hover, press and focus, with the shared retry
 });
 
 test('a data refresh keeps the view; only a fold or a direction change moves the camera', () => {
-    assert.match(tab(), /\}, \[layoutDir, collapsed, fitChart, rf\]\);/);
+    assert.match(tab(), /\}, \[layoutDir, collapsed, fitChart, rf, turn\]\);/);
     assert.doesNotMatch(tab(), /visibleIds\.size, runFit/);
 });
 

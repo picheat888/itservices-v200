@@ -29,7 +29,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useOrgChart, usePrefetchEmployee } from '../../hooks/use-employees';
 import { useOrgLayout } from '../../hooks/use-org-layout';
 import { ORG_MOTION_MS, prefersReducedMotion, useOrgMotion } from '../../hooks/use-org-motion';
-import { easeOut, joinBoxes, keepCard, keepLine, placeCard, viewBox, viewKeepingMiddle } from '../../lib/org-motion';
+import { useOrgTurn } from '../../hooks/use-org-turn';
+import { easeOut, joinBoxes, keepCard, keepLine, personInMiddle, placeCard, topHead, viewBox, viewKeepingMiddle } from '../../lib/org-motion';
 import {
     deptColor,
     layoutBounds,
@@ -159,18 +160,23 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
     // Lets a "jump to person" skip the next auto-refit
     const skipFit = useRef(false);
     const paneRef = useRef<HTMLDivElement | null>(null);
+    const turnLayerRef = useRef<HTMLDivElement | null>(null);
+    const turn = useOrgTurn(paneRef, turnLayerRef);
 
     // Opens on as many whole levels as the canvas has room for; nothing is laid out before that is known
     const [opened, setOpened] = useState(false);
+    const openingFolds = useCallback(() => {
+        const width = paneRef.current?.clientWidth || window.innerWidth;
+        const height = paneRef.current?.clientHeight || window.innerHeight / 2;
+        return startingFolds(data, dir, { width, height });
+    }, [data, dir]);
     useLayoutEffect(() => {
         if (opened) {
             return;
         }
-        const width = paneRef.current?.clientWidth || window.innerWidth;
-        const height = paneRef.current?.clientHeight || window.innerHeight / 2;
-        setFolds({ collapsed: startingFolds(data, dir, { width, height }), focus: null });
+        setFolds({ collapsed: openingFolds(), focus: null });
         setOpened(true);
-    }, [opened, data, dir]);
+    }, [opened, openingFolds]);
 
     // Wheel zoom toward the cursor; capture phase keeps it from React Flow, touch pinch stays with React Flow
     useEffect(() => {
@@ -181,6 +187,7 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
         const onWheel = (e: WheelEvent) => {
             e.preventDefault();
             e.stopPropagation();
+            turn.stop();
             const { x, y, zoom } = rf.getViewport();
             // Normalise line-mode deltas (Firefox) to roughly pixel scale.
             const delta = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
@@ -201,7 +208,7 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
         };
         el.addEventListener('wheel', onWheel, { passive: false, capture: true });
         return () => el.removeEventListener('wheel', onWheel, { capture: true });
-    }, [rf]);
+    }, [rf, turn]);
 
     const withReports = useMemo(() => nodesWithReports(data), [data]);
     const roots = useMemo(() => rootIds(data), [data]);
@@ -304,12 +311,16 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
     }, [t, canOpenProfile]);
     const onCanvasPointerDownCapture = useCallback(
         (e: React.PointerEvent) => {
+            turn.stop();
+            if (!canOpenProfile) {
+                return;
+            }
             const card = cardOf(e.target);
             if (card?.dataset.id && !(e.target as Element).closest('button')) {
                 prefetchEmployee(Number(card.dataset.id));
             }
         },
-        [prefetchEmployee],
+        [prefetchEmployee, canOpenProfile, turn],
     );
     const onCanvasFocusCapture = useCallback(
         (e: React.FocusEvent) => {
@@ -324,6 +335,7 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
     // Escape always clears (React Flow would select an unselected focused card instead); Enter on a card opens its profile
     const onCanvasKeyDownCapture = useCallback(
         (e: React.KeyboardEvent) => {
+            turn.stop();
             if (e.key === 'Escape') {
                 e.stopPropagation();
                 setSelectedId(null);
@@ -334,7 +346,7 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
                 openProfileFrom(card, Number(card.dataset.id));
             }
         },
-        [canOpenProfile, openProfileFrom],
+        [canOpenProfile, openProfileFrom, turn],
     );
 
     // Search dims non-matching cards, with the same text the suggestions search
@@ -378,16 +390,17 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
         [cameraTo, rf, paneWidth, paneHeight],
     );
 
-    // Cards glide to their new places after a fold or a direction change
-    const motionKey = useMemo(() => ({ collapsed, dir: layoutDir }), [collapsed, layoutDir]);
-    const motion = useOrgMotion(target, motionKey, managerOf, seenDuringMove);
+    // Cards glide to their new places after a fold; a direction change turns them on a layer of its own (useOrgTurn)
+    const motion = useOrgMotion(target, collapsed, managerOf, seenDuringMove);
     const targetRef = useRef(target);
     const cameraRef = useRef(cameraTo);
     const glidingRef = useRef(false);
+    const turnDataRef = useRef({ lines: edges, lineOpacity: 1, managerOf });
     useLayoutEffect(() => {
         targetRef.current = target;
         cameraRef.current = cameraTo;
         glidingRef.current = motion?.moves != null;
+        turnDataRef.current = { lines: edges, lineOpacity: matchSet ? 0.12 : 1, managerOf };
     });
 
     // One card per person, open or not, so a closing card can still be drawn while it folds away
@@ -510,20 +523,34 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
         },
         [rf],
     );
-    const runFit = useCallback(() => fitChart(cameraMove(360)), [fitChart]);
+    const runFit = useCallback(() => {
+        turn.stop();
+        fitChart(cameraMove(360));
+    }, [fitChart, turn]);
 
     // The last layout the camera was set for, to find who was in the middle before a direction change
     const lastLayout = useRef<{ dir: OrgDir; places: typeof target }>({ dir: layoutDir, places: null });
 
+    // A direction change copies the cards on screen before React Flow moves them
+    useLayoutEffect(() => {
+        if (lastLayout.current.places && lastLayout.current.dir !== layoutDir && !prefersReducedMotion()) {
+            turn.hold();
+        }
+    }, [layoutDir, turn]);
+
     // The camera moves with the cards: over the same time when they glide, in the same frame when the chart jumps
     useEffect(() => {
         const { dir: lastDir, places } = lastLayout.current;
+        const turning = lastDir !== layoutDir && places != null;
+        if (!turning) {
+            turn.stop();
+        }
         if (skipFit.current) {
             skipFit.current = false;
             return;
         }
         const move = glidingRef.current ? cameraMove(ORG_MOTION_MS) : undefined;
-        if (!move) {
+        if (!move && !turning) {
             fadeChartIn(paneRef.current);
         }
         if (cameraRef.current) {
@@ -535,26 +562,51 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
         const after = targetRef.current;
         const bounds = layoutBounds(after);
         const tooBig = bounds != null && (bounds.width * MIN_ZOOM > pane.width || bounds.height * MIN_ZOOM > pane.height);
-        const turned = tooBig && lastDir !== layoutDir && places && after ? viewKeepingMiddle(rf.getViewport(), places, after, pane) : null;
-        if (turned) {
-            rf.setViewport(turned, move);
+        if (!turning || !after) {
+            fitChart(move);
             return;
         }
-        fitChart(move);
-    }, [layoutDir, collapsed, fitChart, rf]);
+        const from = rf.getViewport();
+        const middle = personInMiddle(from, places, after, pane);
+        const kept = tooBig ? viewKeepingMiddle(from, places, after, pane) : null;
+        if (kept) {
+            rf.setViewport(kept);
+        } else {
+            fitChart();
+        }
+        // A chart that fits turns around the head of the tree in the middle, a bigger one around the person there
+        const hub = middle != null && !kept ? topHead(middle, turnDataRef.current.managerOf, after) : middle;
+        const played =
+            hub != null &&
+            turn.play({
+                before: { places, view: from },
+                after: { places: after, view: rf.getViewport() },
+                hub,
+                dir: layoutDir,
+                lines: turnDataRef.current.lines,
+                lineOpacity: turnDataRef.current.lineOpacity,
+            });
+        if (!played) {
+            fadeChartIn(paneRef.current);
+        }
+    }, [layoutDir, collapsed, fitChart, rf, turn]);
 
     useEffect(() => {
         lastLayout.current = { dir: layoutDir, places: target };
     }, [layoutDir, target]);
 
     const anyCollapsed = collapsed.size > 0;
+    // Collapse all goes back to the view the chart opened with; a chart that fits whole folds down to its heads
     const toggleAll = useCallback(() => {
-        setFolds((prev) => ({ collapsed: prev.collapsed.size > 0 ? new Set() : new Set(withReports), focus: null }));
-    }, [withReports]);
+        const opening = openingFolds();
+        const folded = opening.size > 0 ? opening : new Set(withReports);
+        setFolds((prev) => ({ collapsed: prev.collapsed.size > 0 ? new Set() : folded, focus: null }));
+    }, [openingFolds, withReports]);
 
     // Jump to + highlight a person picked from the search suggestions.
     const focusPerson = useCallback(
         (id: number) => {
+            turn.stop();
             // Expand any collapsed ancestors so the target is actually rendered.
             const byId = new Map(data.map((n) => [n.id, n]));
             const ancestors = new Set<number>();
@@ -584,7 +636,7 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
                 rf.setCenter(spot.x + NODE_W / 2, spot.y + NODE_H / 2, { zoom: FOCUS_ZOOM, ...cameraMove(520) });
             }, 90);
         },
-        [data, rf],
+        [data, rf, turn],
     );
 
     const people = useMemo(
@@ -622,7 +674,7 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
                 <div
                     ref={paneRef}
                     onKeyDownCapture={onCanvasKeyDownCapture}
-                    onPointerDownCapture={canOpenProfile ? onCanvasPointerDownCapture : undefined}
+                    onPointerDownCapture={onCanvasPointerDownCapture}
                     onFocusCapture={canOpenProfile ? onCanvasFocusCapture : undefined}
                     className="bg-background relative min-h-0 flex-1"
                 >
@@ -654,6 +706,8 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
                             <Background gap={22} size={1.4} color="var(--oc-dot)" />
                             <Controls showInteractive={false} position="bottom-right" className={DARK_CONTROLS} />
                             {loneCorner && <OrgLoneHeading corner={loneCorner} count={lone.size} />}
+                            {/* Copied cards during a direction change (useOrgTurn), under the buttons and the minimap */}
+                            <div ref={turnLayerRef} aria-hidden inert className="pointer-events-none absolute inset-0 z-[4] overflow-hidden" />
                             <OrgMinimap positions={target} colorOf={mapColor} dir={layoutDir} />
                         </ReactFlow>
                     )}

@@ -97,9 +97,9 @@ test('the chart lays out the cards in view after every fold, keeping the trees i
     assert.doesNotMatch(read('resources/js/modules/employee/lib/org-tree.ts'), /collapsing never re-packs/);
 });
 
-test('cards ease on a fold or a direction change, a data refresh jumps, and reduced motion always jumps', () => {
+test('cards ease on a fold, a direction change turns them on its own layer, a data refresh jumps, and reduced motion always jumps', () => {
     const tab = read('resources/js/modules/employee/components/org-chart/org-chart-tab.tsx');
-    assert.match(tab, /const motionKey = useMemo\(\(\) => \(\{ collapsed, dir: layoutDir \}\), \[collapsed, layoutDir\]\);/);
+    assert.match(tab, /lastLayout\.current\.dir !== layoutDir && !prefersReducedMotion\(\)\) \{\s*turn\.hold\(\);/);
     const hook = read('resources/js/modules/employee/hooks/use-org-motion.ts');
     assert.match(hook, /prefers-reduced-motion: reduce/);
     // The JS motion moves the lines with the cards; a CSS transform transition would lag the cards behind them
@@ -110,7 +110,7 @@ test('fit and jump-to-person aim at where the cards end up, not where they are m
     const tab = read('resources/js/modules/employee/components/org-chart/org-chart-tab.tsx');
     assert.match(tab, /const b = layoutBounds\(targetRef\.current\);/);
     assert.match(tab, /const spot = targetRef\.current\?\.get\(id\);/);
-    assert.match(tab, /\}, \[layoutDir, collapsed, fitChart, rf\]\);/);
+    assert.match(tab, /\}, \[layoutDir, collapsed, fitChart, rf, turn\]\);/);
 });
 
 test('a card re-renders only when its data changes, not on every frame it moves', () => {
@@ -286,7 +286,7 @@ test('a card whose source and look are unchanged keeps its object across rebuild
 
 test('a fold glides only the cards that pass through the screen, and unchanged cards keep their objects', () => {
     const tab = read('resources/js/modules/employee/components/org-chart/org-chart-tab.tsx');
-    assert.match(tab, /useOrgMotion\(target, motionKey, managerOf, seenDuringMove\)/);
+    assert.match(tab, /useOrgMotion\(target, collapsed, managerOf, seenDuringMove\)/);
     assert.match(tab, /byId\.set\(\s*n\.id,\s*keepCard\(n, \{/);
     assert.match(tab, /return person \? keepLine\(person, line\) : line;/);
     assert.match(

@@ -122,3 +122,10 @@ test('the chart is laid out only once its opening folds are known, so it never o
     assert.match(tab, /if \(!layout \|\| !opened\) \{\s*return null;/);
     assert.match(tab, /const mountCanvas = painted && layout != null;/);
 });
+
+test('collapse all goes back to the view the chart opened with, or folds to the heads when the whole chart fits', () => {
+    const tab = readFileSync(join(import.meta.dirname, '../../resources/js/modules/employee/components/org-chart/org-chart-tab.tsx'), 'utf8');
+    assert.equal(tab.match(/openingFolds\(\)/g)?.length, 2, 'the opening and the button share one rule');
+    assert.match(tab, /const folded = opening\.size > 0 \? opening : new Set\(withReports\);/);
+    assert.match(tab, /collapsed: prev\.collapsed\.size > 0 \? new Set\(\) : folded, focus: null/);
+});
