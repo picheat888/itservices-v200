@@ -7,7 +7,7 @@ import { StatusBadge } from '@/shared/components/status-badge';
 import { UserAvatar } from '@/shared/components/user-avatar';
 import { useRowSort } from '@/shared/hooks/use-row-sort';
 import { localName, localPair } from '@/shared/lib/local-name';
-import type { Employee } from '@/shared/types';
+import type { Employee, Lang } from '@/shared/types';
 import { Dialog, DialogContent, focusDialogOnOpen, mediumDialogContentClass } from '@/shared/ui/dialog';
 import { useUiStore } from '@/stores/ui';
 import type { UseQueryResult } from '@tanstack/react-query';
@@ -59,13 +59,13 @@ export function MembersDialog({
     const { data: members = [], isLoading } = membersQuery;
     const failed = membersQuery.isError && !membersQuery.data;
 
-    const units: Record<UnitColumn, { header: string; text: (m: Employee) => string | null | undefined }> = {
-        department: { header: t('department'), text: (m) => localPair(m.department, m.department_th, lang) },
-        section: { header: t('emp_section'), text: (m) => localPair(m.section, m.section_th, lang) },
+    const units: Record<UnitColumn, { header: string; text: (m: Employee, as?: Lang) => string | null | undefined }> = {
+        department: { header: t('department'), text: (m, as = lang) => localPair(m.department, m.department_th, as) },
+        section: { header: t('emp_section'), text: (m, as = lang) => localPair(m.section, m.section_th, as) },
         position: { header: t('position'), text: (m) => m.position },
     };
     const sorted = useRowSort(members, {
-        name: (m) => localName(m, lang),
+        name: (m, as) => localName(m, as),
         code: (m) => m.code,
         department: units.department.text,
         section: units.section.text,

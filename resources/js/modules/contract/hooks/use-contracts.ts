@@ -1,7 +1,7 @@
 import { SIDEBAR_BADGES_KEY } from '@/shared/hooks/use-sidebar-badges';
 import { FRESH_VIEW } from '@/shared/lib/freshness';
+import type { Lang } from '@/shared/types';
 import { dropNew, markNew } from '@/stores/new-rows';
-import { useUiStore } from '@/stores/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { contractApi, type ContractPayload } from '../api/contractApi';
 
@@ -10,12 +10,11 @@ const SUMMARY = ['contracts-summary'] as const;
 
 /** Paginated contract list; the "expiring" tab is server-filtered. */
 export const useContracts = (
-    params: { page: number; per_page: number; search: string; tab: string; type?: string; sort?: string },
+    params: { page: number; per_page: number; search: string; tab: string; type?: string; sort?: string; sort_lang?: Lang },
     enabled = true,
 ) => {
-    const lang = useUiStore((s) => s.lang);
     return useQuery({
-        queryKey: ['contracts-list', params, lang],
+        queryKey: ['contracts-list', params],
         queryFn: () =>
             contractApi.list({
                 page: params.page,
@@ -24,6 +23,7 @@ export const useContracts = (
                 tab: params.tab,
                 type: params.type || undefined,
                 sort: params.sort || undefined,
+                sort_lang: params.sort_lang,
             }),
         placeholderData: (prev) => prev,
         ...FRESH_VIEW,

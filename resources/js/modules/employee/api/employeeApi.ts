@@ -1,12 +1,13 @@
 import type { BarUnit, MonthBar } from '@/shared/components/month-bar-chart';
 import { overviewPeriodParams, type OverviewPeriod } from '@/shared/components/overview-period';
-import { ensureCsrf, http } from '@/shared/lib/http';
+import { ensureCsrf, http, listConfig } from '@/shared/lib/http';
 import type {
     ApiEnvelope,
     ApproverNode,
     Employee,
     EmployeeAccess,
     EmployeeOption,
+    Lang,
     MyOrgChart,
     MyOrgNode,
     OrgChartNode,
@@ -227,8 +228,15 @@ export const employeeApi = {
     requests: (id: number) => http.get<ApiEnvelope<EmployeeServiceRequest[]>>(`/employees/${id}/requests`).then((r) => r.data.data),
     summary: (period: OverviewPeriod) =>
         http.get<EmployeeSummary>('/employees/summary', { params: overviewPeriodParams(period) }).then((r) => r.data),
-    listDirectory: (params: { page: number; per_page: number; search?: string; department_id?: string; status?: string; sort?: string }) =>
-        http.get<EmployeePageResponse>('/employees', { params }).then((r) => r.data),
+    listDirectory: (params: {
+        page: number;
+        per_page: number;
+        search?: string;
+        department_id?: string;
+        status?: string;
+        sort?: string;
+        sort_lang?: Lang;
+    }) => http.get<EmployeePageResponse>('/employees', listConfig(params)).then((r) => r.data),
     /**
      * Creates the employee and returns it together with what became of the day-one
      * service requests — the employee is saved even when one of those fails, so the

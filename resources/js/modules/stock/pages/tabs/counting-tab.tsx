@@ -45,7 +45,7 @@ export function AuditTab({ can }: { can: (p: string) => boolean }) {
         isLoading: sessionsLoading,
         isFetching: sessionsFetching,
         isPlaceholderData: sessionsPlaceholder,
-    } = useStockCounts({ page, per_page: perPage, sort: sort.param }, can('view_count'));
+    } = useStockCounts({ page, per_page: perPage, ...sort.query }, can('view_count'));
     const sessions = sessionsPage?.data ?? [];
     const { cancel } = useStockCountMutations();
     const prefetch = useStockPrefetch();

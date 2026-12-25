@@ -25,12 +25,13 @@ export function useUserPreferences() {
             // choice instead — the sync effect below then pushes it up to their
             // account. Untouched fields (and sidebar, which login can't change)
             // always come from the account.
-            useUiStore.setState({
+            useUiStore.setState((s) => ({
                 dark: touched.dark ? curDark : p.dark,
                 lang: touched.lang ? curLang : p.lang,
                 sidebar: p.sidebar,
                 loginPrefsTouched: { dark: false, lang: false },
-            });
+                accountPrefsApplied: s.accountPrefsApplied + 1,
+            }));
             appliedFor.current = user.id;
         }
     }, [user]);

@@ -24,7 +24,6 @@ import { cn, toRecordId } from '@/shared/lib/utils';
 import { SUPER_ROLE } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
-import { useUiStore } from '@/stores/ui';
 import { Plus, Shield, ShieldCheck, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { GroupRole } from '../api/permissionApi';
@@ -54,7 +53,6 @@ type DefaultStep = { to: number | null; step: 'confirm' | 'saving' | 'done'; err
 export function GroupRolesTab() {
     const t = useT();
     const fmtN = useNumberFormat();
-    const lang = useUiStore((s) => s.lang);
     const { user, isSuper } = useAuth();
     const groupsQuery = useGroupRoles();
     const { data, isLoading, isFetching, isError, refetch } = groupsQuery;
@@ -115,7 +113,7 @@ export function GroupRolesTab() {
                 ),
         [groups, roleFilter, defaultGroupId],
     );
-    const rows = sortRows(listed, sort.table.value, SORT_VALUES, lang);
+    const rows = sortRows(listed, sort.table.value, SORT_VALUES, sort.lang);
 
     const columns: Column<GroupRole>[] = [
         {

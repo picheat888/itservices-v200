@@ -23,8 +23,9 @@ test('sorting is only in the headers, and clearing the filters keeps it', () => 
     assert.doesNotMatch(page, /contract_sort_|sort: null/);
 });
 
-test('the list loads again when the language changes, since vendors sort in the reader language', () => {
-    assert.match(read('resources/js/modules/contract/hooks/use-contracts.ts'), /queryKey: \['contracts-list', params, lang\]/);
+test('the list keeps its order through a language switch, without loading again', () => {
+    assert.match(read('resources/js/modules/contract/hooks/use-contracts.ts'), /queryKey: \['contracts-list', params\]/);
+    assert.match(page, /\.\.\.sort\.query/);
 });
 
 test('the linked assets sort their loaded rows and remember their widths', () => {

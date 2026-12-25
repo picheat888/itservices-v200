@@ -27,9 +27,9 @@ export function ContractAssetsTab({ assets }: { assets: ContractLinkedAsset[] })
     const sorted = useRowSort(assets, {
         asset_code: (a) => a.asset_code,
         name: (a) => a.name,
-        type: (a) => localPair(a.type, a.type_th, lang),
+        type: (a, as) => localPair(a.type, a.type_th, as),
         serial: (a) => a.serial,
-        owner: (a) => localPair(a.owner, a.owner_th, lang),
+        owner: (a, as) => localPair(a.owner, a.owner_th, as),
         status: linkedAssetStatusPlace,
     });
 

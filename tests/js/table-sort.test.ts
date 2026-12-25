@@ -1,5 +1,7 @@
 // The header sort: what each click gives, and which ?sort= values are taken.
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { nextSort, parseSort, sortParam, sortRows, type TableSort } from '../../resources/js/shared/lib/table-sort.ts';
 
@@ -49,4 +51,34 @@ test('rows sort by number or by text, equal rows keep their order, and blanks st
     assert.deepEqual(ids('name', 'asc'), [4, 2, 1, 3]);
     assert.deepEqual(ids('name', 'desc'), [1, 2, 4, 3]);
     assert.equal(sortRows(rows, null, values, 'en'), rows);
+});
+
+test('rows sort by the words of the language they are asked in', () => {
+    const rows = [
+        { en: 'Alpha', th: 'ฮ' },
+        { en: 'Beta', th: 'ก' },
+    ];
+    const values = { name: (r: (typeof rows)[0], lang: 'en' | 'th') => r[lang] };
+    const names = (lang: 'en' | 'th') => sortRows(rows, { key: 'name', dir: 'asc' }, values, lang).map((r) => r.en);
+    assert.deepEqual(names('en'), ['Alpha', 'Beta']);
+    assert.deepEqual(names('th'), ['Beta', 'Alpha']);
+});
+
+test('no list or loaded table sorts in the language on screen, only in the one its order was picked in', () => {
+    const modules = join(import.meta.dirname, '../../resources/js/modules');
+    const files = readdirSync(modules, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f));
+    for (const file of files) {
+        const source = readFileSync(join(modules, file), 'utf8');
+        for (const [call] of source.matchAll(/sortRows\([\s\S]*?\);/g)) assert.doesNotMatch(call, /,\s*lang,?\s*\)/, file);
+        assert.doesNotMatch(source, /queryKey: \[[^\]]*params, lang\]/, file);
+    }
+});
+
+test('the account language arriving after the page mounted is the one a list sorts in', () => {
+    const js = join(import.meta.dirname, '../../resources/js');
+    assert.match(readFileSync(join(js, 'modules/auth/hooks/use-user-preferences.ts'), 'utf8'), /accountPrefsApplied: s\.accountPrefsApplied \+ 1/);
+    assert.match(
+        readFileSync(join(js, 'shared/hooks/use-sort-lang.ts'), 'utf8'),
+        /if \(applied !== seen\) \{\s*setSeen\(applied\);\s*setLang\(useUiStore\.getState\(\)\.lang\);/,
+    );
 });

@@ -2,15 +2,13 @@ import { SIDEBAR_BADGES_KEY } from '@/shared/hooks/use-sidebar-badges';
 import { FRESH_MS } from '@/shared/lib/freshness';
 import type { RequestSourceOption } from '@/shared/types';
 import { markNew } from '@/stores/new-rows';
-import { useUiStore } from '@/stores/ui';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { requestApi, type RequestListParams, type RequestManagedChoice, type SubmitRequestPayload } from '../api/requestApi';
 
-/** Server-paginated request list (KPI meta rides along); names sort in the reader's language. */
+/** Server-paginated request list (KPI meta rides along); a language switch keeps the order. */
 export function useRequests(params: RequestListParams, enabled = true) {
-    const lang = useUiStore((s) => s.lang);
     return useQuery({
-        queryKey: ['requests-list', params, lang],
+        queryKey: ['requests-list', params],
         queryFn: () =>
             requestApi.list({
                 ...params,

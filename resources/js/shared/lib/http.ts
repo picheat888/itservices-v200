@@ -17,7 +17,7 @@ import {
 import { redirectToLogin, signedOutRedirectFor } from '@/shared/lib/login-redirect';
 import { formatNumber } from '@/shared/lib/number';
 import { ME_KEY, queryClient } from '@/shared/lib/query-client';
-import type { User } from '@/shared/types';
+import type { Lang, User } from '@/shared/types';
 import { useAppErrorStore } from '@/stores/app-error';
 import { useToastStore } from '@/stores/toast';
 import { useUiStore } from '@/stores/ui';
@@ -43,10 +43,16 @@ export const http = axios.create({
     },
 });
 
-// The reader's language, read per request, so server messages come back in it (SetRequestLocale)
+// The reader's language, read per request, so server messages come back in it (SetRequestLocale); a call may name its own
 http.interceptors.request.use((cfg) => {
-    cfg.headers.set('X-Locale', useUiStore.getState().lang);
+    cfg.headers.set('X-Locale', useUiStore.getState().lang, false);
     return cfg;
+});
+
+/** Request options of a list: `sort_lang`, the language its names are ordered in, goes as the call's own language. */
+export const listConfig = <P extends { sort_lang?: Lang }>({ sort_lang, ...params }: P) => ({
+    params,
+    headers: sort_lang && { 'X-Locale': sort_lang },
 });
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

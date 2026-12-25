@@ -1,4 +1,4 @@
-import { useT } from '@/lang';
+import { translate, useT } from '@/lang';
 import { useAuth } from '@/modules/auth';
 import { AvatarStack } from '@/shared/components/avatar-stack';
 import { ClearFiltersButton } from '@/shared/components/clear-filters-button';
@@ -23,7 +23,7 @@ import { formatNumber } from '@/shared/lib/number';
 import { readTabParam } from '@/shared/lib/tab-param';
 import { sortRows } from '@/shared/lib/table-sort';
 import { cn, toRecordId } from '@/shared/lib/utils';
-import type { AccessKind, EmailGroup, FileShare, SocialPlatform, Software } from '@/shared/types';
+import type { AccessKind, EmailGroup, FileShare, Lang, SocialPlatform, Software } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { useUiStore } from '@/stores/ui';
@@ -129,8 +129,8 @@ export default function AccessControlPage() {
     const lang = useUiStore((s) => s.lang);
     // Department / owner in the UI language (stored English name stays the filter key).
     type Located = { department?: string | null; department_th?: string | null; owner?: string | null; owner_th?: string | null };
-    const deptLabel = (r: Located) => localName(r.department ? { name: r.department, name_th: r.department_th } : null, lang);
-    const ownerLabel = (r: Located) => localName(r.owner ? { name: r.owner, name_th: r.owner_th } : null, lang);
+    const deptLabel = (r: Located, as: Lang = lang) => localName(r.department ? { name: r.department, name_th: r.department_th } : null, as);
+    const ownerLabel = (r: Located, as: Lang = lang) => localName(r.owner ? { name: r.owner, name_th: r.owner_th } : null, as);
     const { can } = useAuth();
     // access.module opens the page; Overview and each registry have a view key, and edit also covers owners and members
     const canOverview = can('access.overview');
@@ -285,19 +285,19 @@ export default function AccessControlPage() {
         egFiltered,
         egSort.table.value,
         { name: (g) => g.name, owner: ownerLabel, members: (g) => g.members_count, department: deptLabel },
-        lang,
+        egSort.lang,
     );
     const sortedShares = sortRows(
         fsFiltered,
         fsSort.table.value,
         { name: (s) => s.name, size: shareSizeKb, owner: ownerLabel, department: deptLabel, members: (s) => s.members_count },
-        lang,
+        fsSort.lang,
     );
     const sortedPlatforms = sortRows(
         spRows,
         spSort.table.value,
         { name: (p) => p.name, policy: (p) => p.policy, members: (p) => p.members_count },
-        lang,
+        spSort.lang,
     );
     const sortedSoftware = sortRows(
         swFiltered,
@@ -305,11 +305,11 @@ export default function AccessControlPage() {
         {
             name: (s) => s.name,
             publisher: (s) => s.publisher,
-            license_type: (s) => t(`access_lic_${s.license_type}`),
+            license_type: (s, as) => translate(as, `access_lic_${s.license_type}`),
             seats: seatsUsed,
             members: (s) => s.members_count,
         },
-        lang,
+        swSort.lang,
     );
 
     // Small label above a filter select (icon + text), matching the Asset filter panel.

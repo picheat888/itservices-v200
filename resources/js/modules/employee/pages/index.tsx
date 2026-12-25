@@ -182,18 +182,18 @@ export default function EmployeesPage() {
         {
             code: (d) => d.code,
             tag: (d) => d.tag,
-            name: (d) => localName(d, lang),
+            name: (d, as) => localName(d, as),
             sections: (d) => d.sections_count ?? 0,
             members: (d) => d.active_employees_count ?? 0,
         },
-        lang,
+        deptSort.lang,
     );
     const posSort = useTableSort(list, POS_SORT_KEYS, POS_SORT_FALLBACK);
     const sortedPositions = sortRows(
         positions,
         posSort.table.value,
         { code: (p) => p.code, title: (p) => p.title, members: (p) => p.active_employees_count ?? 0 },
-        lang,
+        posSort.lang,
     );
 
     const [editEmp, setEditEmp] = useState<Employee | null>(null);
@@ -926,7 +926,7 @@ function DirectoryTab({
         search: sentSearch,
         department_id: deptFilter,
         status: statusFilter,
-        sort: sort.param,
+        ...sort.query,
     });
     const rows = data?.data ?? [];
     const total = data?.meta?.total ?? 0;

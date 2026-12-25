@@ -84,7 +84,7 @@ export function LoginLogTab() {
         event,
         from: range?.from,
         to: range?.to,
-        sort: sort.param,
+        ...sort.query,
     });
     // A failed refetch keeps the rows on screen
     const failed = isError && !data;

@@ -103,7 +103,7 @@ export function RequestsTab({
     } = useStockRequests({
         page,
         per_page: perPage,
-        sort: sort.param,
+        ...sort.query,
         status: status === 'all' ? undefined : status,
         search: sentSearch || undefined,
     });

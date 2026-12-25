@@ -2,8 +2,8 @@ import { overviewPeriodKey, type OverviewPeriod } from '@/shared/components/over
 import { SIDEBAR_BADGES_KEY } from '@/shared/hooks/use-sidebar-badges';
 import { FRESH_MS, FRESH_VIEW } from '@/shared/lib/freshness';
 import { ME_KEY } from '@/shared/lib/query-client';
+import type { Lang } from '@/shared/types';
 import { dropNew, markNew } from '@/stores/new-rows';
-import { useUiStore } from '@/stores/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { employeeApi, type EmployeePayload, type UpdateCredentialsPayload } from '../api/employeeApi';
@@ -125,7 +125,7 @@ export function useMyOrgChart(enabled = true) {
     return useQuery({ queryKey: ['org-chart', 'mine'], queryFn: employeeApi.myOrgChart, enabled, ...FRESH_VIEW });
 }
 
-/** Paginated directory query — search, filters and sort are server-side; names sort in the reader's language. */
+/** Paginated directory query — search, filters and sort are server-side; a language switch keeps the order. */
 export function useEmployeeDirectory(params: {
     page: number;
     per_page: number;
@@ -133,10 +133,10 @@ export function useEmployeeDirectory(params: {
     department_id: string;
     status: string;
     sort?: string;
+    sort_lang?: Lang;
 }) {
-    const lang = useUiStore((s) => s.lang);
     return useQuery({
-        queryKey: ['employees-directory', params, lang],
+        queryKey: ['employees-directory', params],
         queryFn: () =>
             employeeApi.listDirectory({
                 page: params.page,
@@ -145,6 +145,7 @@ export function useEmployeeDirectory(params: {
                 department_id: params.department_id !== 'all' ? params.department_id : undefined,
                 status: params.status !== 'all' ? params.status : undefined,
                 sort: params.sort,
+                sort_lang: params.sort_lang,
             }),
         placeholderData: (prev) => prev,
         ...FRESH_VIEW,

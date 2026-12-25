@@ -1,6 +1,6 @@
 import type { LoginEventRow, LoginEventType } from '@/modules/auth';
-import { ensureCsrf, http } from '@/shared/lib/http';
-import type { ApiEnvelope } from '@/shared/types';
+import { ensureCsrf, http, listConfig } from '@/shared/lib/http';
+import type { ApiEnvelope, Lang } from '@/shared/types';
 import type { CardLayout } from '../lib/card-layout';
 
 export interface RoleRow {
@@ -112,6 +112,7 @@ export interface LoginEventParams {
     to?: string;
     /** A column of the log (`<key>_asc|desc`). */
     sort?: string;
+    sort_lang?: Lang;
 }
 
 export interface LoginEventsResponse {
@@ -217,8 +218,9 @@ export const permissionApi = {
             .then((r) => r.data),
     loginEvents: (p: LoginEventParams) =>
         http
-            .get<LoginEventsResponse>('/login-events', {
-                params: {
+            .get<LoginEventsResponse>(
+                '/login-events',
+                listConfig({
                     page: p.page,
                     per_page: p.perPage,
                     search: p.search || undefined,
@@ -226,8 +228,9 @@ export const permissionApi = {
                     from: p.from || undefined,
                     to: p.to || undefined,
                     sort: p.sort,
-                },
-            })
+                    sort_lang: p.sort_lang,
+                }),
+            )
             .then((r) => r.data),
 };
 

@@ -5,6 +5,7 @@ import { EmptyState } from '@/shared/components/empty-state';
 import { useDateColumnWidth } from '@/shared/hooks/use-date-column-width';
 import { useLocalPair } from '@/shared/hooks/use-local-name';
 import { useRowSort } from '@/shared/hooks/use-row-sort';
+import { localPair } from '@/shared/lib/local-name';
 import type { AssetTransferEntry } from '@/shared/types';
 import { AssetEventBadge } from './asset-event-badge';
 
@@ -37,9 +38,9 @@ export function AssetHistoryTab({ transfers, loading }: { transfers: AssetTransf
         {
             date: (r) => r.date,
             event: (r) => (r.kind ? EVENT_ORDER.indexOf(r.kind) : null),
-            from: (r) => pairOf(r.from_name, r.from_name_th) ?? r.from_owner,
-            to: (r) => pairOf(r.to_name, r.to_name_th) ?? r.to_owner,
-            by: (r) => pairOf(r.performed_by, r.performed_by_th),
+            from: (r, lang) => localPair(r.from_name, r.from_name_th, lang) ?? r.from_owner,
+            to: (r, lang) => localPair(r.to_name, r.to_name_th, lang) ?? r.to_owner,
+            by: (r, lang) => localPair(r.performed_by, r.performed_by_th, lang),
         },
         { key: 'date', dir: 'desc' },
     );

@@ -5,6 +5,7 @@ import { EmptyState } from '@/shared/components/empty-state';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { useSortLang } from '@/shared/hooks/use-sort-lang';
 import { localPair } from '@/shared/lib/local-name';
 import { sortRows, type TableSort } from '@/shared/lib/table-sort';
 import { cn } from '@/shared/lib/utils';
@@ -22,7 +23,7 @@ import { sheetSummary } from '../../lib/count-sheet';
 import { stockRefusalText } from '../../lib/refusal';
 import { CountDialogPending, CountFacts, CountLinesTable, pendingFrameClass } from './count-dialog-parts';
 import { CountKpiCards } from './count-kpi-cards';
-import { useCountSortValues, varianceOf } from './count-line-parts';
+import { COUNT_SORT_VALUES, varianceOf } from './count-line-parts';
 import { CountReadRow } from './count-sheet-row';
 
 export function CountDoneDialog({
@@ -62,7 +63,11 @@ export function CountDoneDialog({
     // Each opening starts on the differing rows only
     const [onlyDiff, setOnlyDiff] = useState(true);
     const [sort, setSort] = useState<TableSort | null>(null);
-    const sortValues = useCountSortValues();
+    const [sortLang, pinSortLang] = useSortLang();
+    const pickSort = (next: TableSort | null) => {
+        pinSortLang();
+        setSort(next);
+    };
     const [wasOpen, setWasOpen] = useState(open);
     if (open !== wasOpen) {
         setWasOpen(open);
@@ -74,7 +79,7 @@ export function CountDoneDialog({
 
     const lines = shown?.lines ?? [];
     const differing = lines.filter((l) => (varianceOf(l) ?? 0) !== 0);
-    const rows = sortRows(onlyDiff ? differing : lines, sort, sortValues, lang);
+    const rows = sortRows(onlyDiff ? differing : lines, sort, COUNT_SORT_VALUES, sortLang);
     const manual = shown?.adjust_mode === 'manual';
     const showRecount = canRecount && !manual && shown?.warehouse_id != null && differing.length > 0;
 
@@ -143,7 +148,7 @@ export function CountDoneDialog({
 
                             <CountLinesTable
                                 kind="done"
-                                sort={{ value: sort, onChange: setSort }}
+                                sort={{ value: sort, onChange: pickSort }}
                                 after={rows.length === 0 && <EmptyState title={t('stock_count_nothing_to_adjust')} className="min-h-0 py-8" />}
                             >
                                 <tbody>

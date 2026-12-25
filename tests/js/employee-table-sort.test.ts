@@ -19,7 +19,8 @@ test('the directory and its server list sort by the same columns', () => {
     assert.equal(offered.length, 7);
     assert.deepEqual(listed(page, 'DIRECTORY_SORT_KEYS'), offered);
     assert.deepEqual(names(body, /^ {12}'(\w+)' =>/gm), offered);
-    assert.match(read(`${module}/hooks/use-employees.ts`), /queryKey: \['employees-directory', params, lang\]/);
+    assert.match(read(`${module}/hooks/use-employees.ts`), /queryKey: \['employees-directory', params\]/);
+    assert.match(page, /\.\.\.sort\.query/);
 });
 
 test('positions, departments and sections sort in the browser by every key their headers offer', () => {

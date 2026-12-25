@@ -1,4 +1,4 @@
-import { useT } from '@/lang';
+import { translate, useT } from '@/lang';
 import { useAuth } from '@/modules/auth';
 import { type Column, DataTable } from '@/shared/components/data-table';
 import { DateTimeCell } from '@/shared/components/date-time-cell';
@@ -7,6 +7,7 @@ import { StatusBadge } from '@/shared/components/status-badge';
 import { useDateColumnWidth } from '@/shared/hooks/use-date-column-width';
 import { useLocalPair } from '@/shared/hooks/use-local-name';
 import { useRowSort } from '@/shared/hooks/use-row-sort';
+import { localPair } from '@/shared/lib/local-name';
 import type { AssetTicket, TicketPriority, TicketStatus } from '@/shared/types';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -47,11 +48,11 @@ export function AssetTicketsTab({ tickets, loading }: { tickets: AssetTicket[]; 
         tickets,
         {
             subject: (tk) => tk.subject,
-            category: (tk) => t(`ticket_cat_${tk.category}`),
+            category: (tk, lang) => translate(lang, `ticket_cat_${tk.category}`),
             priority: (tk) => (tk.priority ? PRIORITY_ORDER.indexOf(tk.priority) : null),
             status: (tk) => STATUS_ORDER.indexOf(tk.status),
             created_at: (tk) => tk.created_at,
-            assignee: (tk) => pairOf(tk.assignee_name, tk.assignee_name_th),
+            assignee: (tk, lang) => localPair(tk.assignee_name, tk.assignee_name_th, lang),
         },
         { key: 'created_at', dir: 'desc' },
     );

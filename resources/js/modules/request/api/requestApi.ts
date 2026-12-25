@@ -1,5 +1,5 @@
-import { ensureCsrf, http } from '@/shared/lib/http';
-import type { ApiEnvelope, RequestFieldSchema, RequestSourceOption, ServiceRequest, WorkflowStep } from '@/shared/types';
+import { ensureCsrf, http, listConfig } from '@/shared/lib/http';
+import type { ApiEnvelope, Lang, RequestFieldSchema, RequestSourceOption, ServiceRequest, WorkflowStep } from '@/shared/types';
 
 /** Aggregates the list endpoint returns next to the page (KPI cards + tab chips). */
 export interface RequestPageMeta {
@@ -33,6 +33,7 @@ export interface RequestPageResponse {
 export interface RequestListParams {
     /** A list column (`<key>_asc|desc`); activity = last moved first (dashboard feed); oldest = filed first (approval queue card). */
     sort?: string;
+    sort_lang?: Lang;
     page: number;
     per_page: number;
     search?: string;
@@ -102,7 +103,7 @@ async function mutate<T>(method: 'post' | 'put', url: string, body?: unknown): P
 }
 
 export const requestApi = {
-    list: (params: RequestListParams) => http.get<RequestPageResponse>('/service-requests', { params }).then((r) => r.data),
+    list: (params: RequestListParams) => http.get<RequestPageResponse>('/service-requests', listConfig(params)).then((r) => r.data),
     get: (id: number) => http.get<ApiEnvelope<ServiceRequest>>(`/service-requests/${id}`).then((r) => r.data.data),
     options: () => http.get<ApiEnvelope<RequestOptionsResponse>>('/service-requests/options').then((r) => r.data.data),
     fieldOptions: <T extends RequestSourceOption | RequestManagedChoice>(type: string, field: string) =>

@@ -19,8 +19,8 @@ test('the request list and its server list sort by the same columns', () => {
 });
 
 test('all three scopes send the sort; the overview clears it and the filters button keeps it', () => {
-    assert.equal(page.match(/sort: sort\.param/g)?.length, 3);
+    assert.equal(page.match(/\.\.\.sort\.query/g)?.length, 3);
     assert.match(page, /const LIST_KEYS = \[[^\]]*'sort'[^\]]*\]/);
     assert.doesNotMatch(/const clearFilters = [^\n]+/.exec(page)?.[0] ?? '', /sort/);
-    assert.match(read('resources/js/modules/request/hooks/use-requests.ts'), /queryKey: \['requests-list', params, lang\]/);
+    assert.match(read('resources/js/modules/request/hooks/use-requests.ts'), /queryKey: \['requests-list', params\]/);
 });

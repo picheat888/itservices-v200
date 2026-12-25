@@ -1,4 +1,4 @@
-import { useT } from '@/lang';
+import { translate, useT } from '@/lang';
 import { type Column, DataTable } from '@/shared/components/data-table';
 import { EmptyPane } from '@/shared/components/empty-pane';
 import { StatusBadge } from '@/shared/components/status-badge';
@@ -7,6 +7,7 @@ import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useLocalPair } from '@/shared/hooks/use-local-name';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useRowSort } from '@/shared/hooks/use-row-sort';
+import { localPair } from '@/shared/lib/local-name';
 import { cn } from '@/shared/lib/utils';
 import { type StockMovementType } from '@/shared/types';
 import { useEffect, useState } from 'react';
@@ -46,10 +47,10 @@ export function StockMovementsTab({ itemId }: { itemId: number }) {
         {
             moved_at: (m) => m.moved_at,
             doc_no: (m) => m.doc_no,
-            type: (m) => typeLabel(m.type),
+            type: (m, lang) => translate(lang, `stock_mv_${m.type}`),
             qty: (m) => MV_META[m.type].sign * m.qty || m.qty,
             route: (m) => routeOf(m),
-            recorded_by: (m) => pairOf(m.recorded_by, m.recorded_by_th),
+            recorded_by: (m, lang) => localPair(m.recorded_by, m.recorded_by_th, lang),
         },
         { key: 'moved_at', dir: 'desc' },
     );

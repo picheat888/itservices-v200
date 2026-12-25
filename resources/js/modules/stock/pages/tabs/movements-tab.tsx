@@ -81,7 +81,7 @@ export function MovementsTab() {
         isLoading: movementsLoading,
         isFetching: movementsFetching,
         isPlaceholderData: movementsPlaceholder,
-    } = useStockMovements({ type: type === 'all' ? undefined : type, search: sentSearch || undefined, page, per_page: perPage, sort: sort.param });
+    } = useStockMovements({ type: type === 'all' ? undefined : type, search: sentSearch || undefined, page, per_page: perPage, ...sort.query });
     const movements = movementsPage?.data ?? [];
     // Movements the user just recorded stay on top for a minute
     const newMoves = useNewRows({

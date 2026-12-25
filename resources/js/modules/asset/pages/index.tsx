@@ -445,14 +445,14 @@ export default function AssetsPage() {
             source: sourceFilter || undefined,
             status: statusFilter || undefined,
             warehouse: warehouseFilter || undefined,
-            sort: inventorySort.param,
+            ...inventorySort.query,
         },
         tab === 'inventory',
     );
     const { data: listData, isLoading, isFetching, isPlaceholderData } = listQuery;
     const { accept } = useAssetMutations();
     const transfersQuery = useAssetTransfers(
-        { page: searchChanged ? 1 : page, per_page: perPage, search: sentSearch, sort: transferSort.param },
+        { page: searchChanged ? 1 : page, per_page: perPage, search: sentSearch, ...transferSort.query },
         tab === 'transfers',
     );
     const { data: transferLog, isLoading: transfersLoading, isFetching: transfersFetching, isPlaceholderData: transfersPlaceholder } = transfersQuery;

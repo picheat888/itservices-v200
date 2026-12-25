@@ -32,11 +32,15 @@ test('the filter panel no longer carries a sort choice', () => {
     assert.doesNotMatch(read('resources/js/modules/stock/pages/index.tsx'), /stock_sort_|filterIds\.sort/);
 });
 
-test('the four lists load again when the language changes, since names sort in the reader language', () => {
+test('the four lists keep their order through a language switch, without loading again', () => {
     const hooks = read('resources/js/modules/stock/hooks/use-stock.ts');
     for (const key of ["...ITEMS, 'page'", '...MOVEMENTS', '...REQUESTS', '...COUNTS']) {
-        assert.ok(hooks.includes(`queryKey: [${key}, params, lang]`), key);
+        assert.ok(hooks.includes(`queryKey: [${key}, params]`), key);
     }
+    for (const tab of ['movements', 'requests', 'counting']) {
+        assert.match(read(`resources/js/modules/stock/pages/tabs/${tab}-tab.tsx`), /\.\.\.sort\.query/, tab);
+    }
+    assert.match(read('resources/js/modules/stock/pages/index.tsx'), /sort: itemSort,\s*sort_lang: itemSortLang/);
 });
 
 test('the item detail tables sort their loaded rows and remember their widths', () => {

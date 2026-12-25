@@ -1,6 +1,6 @@
 // Read-only parts of an employee record shared by the Employee viewer and My Profile:
 // rail rows, identity chips, and the Assets / Tickets / Requests / Access tabs.
-import { useT } from '@/lang';
+import { translate, useT } from '@/lang';
 import { TicketCategoryIcon, TicketStatusBadge } from '@/modules/ticket';
 import { DataTable, type Column } from '@/shared/components/data-table';
 import { DateTimeCell } from '@/shared/components/date-time-cell';
@@ -343,7 +343,7 @@ export function TicketsPane({
     const sorted = useRowSort(tickets, {
         requested: (tk) => tk.created_at,
         subject: (tk) => tk.subject,
-        category: (tk) => t(`ticket_cat_${tk.category}`),
+        category: (tk, lang) => translate(lang, `ticket_cat_${tk.category}`),
         status: (tk) => TICKET_STATUSES.indexOf(tk.status),
     });
     if (tickets.length === 0 && !loading) {
@@ -420,8 +420,8 @@ export function RequestsPane({ requests, loading, empty }: { requests: EmployeeS
     const dateWidth = useDateColumnWidth();
     const sorted = useRowSort(requests, {
         submitted: (r) => r.created_at,
-        title: (r) => requestTitle(r, t, lang),
-        type: (r) => t(REQUEST_TYPE_META[r.type].labelKey),
+        title: (r, as) => requestTitle(r, (key) => translate(as, key), as),
+        type: (r, as) => translate(as, REQUEST_TYPE_META[r.type].labelKey),
         status: (r) => REQUEST_STATUSES.indexOf(r.status),
     });
     if (requests.length === 0 && !loading) {

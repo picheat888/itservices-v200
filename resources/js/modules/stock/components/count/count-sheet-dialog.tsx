@@ -7,6 +7,7 @@ import { StatusBadge } from '@/shared/components/status-badge';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { useSortLang } from '@/shared/hooks/use-sort-lang';
 import { localPair } from '@/shared/lib/local-name';
 import { searchLabel } from '@/shared/lib/search-words';
 import { sortParam, sortRows, type TableSort } from '@/shared/lib/table-sort';
@@ -37,7 +38,7 @@ import {
 import { stockRefusalText } from '../../lib/refusal';
 import { CountChip } from './count-chip';
 import { CountDialogPending, CountFacts, CountLinesTable, pendingFrameClass } from './count-dialog-parts';
-import { useCountSortValues } from './count-line-parts';
+import { COUNT_SORT_VALUES } from './count-line-parts';
 import { CountReviewDialog } from './count-review-dialog';
 import { CountSerialDialog } from './count-serial-dialog';
 import { CountReadRow, CountSheetRow } from './count-sheet-row';
@@ -89,7 +90,11 @@ export function CountSheetDialog({
     const [chip, setChip] = useState<SheetChip>('all');
     const [query, setQuery] = useState('');
     const [sort, setSort] = useState<TableSort | null>(null);
-    const sortValues = useCountSortValues();
+    const [sortLang, pinSortLang] = useSortLang();
+    const pickSort = (next: TableSort | null) => {
+        pinSortLang();
+        setSort(next);
+    };
     const [filterRun, setFilterRun] = useState(0);
     const [serial, setSerial] = useState<{ lineId: number; open: boolean } | null>(null);
     const [review, setReview] = useState<{ open: boolean; lines: StockCountLine[] }>({ open: false, lines: [] });
@@ -126,11 +131,11 @@ export function CountSheetDialog({
     const summary = sheetSummary(lines);
 
     // The rows a filter picks stay in view and in place while they are edited, until the filter or the order is set again
-    const filterKey = [openKey, savedLines.length, chip, query, filterRun, sort && sortParam(sort), lang].join('|');
+    const filterKey = [openKey, savedLines.length, chip, query, filterRun, sort && sortParam(sort), sortLang].join('|');
     const [picked, setPicked] = useState<{ key: string; ids: number[] } | null>(null);
     let shownIds = picked?.key === filterKey ? picked.ids : null;
     if (shownIds === null) {
-        shownIds = filterIds(sortRows(lines, sort, sortValues, lang), chip, query);
+        shownIds = filterIds(sortRows(lines, sort, COUNT_SORT_VALUES, sortLang), chip, query);
         setPicked({ key: filterKey, ids: shownIds });
     }
     const visible = linesByIds(lines, shownIds);
@@ -345,7 +350,7 @@ export function CountSheetDialog({
                             {/* Lines: the header stays, only the table scrolls */}
                             <CountLinesTable
                                 kind="sheet"
-                                sort={{ value: sort, onChange: setSort }}
+                                sort={{ value: sort, onChange: pickSort }}
                                 bodyRef={tableRef}
                                 after={
                                     visible.length === 0 && <EmptyState kind="search" title={t('stock_count_no_match')} className="min-h-0 py-10" />

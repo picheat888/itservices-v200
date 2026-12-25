@@ -1,5 +1,5 @@
 // Serials tab of the item detail: the serial numbers not issued out, ten a page.
-import { useT } from '@/lang';
+import { translate, useT } from '@/lang';
 import { DataTable, type Column } from '@/shared/components/data-table';
 import { EmptyState } from '@/shared/components/empty-state';
 import { SectionLabel } from '@/shared/components/section-label';
@@ -33,7 +33,7 @@ export function ItemSerialsTab({ serials }: { serials: Serial[] }) {
         serials,
         {
             serial: (s) => s.serial,
-            status: (s) => statusText(s),
+            status: (s, lang) => translate(lang, `stock_sn_${s.status}`),
             warehouse: (s) => s.warehouse,
             received_at: (s) => s.received_at,
         },

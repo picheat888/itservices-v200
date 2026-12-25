@@ -1,4 +1,4 @@
-import { useT } from '@/lang';
+import { translate, useT } from '@/lang';
 import { useDepartments, useEmployeePicker, useEmployeesByIds } from '@/modules/employee';
 import { DataTable, type Column } from '@/shared/components/data-table';
 import { FocusDialogHeader } from '@/shared/components/dialog-header';
@@ -17,13 +17,15 @@ import { useRowSort } from '@/shared/hooks/use-row-sort';
 import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { refusalReason, refusalText } from '@/shared/lib/api-errors';
+import { localName } from '@/shared/lib/local-name';
 import { cn } from '@/shared/lib/utils';
-import type { AccessKind, AccessMember, EmployeeOption } from '@/shared/types';
+import type { AccessKind, AccessMember, EmployeeOption, Lang } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { useConfirm } from '@/shared/ui/confirm-dialog';
 import { Dialog, DialogContent, DialogFooterBar, focusDialogContentClass, focusDialogOnOpen } from '@/shared/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { useToastStore, type ToastIcon } from '@/stores/toast';
+import { useUiStore } from '@/stores/ui';
 import { Folder, Globe, Package, Pencil, Plus, SquarePen, Trash2, TriangleAlert, User, Users } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useAccessMutations, useResourceMembers, useSetEmailGroupOwner, useSetFileShareOwner } from '../hooks/use-access';
@@ -111,6 +113,7 @@ export function MembersDrawer({
     const t = useT();
     const fmtN = useNumberFormat();
     const nameOf = useLocalName();
+    const lang = useUiStore((s) => s.lang);
     const confirm = useConfirm();
     // Keep the last permission flags while the dialog animates closed
     const [heldPerms, setHeldPerms] = useState({ canEdit, canDelete });
@@ -255,9 +258,9 @@ export function MembersDrawer({
     const ownerEmp = ownerId ? empById.get(Number(ownerId)) : undefined;
     const ownerName = ownerId ? (ownerEmp ? nameOf(ownerEmp) : (tgt?.owner ?? null)) : null;
     // Member name in the UI language (employee record when loaded).
-    const memberName = (m: AccessMember) => {
+    const memberName = (m: AccessMember, as: Lang = lang) => {
         const emp = empById.get(m.employee_id);
-        return emp ? nameOf(emp) : m.employee;
+        return emp ? localName(emp, as) : m.employee;
     };
 
     const add = async () => {
@@ -288,9 +291,9 @@ export function MembersDrawer({
     const sorted = useRowSort(sortedMembers, {
         member: memberName,
         dept: deptOf,
-        level: (m) => {
+        level: (m, as) => {
             const label = LEVEL_LABEL[m.access_level ?? ''];
-            return label ? t(label) : m.access_level;
+            return label ? translate(as, label) : m.access_level;
         },
     });
 

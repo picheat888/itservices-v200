@@ -179,11 +179,11 @@ export default function RequestsPage() {
     const [period, setPeriod] = useOverviewPeriod();
     const listParams =
         tab === 'approvals'
-            ? { page, per_page: perPage, search: sentSearch, status, type, sort: sort.param, ...filed, scope: 'approvals' as const }
+            ? { page, per_page: perPage, search: sentSearch, status, type, ...sort.query, ...filed, scope: 'approvals' as const }
             : tab === 'queue'
-              ? { page, per_page: perPage, search: sentSearch, status, type, sort: sort.param, ...filed, scope: 'queue' as const }
+              ? { page, per_page: perPage, search: sentSearch, status, type, ...sort.query, ...filed, scope: 'queue' as const }
               : tab === 'all'
-                ? { page, per_page: perPage, search: sentSearch, status, type, sort: sort.param, ...filed }
+                ? { page, per_page: perPage, search: sentSearch, status, type, ...sort.query, ...filed }
                 : { page: 1, per_page: 6, sort: 'activity', ...overviewPeriodParams(period) };
     const { data: pageData, isLoading, isFetching, isPlaceholderData, isError, refetch, dataUpdatedAt } = useRequests(listParams);
     const rows = pageData?.data ?? [];

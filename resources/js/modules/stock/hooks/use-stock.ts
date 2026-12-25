@@ -1,9 +1,8 @@
 import { SIDEBAR_BADGES_KEY } from '@/shared/hooks/use-sidebar-badges';
 import { FRESH_LIST, FRESH_MS, FRESH_VIEW } from '@/shared/lib/freshness';
 import type { RowId } from '@/shared/lib/new-rows';
-import type { StockMovement, StockRequest } from '@/shared/types';
+import type { Lang, StockMovement, StockRequest } from '@/shared/types';
 import { dropNew, markNew } from '@/stores/new-rows';
-import { useUiStore } from '@/stores/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     getLot,
@@ -46,9 +45,8 @@ export const useStockItems = (filters: StockItemFilters, enabled = true) =>
 
 /** Server-paginated item list for the Stock items table (page/sort/filters handled by the API). */
 export const useStockItemsPage = (params: StockItemPageParams, enabled = true) => {
-    const lang = useUiStore((s) => s.lang);
     return useQuery({
-        queryKey: [...ITEMS, 'page', params, lang],
+        queryKey: [...ITEMS, 'page', params],
         queryFn: () => stockApi.listPage(params),
         enabled,
         placeholderData: (prev) => prev,
@@ -103,12 +101,11 @@ export function useStockItemMutations() {
  * Pass enabled=false to skip the fetch (e.g. when the caller lacks view_events permission).
  */
 export const useStockMovements = (
-    params: { type?: string; search?: string; page?: number; per_page?: number; sort?: string } = {},
+    params: { type?: string; search?: string; page?: number; per_page?: number; sort?: string; sort_lang?: Lang } = {},
     enabled = true,
 ) => {
-    const lang = useUiStore((s) => s.lang);
     return useQuery({
-        queryKey: [...MOVEMENTS, params, lang],
+        queryKey: [...MOVEMENTS, params],
         queryFn: () => stockMovementApi.list(params),
         enabled,
         placeholderData: (prev) => prev,
@@ -198,12 +195,11 @@ export function useRecordMovement() {
 
 /** Server-paginated stock requests visible to the current user. meta carries pending/outstanding totals. */
 export const useStockRequests = (
-    params: { page?: number; per_page?: number; status?: string; search?: string; sort?: string } = {},
+    params: { page?: number; per_page?: number; status?: string; search?: string; sort?: string; sort_lang?: Lang } = {},
     enabled = true,
 ) => {
-    const lang = useUiStore((s) => s.lang);
     return useQuery({
-        queryKey: [...REQUESTS, params, lang],
+        queryKey: [...REQUESTS, params],
         queryFn: () => stockRequestApi.list(params),
         enabled,
         placeholderData: (prev) => prev,
@@ -242,10 +238,9 @@ export function useStockRequestActions() {
 }
 
 /** Server-paginated stock-count sessions (newest first). meta carries the draft total. */
-export const useStockCounts = (params: { page?: number; per_page?: number; sort?: string } = {}, enabled = true) => {
-    const lang = useUiStore((s) => s.lang);
+export const useStockCounts = (params: { page?: number; per_page?: number; sort?: string; sort_lang?: Lang } = {}, enabled = true) => {
     return useQuery({
-        queryKey: [...COUNTS, params, lang],
+        queryKey: [...COUNTS, params],
         queryFn: () => stockCountApi.list(params),
         enabled,
         placeholderData: (prev) => prev,

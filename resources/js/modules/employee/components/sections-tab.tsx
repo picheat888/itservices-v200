@@ -14,7 +14,7 @@ import { useTableSort } from '@/shared/hooks/use-table-sort';
 import { localName, localPair } from '@/shared/lib/local-name';
 import { sortRows } from '@/shared/lib/table-sort';
 import { cn } from '@/shared/lib/utils';
-import type { Section } from '@/shared/types';
+import type { Lang, Section } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { useConfirm } from '@/shared/ui/confirm-dialog';
 import { useUiStore } from '@/stores/ui';
@@ -61,7 +61,7 @@ export function SectionsTab({ canAdd, canEdit, canDelete }: { canAdd: boolean; c
 
     const sectionLabel = (s: Section) => localName(s, lang);
     const deptById = useMemo(() => new Map(departments.map((d) => [d.id, d])), [departments]);
-    const deptLabel = (s: Section) => localPair(s.department, deptById.get(s.department_id)?.name_th, lang);
+    const deptLabel = (s: Section, as: Lang = lang) => localPair(s.department, deptById.get(s.department_id)?.name_th, as);
 
     const deptOptions = useMemo(
         () => [
@@ -83,11 +83,11 @@ export function SectionsTab({ canAdd, canEdit, canDelete }: { canAdd: boolean; c
         sort.table.value,
         {
             code: (s) => s.code,
-            name: (s) => sectionLabel(s),
-            department: (s) => deptLabel(s),
+            name: (s, as) => localName(s, as),
+            department: (s, as) => deptLabel(s, as),
             members: (s) => s.active_employees_count ?? 0,
         },
-        lang,
+        sort.lang,
     );
 
     // Only an empty section can be deleted; otherwise a notice

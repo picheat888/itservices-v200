@@ -1,5 +1,5 @@
 // Small pieces of a count line shared by the sheet, review and confirmed dialogs: item cell, difference badge, reason text.
-import { useT } from '@/lang';
+import { translate, useT } from '@/lang';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import type { SortValues } from '@/shared/lib/table-sort';
 import { cn } from '@/shared/lib/utils';
@@ -22,16 +22,13 @@ export function useReasonText() {
 }
 
 /** What each column of the count tables sorts by. */
-export function useCountSortValues(): SortValues<StockCountLine> {
-    const reasonText = useReasonText();
-    return {
-        item: (l) => l.sku,
-        system: (l) => l.system_qty,
-        counted: (l) => l.counted_qty,
-        diff: varianceOf,
-        reason: (l) => (varianceOf(l) ? reasonText(l) : null),
-    };
-}
+export const COUNT_SORT_VALUES: SortValues<StockCountLine> = {
+    item: (l) => l.sku,
+    system: (l) => l.system_qty,
+    counted: (l) => l.counted_qty,
+    diff: varianceOf,
+    reason: (l, lang) => (varianceOf(l) ? movementNote({ reason: l.reason, notes: l.reason_note }, (key) => translate(lang, key)) : null),
+};
 
 export function SignedQty({ value }: { value: number }) {
     const fmtN = useNumberFormat();

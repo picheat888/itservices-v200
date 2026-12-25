@@ -45,6 +45,8 @@ interface UiState {
     // after sign-in (and are then pushed up). Tracked per-field so changing
     // language doesn't clobber the saved theme, and vice-versa.
     loginPrefsTouched: { dark: boolean; lang: boolean };
+    // Transient (not persisted): times an account's saved preferences were applied; a page can mount before the first
+    accountPrefsApplied: number;
     // Transient (not persisted): on a narrow screen the sidebar shows icons whatever the
     // saved style; this is the reader asking to see the labels for now.
     narrowSidebarOpen: boolean;
@@ -93,6 +95,7 @@ export const useUiStore = create<UiState>()(
             assetStatusColors: DEFAULT_ASSET_STATUS_COLORS,
             dateConfig: DEFAULT_DATE_CONFIG,
             loginPrefsTouched: { dark: false, lang: false },
+            accountPrefsApplied: 0,
             narrowSidebarOpen: false,
             crumbTail: null,
             pageMissing: false,

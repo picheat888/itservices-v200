@@ -2,9 +2,9 @@ import { useT } from '@/lang';
 import { overviewPeriodKey, type OverviewPeriod } from '@/shared/components/overview-period';
 import { SIDEBAR_BADGES_KEY } from '@/shared/hooks/use-sidebar-badges';
 import { FRESH_LIST, FRESH_VIEW } from '@/shared/lib/freshness';
+import type { Lang } from '@/shared/types';
 import { dropNew, markNew } from '@/stores/new-rows';
 import { useToastStore } from '@/stores/toast';
-import { useUiStore } from '@/stores/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { assetApi, type AssetPayload, type AssetTransferPayload } from '../api/assetApi';
 
@@ -13,7 +13,7 @@ const SUMMARY = ['assets-summary'] as const;
 /** Mutation key for accepting a hand-over — see the accept mutation and the drawer's Assets tab (my-assets-tab.tsx). */
 export const ACCEPT_KEY = ['asset-accept'] as const;
 
-/** Paginated asset list with search, filters and sort; names sort in the reader's language, so it loads again on a switch. */
+/** Paginated asset list with search, filters and sort; a language switch keeps the order. */
 export const useAssets = (
     params: {
         page: number;
@@ -24,12 +24,12 @@ export const useAssets = (
         status?: string;
         warehouse?: string;
         sort?: string;
+        sort_lang?: Lang;
     },
     enabled = true,
 ) => {
-    const lang = useUiStore((s) => s.lang);
     return useQuery({
-        queryKey: ['assets-list', params, lang],
+        queryKey: ['assets-list', params],
         enabled,
         queryFn: () =>
             assetApi.list({
@@ -41,6 +41,7 @@ export const useAssets = (
                 status: params.status || undefined,
                 warehouse: params.warehouse || undefined,
                 sort: params.sort || undefined,
+                sort_lang: params.sort_lang,
             }),
         placeholderData: (prev) => prev,
         ...FRESH_VIEW,
@@ -97,10 +98,9 @@ export const useAssetSummary = (period: OverviewPeriod = 'all', enabled = true) 
         ...FRESH_VIEW,
     });
 
-export const useAssetTransfers = (params: { page: number; per_page: number; search?: string; sort?: string }, enabled = true) => {
-    const lang = useUiStore((s) => s.lang);
+export const useAssetTransfers = (params: { page: number; per_page: number; search?: string; sort?: string; sort_lang?: Lang }, enabled = true) => {
     return useQuery({
-        queryKey: ['asset-transfers', params, lang],
+        queryKey: ['asset-transfers', params],
         queryFn: () => assetApi.transfers(params),
         enabled,
         placeholderData: (prev) => prev,

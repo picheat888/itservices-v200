@@ -1,8 +1,9 @@
-import { ensureCsrf, http } from '@/shared/lib/http';
+import { ensureCsrf, http, listConfig } from '@/shared/lib/http';
 import type {
     ApiEnvelope,
     CountReason,
     IssueResult,
+    Lang,
     LotDetail,
     LotLookup,
     MovementLots,
@@ -98,6 +99,7 @@ export interface StockItemPageParams extends StockItemListParams {
     page?: number;
     per_page?: number;
     sort?: string;
+    sort_lang?: Lang;
 }
 
 export type StockRequestPageMeta = PageMeta & { pending: number; outstanding: number };
@@ -114,7 +116,7 @@ export const stockApi = {
     list: (params: StockItemListParams) =>
         http.get<ApiEnvelope<StockItem[]>>('/stock-items', { params: { ...params, all: 1 } }).then((r) => r.data.data),
     // Server-paginated item list for the Stock items table.
-    listPage: (params: StockItemPageParams) => http.get<Paginated<StockItem>>('/stock-items', { params }).then((r) => r.data),
+    listPage: (params: StockItemPageParams) => http.get<Paginated<StockItem>>('/stock-items', listConfig(params)).then((r) => r.data),
     summary: () => http.get<StockSummary>('/stock-items/summary').then((r) => r.data),
     get: (id: number) => http.get<ApiEnvelope<StockItem>>(`/stock-items/${id}`).then((r) => r.data.data),
     existingSerials: () => http.get<ApiEnvelope<string[]>>('/stock-items/serials').then((r) => r.data.data),
@@ -125,16 +127,16 @@ export const stockApi = {
 };
 
 export const stockMovementApi = {
-    list: (params: { type?: string; stock_item_id?: number; search?: string; page?: number; per_page?: number; sort?: string }) =>
-        http.get<Paginated<StockMovement>>('/stock-movements', { params }).then((r) => r.data),
+    list: (params: { type?: string; stock_item_id?: number; search?: string; page?: number; per_page?: number; sort?: string; sort_lang?: Lang }) =>
+        http.get<Paginated<StockMovement>>('/stock-movements', listConfig(params)).then((r) => r.data),
     get: (id: number) => http.get<ApiEnvelope<StockMovement>>(`/stock-movements/${id}`).then((r) => r.data.data),
     serials: (id: number) => http.get<ApiEnvelope<string[]>>(`/stock-movements/${id}/serials`).then((r) => r.data.data),
     create: (payload: StockMovementPayload) => mutate<StockMovement>('post', '/stock-movements', payload),
 };
 
 export const stockRequestApi = {
-    list: (params?: { page?: number; per_page?: number; status?: string; search?: string; sort?: string }) =>
-        http.get<Paginated<StockRequest, StockRequestPageMeta>>('/stock-requests', { params }).then((r) => r.data),
+    list: (params: { page?: number; per_page?: number; status?: string; search?: string; sort?: string; sort_lang?: Lang }) =>
+        http.get<Paginated<StockRequest, StockRequestPageMeta>>('/stock-requests', listConfig(params)).then((r) => r.data),
     get: (id: number) => http.get<ApiEnvelope<StockRequest>>(`/stock-requests/${id}`).then((r) => r.data.data),
     create: (payload: StockRequestPayload) => mutate<StockRequest>('post', '/stock-requests', payload),
     approve: (id: number) => mutate<StockRequest>('post', `/stock-requests/${id}/approve`),
@@ -187,8 +189,8 @@ export interface LinePatch {
 }
 
 export const stockCountApi = {
-    list: (params?: { page?: number; per_page?: number; sort?: string }) =>
-        http.get<Paginated<StockCount, StockCountPageMeta>>('/stock-counts', { params }).then((r) => r.data),
+    list: (params: { page?: number; per_page?: number; sort?: string; sort_lang?: Lang }) =>
+        http.get<Paginated<StockCount, StockCountPageMeta>>('/stock-counts', listConfig(params)).then((r) => r.data),
     get: (id: number) => http.get<ApiEnvelope<StockCount>>(`/stock-counts/${id}`).then((r) => r.data.data),
     open: (body: { warehouse_id: number; stock_item_ids: number[] }) => mutate<StockCount>('post', '/stock-counts', body),
     saveLines: (id: number, lines: Record<number, LinePatch>) => mutate<StockCount>('put', `/stock-counts/${id}`, { lines }),

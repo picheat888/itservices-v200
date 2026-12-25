@@ -160,7 +160,7 @@ export default function ContractsPage() {
             search: sentSearch,
             tab: listEnabledTab,
             type: typeFilter || undefined,
-            sort: sort.param,
+            ...sort.query,
         },
         tab === 'all',
     );

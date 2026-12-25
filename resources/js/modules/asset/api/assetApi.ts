@@ -1,6 +1,6 @@
 import { overviewPeriodParams, type OverviewPeriod } from '@/shared/components/overview-period';
-import { ensureCsrf, http } from '@/shared/lib/http';
-import type { ApiEnvelope, Asset, AssetSummary, AssetTransferLog, Contract, ContractLinkableAsset } from '@/shared/types';
+import { ensureCsrf, http, listConfig } from '@/shared/lib/http';
+import type { ApiEnvelope, Asset, AssetSummary, AssetTransferLog, Contract, ContractLinkableAsset, Lang } from '@/shared/types';
 import type { CommonLabel } from '../lib/common-label';
 
 /** Employees who cannot press Accept on a hand-over because they have no login, keyed by employee id. */
@@ -76,7 +76,8 @@ export const assetApi = {
         status?: string;
         warehouse?: string;
         sort?: string;
-    }) => http.get<AssetPageResponse>('/assets', { params }).then((r) => r.data),
+        sort_lang?: Lang;
+    }) => http.get<AssetPageResponse>('/assets', listConfig(params)).then((r) => r.data),
     summary: (period: OverviewPeriod) => http.get<AssetSummary>('/assets/summary', { params: overviewPeriodParams(period) }).then((r) => r.data),
     // One page of the contract form's link picker (free assets not written off + this contract's own), searched on the server
     linkable: (params: { contract_id?: number; search?: string; page: number }) =>
@@ -87,8 +88,8 @@ export const assetApi = {
             }>('/assets/linkable', { params })
             .then((r) => r.data),
     // One page of the ownership log, searched on the server
-    transfers: (params: { page: number; per_page: number; search?: string; sort?: string }) =>
-        http.get<{ data: AssetTransferLog[]; meta: { total: number } }>('/assets/transfers', { params }).then((r) => r.data),
+    transfers: (params: { page: number; per_page: number; search?: string; sort?: string; sort_lang?: Lang }) =>
+        http.get<{ data: AssetTransferLog[]; meta: { total: number } }>('/assets/transfers', listConfig(params)).then((r) => r.data),
     get: (id: number) => http.get<ApiEnvelope<Asset>>(`/assets/${id}`).then((r) => r.data.data),
     // The contract linked to an asset (read-only "peek"); gated by assets.view, not contracts.view.
     getContract: (id: number) => http.get<ApiEnvelope<Contract>>(`/assets/${id}/contract`).then((r) => r.data.data),

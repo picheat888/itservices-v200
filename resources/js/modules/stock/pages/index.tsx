@@ -24,6 +24,7 @@ import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { usePageDialogs } from '@/shared/hooks/use-page-dialogs';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
 import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
+import { useSortLang } from '@/shared/hooks/use-sort-lang';
 import { useTabFreshness } from '@/shared/hooks/use-tab-freshness';
 import { useTabParam } from '@/shared/hooks/use-tab-param';
 import { refusalReason } from '@/shared/lib/api-errors';
@@ -194,7 +195,11 @@ export default function StockPage() {
     const setCat = (value: string) => setItemFilters({ cat: value });
     const setWh = (value: string) => setItemFilters({ wh: value });
     const setStatusFilter = (value: string) => setItemFilters({ status: value });
-    const setItemSort = (next: TableSort | null) => setItemFilters({ sort: next ? sortParam(next) : DEFAULT_ITEM_SORT });
+    const [itemSortLang, pinItemSortLang] = useSortLang();
+    const setItemSort = (next: TableSort | null) => {
+        pinItemSortLang();
+        setItemFilters({ sort: next ? sortParam(next) : DEFAULT_ITEM_SORT });
+    };
 
     // Open the Items tab in one URL write: coming from another tab starts from the remembered filters.
     const openItems = (patch: Partial<ItemFilters> = {}) => {
@@ -269,6 +274,7 @@ export default function StockPage() {
             warehouse: wh === 'all' ? undefined : wh,
             status: statusFilter === 'all' ? undefined : statusFilter,
             sort: itemSort,
+            sort_lang: itemSortLang,
             page: searchChanged ? 1 : itemsPage,
             per_page: itemsPerPage,
         },

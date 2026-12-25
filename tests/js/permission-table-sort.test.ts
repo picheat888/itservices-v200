@@ -21,7 +21,7 @@ test('both logs offer the columns their server sorts by, plus the time', () => {
         assert.deepEqual(names(/const SORT_KEYS = \[([^\]]+)\]/.exec(source)?.[1] ?? '', /'(\w+)'/g), headers(source));
         assert.deepEqual([...names(body, /^ {12}'(\w+)' =>/gm), 'time'].sort(), headers(source));
         assert.match(php, /\$sort === 'time_asc'/);
-        assert.match(source, /sort: sort\.param/);
+        assert.match(source, name === 'login-log' ? /\.\.\.sort\.query/ : /sort: sort\.param/);
         assert.match(source, new RegExp(`resizeKey="${name}"`));
     }
 });
@@ -41,7 +41,7 @@ test('clearing the filters keeps the sort; a tab change drops it', () => {
     assert.match(read('resources/js/modules/permission/pages/index.tsx'), /const TAB_LIST_KEYS = \[[^\]]*'sort'/);
 });
 
-test('a new sort folds the open audit entry, and login names load again in the other language', () => {
+test('a new sort folds the open audit entry, and the login log keeps its order through a language switch', () => {
     assert.match(tab('audit-log'), /sort\.table\.onChange\(next\);\s*setExpandedId\(null\);/);
-    assert.match(read('resources/js/modules/permission/hooks/use-permissions.ts'), /queryKey: \['login-events', params, lang\]/);
+    assert.match(read('resources/js/modules/permission/hooks/use-permissions.ts'), /queryKey: \['login-events', params\]/);
 });

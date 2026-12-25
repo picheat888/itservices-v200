@@ -40,10 +40,12 @@ test('showing what was just imported also drops a picked order, which would hide
     assert.match(page, /if \(tab === 'inventory' && !hasActiveFilters && !inventorySort\.param\) return;/);
 });
 
-test('both lists load again when the language changes, since names sort in the reader language', () => {
+test('both lists keep their order through a language switch, without loading again', () => {
     const hooks = read('resources/js/modules/asset/hooks/use-assets.ts');
-    assert.match(hooks, /queryKey: \['assets-list', params, lang\]/);
-    assert.match(hooks, /queryKey: \['asset-transfers', params, lang\]/);
+    assert.match(hooks, /queryKey: \['assets-list', params\]/);
+    assert.match(hooks, /queryKey: \['asset-transfers', params\]/);
+    assert.match(page, /\.\.\.inventorySort\.query/);
+    assert.match(page, /\.\.\.transferSort\.query/);
 });
 
 test('the reset button stands in for the tick-all box, and pressing it ticks nothing', () => {
