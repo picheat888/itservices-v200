@@ -77,7 +77,7 @@ export function SortableScrollTable({ columns: givenColumns, sort, resizeKey, cl
                 <table role="presentation" className={TABLE}>
                     {colgroup}
                     <thead>
-                        <tr className="text-muted-foreground text-xs [--row-px:0.75rem] [--row-py:0.5rem]">
+                        <tr className="text-muted-foreground text-xs [--row-px:0.75rem]">
                             {columns.map((c, index) => (
                                 <th key={c.key} data-column={c.key} title={c.label} className="border-border relative border-b p-0">
                                     {index === 0 && <ResetWidthsButton active={Object.keys(widths).length > 0} onReset={resetAll} />}

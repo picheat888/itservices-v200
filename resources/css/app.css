@@ -169,6 +169,9 @@
     --oc-edge: #c2cdda;
     --oc-dot: #dde4ee;
 
+    /* Height of a table's column header row, the same in every table whatever its rows' height; taller for fingers below */
+    --head-h: 33px;
+
     /* Density tokens — driven by [data-density] */
     --row-py: 0.5rem;
     --row-px: 0.875rem;
@@ -704,6 +707,20 @@ th[data-column]:first-child:has(.reset-widths:not([data-leaving])) .truncate {
     th[data-column]:first-child .truncate {
         transition: none;
     }
+}
+
+/* Column headers: one height for every table (--head-h). A sort button fills its cell; the hidden copy of a ScrollTable's headers
+   (.h-0), a header of two rows and a calendar's weekdays (role=grid) keep their own. */
+@media (pointer: coarse) {
+    :root {
+        --head-h: 45px;
+    }
+}
+table:not([role='grid']) > thead:not(:has(tr + tr)) > tr > :is(th, td):not(.h-0) {
+    height: var(--head-h);
+}
+table:not([role='grid']) > thead:not(:has(tr + tr)) > tr > :is(th, td):not(.h-0, .p-0) {
+    padding-block: 0.25rem;
 }
 
 /* Pinned table cell: solid card so scrolled cells do not show through, with its row's tint on top */

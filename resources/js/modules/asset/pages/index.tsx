@@ -1275,7 +1275,7 @@ export default function AssetsPage() {
                                                     if (eligibleStatus) toggleAllOnPage(!allGroupSelected);
                                                 }}
                                             >
-                                                <div className="flex items-center justify-center px-2 py-1">
+                                                <div className="flex items-center justify-center px-2">
                                                     <Checkbox
                                                         aria-label={t(linkFilterOn ? 'asset_select_page_all' : 'asset_select_page_group')}
                                                         checked={allGroupSelected}

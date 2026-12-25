@@ -35,7 +35,7 @@ export function SortButton({ label, dir, picked, align, onClick }: SortButtonPro
             onClick={onClick}
             className={cn(
                 // Fills the header cell, so all of it can be pressed
-                'hover:text-foreground focus-visible:outline-ring flex w-full items-center gap-1 px-[var(--row-px)] py-[var(--row-py)] font-semibold tracking-wide uppercase focus-visible:outline-2 focus-visible:-outline-offset-2 [@media(pointer:coarse)]:min-h-11',
+                'hover:text-foreground focus-visible:outline-ring flex h-full min-h-[calc(var(--head-h)-1px)] w-full items-center gap-1 px-[var(--row-px)] font-semibold tracking-wide uppercase focus-visible:outline-2 focus-visible:-outline-offset-2',
                 align === 'right' && 'justify-end',
                 align === 'center' && 'justify-center',
                 picked && 'bg-brand/10 text-brand-ink hover:text-brand-ink',
