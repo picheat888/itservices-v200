@@ -22,6 +22,7 @@ import { usePageDialogs } from '@/shared/hooks/use-page-dialogs';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
 import { useTabFreshness } from '@/shared/hooks/use-tab-freshness';
 import { useTabParam } from '@/shared/hooks/use-tab-param';
+import { useTableSort } from '@/shared/hooks/use-table-sort';
 import { FRESH_VIEW } from '@/shared/lib/freshness';
 import { isRecordMissing } from '@/shared/lib/http-errors';
 import { localPair } from '@/shared/lib/local-name';
@@ -30,6 +31,7 @@ import { rowDelay } from '@/shared/lib/row-in';
 import { searchLabel } from '@/shared/lib/search-words';
 import { seedRowCopy } from '@/shared/lib/seed-row';
 import { CARD_HEADING, TABLE_HEAD } from '@/shared/lib/surface';
+import { type TableSort } from '@/shared/lib/table-sort';
 import { cn, toRecordId } from '@/shared/lib/utils';
 import type { Ticket, TicketPriority, TicketStatus } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -37,7 +39,7 @@ import { Card } from '@/shared/ui/card';
 import { Input } from '@/shared/ui/input';
 import { useUiStore } from '@/stores/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUpDown, ChevronRight, CircleDot, Flag, Gauge, History, LayoutGrid, Plus, Search, Tag } from 'lucide-react';
+import { ChevronRight, CircleDot, Flag, Gauge, History, LayoutGrid, Plus, Search, Tag } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ticketApi } from '../api/ticketApi';
@@ -71,16 +73,11 @@ const TAB_IDS = ['overview', 'all', 'mine', 'my'] as const;
 type Tab = (typeof TAB_IDS)[number];
 const ALL = '__all__';
 
-// Server-side sort orders for the list tabs; the first is the backend default.
-const DEFAULT_SORT = 'created_desc';
-const SORT_OPTIONS = ['created_desc', 'created_asc', 'updated_desc', 'priority_desc', 'sla_due'] as const;
-const SORT_LABEL: Record<(typeof SORT_OPTIONS)[number], string> = {
-    created_desc: 'ticket_sort_newest',
-    created_asc: 'ticket_sort_oldest',
-    updated_desc: 'ticket_sort_updated',
-    priority_desc: 'ticket_sort_priority',
-    sla_due: 'ticket_sort_sla',
-};
+// Columns the list tabs sort by (?sort=); priority and SLA only for desk staff, who are the ones shown them
+const SORT_KEYS = ['created', 'subject', 'requester', 'category', 'status', 'assignee'];
+const DESK_SORT_KEYS = [...SORT_KEYS, 'priority', 'sla'];
+// The order the server gives with no ?sort: newest first
+const SORT_FALLBACK: TableSort = { key: 'created', dir: 'desc' };
 
 const isTicketTab = (v: string | null): v is Tab => (TAB_IDS as readonly string[]).includes(v ?? '');
 
@@ -185,9 +182,7 @@ export default function TicketsPage() {
     const priFilter = pickAllowed(list.get('priority'), TICKET_PRIORITIES);
     // '' = all · 'over_sla' = only tickets whose current SLA deadline has passed.
     const slaFilter = pickAllowed(list.get('sla'), ['over_sla'] as const);
-    // No sorting by a column this reader is not shown.
-    const sortOptions = SORT_OPTIONS.filter((s) => canTake || (s !== 'priority_desc' && s !== 'sla_due'));
-    const sort = pickAllowed(list.get('sort'), sortOptions) || DEFAULT_SORT;
+    const sort = useTableSort(list, canTake ? DESK_SORT_KEYS : SORT_KEYS, SORT_FALLBACK);
     // Dashboard window, in the URL (?range=7|30|90|year|custom with ?from&to); 30 days by default.
     const [range, setRange] = useOverviewPeriod(TICKET_PERIOD);
 
@@ -302,7 +297,7 @@ export default function TicketsPage() {
         category: catFilter || undefined,
         priority: priFilter || undefined,
         sla: slaFilter || undefined,
-        sort: sort !== DEFAULT_SORT ? sort : undefined,
+        ...sort.query,
         mine: tab === 'mine' || undefined,
         requested: tab === 'my' || undefined,
     });
@@ -351,10 +346,9 @@ export default function TicketsPage() {
             .catch(() => setUpdateTicket(tk));
     };
 
-    // Filter popover: the active count drives the trigger badge; reset clears every list filter
-    const activeFilterCount =
-        (statusFilter ? 1 : 0) + (catFilter ? 1 : 0) + (priFilter ? 1 : 0) + (slaFilter ? 1 : 0) + (sort !== DEFAULT_SORT ? 1 : 0);
-    const resetFilters = () => list.setParams({ status: null, category: null, priority: null, sla: null, sort: null, page: null });
+    // Filter popover: the active count drives the trigger badge; reset clears every list filter, the header sort stays
+    const activeFilterCount = (statusFilter ? 1 : 0) + (catFilter ? 1 : 0) + (priFilter ? 1 : 0) + (slaFilter ? 1 : 0);
+    const resetFilters = () => list.setParams({ status: null, category: null, priority: null, sla: null, page: null });
     const hasSearchOrFilter = search !== '' || activeFilterCount > 0;
     const listEmpty: EmptyStateProps = hasSearchOrFilter
         ? { kind: 'search', title: t('ticket_empty_list_search'), hint: t('ticket_empty_list_search_hint') }
@@ -372,10 +366,13 @@ export default function TicketsPage() {
         // Created
         {
             key: 'created',
+            sortable: 'desc',
+            resizeMin: 96,
             sticky: 'left',
             header: t('ticket_request_at'),
             className: 'text-muted-foreground whitespace-nowrap',
-            width: dateWidth,
+            // Keeps room for the reset button beside the longer English header
+            width: `max(${dateWidth}, ${lang === 'th' ? '118px' : '138px'})`,
             render: (tk) => (
                 <div className="flex flex-col items-start gap-0.5">
                     <DateTimeCell value={tk.created_at} />
@@ -386,6 +383,8 @@ export default function TicketsPage() {
         {
             // Flexible column
             key: 'subject',
+            sortable: 'asc',
+            resizeMin: 150,
             header: t('ticket_subject'),
             minWidth: '16rem',
             className: 'font-medium whitespace-nowrap',
@@ -393,6 +392,8 @@ export default function TicketsPage() {
         },
         {
             key: 'requester',
+            sortable: 'asc',
+            resizeMin: 90,
             header: t('ticket_open_by'),
             className: 'whitespace-nowrap',
             width: '150px',
@@ -400,6 +401,8 @@ export default function TicketsPage() {
         },
         {
             key: 'category',
+            sortable: 'asc',
+            resizeMin: 96,
             header: t('ticket_category'),
             className: 'whitespace-nowrap',
             width: '132px',
@@ -415,6 +418,8 @@ export default function TicketsPage() {
             ? [
                   {
                       key: 'priority',
+                      sortable: 'desc' as const,
+                      resizeMin: 90,
                       header: t('ticket_priority'),
                       className: 'whitespace-nowrap',
                       width: '110px',
@@ -424,18 +429,22 @@ export default function TicketsPage() {
             : []),
         {
             key: 'status',
+            sortable: 'asc',
+            resizeMin: 96,
             header: t('status'),
             className: 'overflow-hidden whitespace-nowrap',
-            width: '160px',
+            width: '144px',
             render: (tk) => <TicketStatusBadge status={tk.status} t={t} />,
         },
         ...(canTake
             ? [
                   {
                       key: 'sla',
+                      sortable: 'asc' as const,
+                      resizeMin: 80,
                       header: t('ticket_sla'),
                       className: 'overflow-hidden whitespace-nowrap',
-                      width: '196px',
+                      width: '176px',
                       // One chip: the time left against the winning target
                       render: (tk: Ticket) => <TicketSlaBadge ticket={tk} t={t} />,
                   },
@@ -443,6 +452,8 @@ export default function TicketsPage() {
             : []),
         {
             key: 'assignee',
+            sortable: 'asc',
+            resizeMin: 100,
             header: t('ticket_responsible_by'),
             className: 'whitespace-nowrap',
             width: '170px',
@@ -703,22 +714,6 @@ export default function TicketsPage() {
                                                 />
                                             </div>
                                         )}
-                                        <div>
-                                            <div className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium">
-                                                <ArrowUpDown className="h-3.5 w-3.5" />
-                                                {t('ticket_sort_by')}
-                                            </div>
-                                            <SearchableSelect
-                                                active={sort !== DEFAULT_SORT}
-                                                value={sort}
-                                                onChange={(v) => list.setFilter('sort', v === DEFAULT_SORT ? '' : v)}
-                                                options={sortOptions.map((s) => ({
-                                                    value: s,
-                                                    label: t(SORT_LABEL[s]),
-                                                    search: t(SORT_LABEL[s]),
-                                                }))}
-                                            />
-                                        </div>
                                     </div>
                                 )}
                             </FilterPopover>
@@ -735,6 +730,8 @@ export default function TicketsPage() {
                             loading={isLoading || (isFetching && isPlaceholderData)}
                             empty={listEmpty}
                             server={{ ...list.table.paging, total: meta?.total ?? 0 }}
+                            sort={sort.table}
+                            resizeKey="tickets"
                         />
                     </div>
                 )}

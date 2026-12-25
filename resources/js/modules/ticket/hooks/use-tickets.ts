@@ -11,7 +11,7 @@ import { ticketApi, type CreateTicketPayload, type TicketListParams, type Update
 
 const SUMMARY = ['tickets-summary'] as const;
 
-/** Paginated ticket list with search + status/category/priority filters and a "mine" scope. */
+/** Paginated ticket list with search + status/category/priority filters and a "mine" scope; a language switch keeps the order. */
 export const useTickets = (params: TicketListParams, enabled = true) =>
     useQuery({
         enabled,
@@ -25,6 +25,7 @@ export const useTickets = (params: TicketListParams, enabled = true) =>
                 category: params.category || undefined,
                 priority: params.priority || undefined,
                 sort: params.sort || undefined,
+                sort_lang: params.sort_lang,
                 sla: params.sla || undefined,
                 mine: params.mine || undefined,
                 requested: params.requested || undefined,

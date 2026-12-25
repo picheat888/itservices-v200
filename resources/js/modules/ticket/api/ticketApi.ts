@@ -1,6 +1,6 @@
 import { overviewPeriodParams, type OverviewPeriod } from '@/shared/components/overview-period';
-import { ensureCsrf, http } from '@/shared/lib/http';
-import type { ApiEnvelope, Ticket, TicketCategory, TicketPriority, TicketSummary, TicketWorkClass } from '@/shared/types';
+import { ensureCsrf, http, listConfig } from '@/shared/lib/http';
+import type { ApiEnvelope, Lang, Ticket, TicketCategory, TicketPriority, TicketSummary, TicketWorkClass } from '@/shared/types';
 
 /** An asset offered when linking a case to a device: the requester's own, or a search hit. */
 export interface TicketAssetOption {
@@ -55,6 +55,7 @@ export interface TicketListParams {
     category?: string;
     priority?: string;
     sort?: string;
+    sort_lang?: Lang;
     /** 'over_sla' = only active tickets whose current SLA deadline has passed. */
     sla?: string;
     mine?: boolean;
@@ -71,7 +72,7 @@ async function mutate<T>(method: 'post' | 'put' | 'patch' | 'delete', url: strin
 /** Dashboard window: a preset day count (7/30/90) or a custom inclusive date pair. */
 
 export const ticketApi = {
-    list: (params: TicketListParams) => http.get<TicketPageResponse>('/tickets', { params }).then((r) => r.data),
+    list: (params: TicketListParams) => http.get<TicketPageResponse>('/tickets', listConfig(params)).then((r) => r.data),
     summary: (range: OverviewPeriod) => http.get<TicketSummary>('/tickets/summary', { params: overviewPeriodParams(range) }).then((r) => r.data),
     staff: (category?: string) =>
         http

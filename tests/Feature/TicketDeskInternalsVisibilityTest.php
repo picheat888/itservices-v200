@@ -193,7 +193,7 @@ class TicketDeskInternalsVisibilityTest extends TestCase
         ]);
 
         $this->actingAs($me)
-            ->getJson('/api/tickets?sort=sla_due')
+            ->getJson('/api/tickets?sort=sla_asc')
             ->assertOk()
             // Newest first, not the most urgent deadline first.
             ->assertJsonPath('data.0.id', $soonest->id)

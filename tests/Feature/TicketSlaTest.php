@@ -627,7 +627,7 @@ class TicketSlaTest extends TestCase
         }
 
         // Most-urgent first: the breached ticket leads even though it's older.
-        $this->getJson('/api/tickets?sort=sla_due')->assertOk()->assertJsonPath('data.0.id', $breached->id);
+        $this->getJson('/api/tickets?sort=sla_asc')->assertOk()->assertJsonPath('data.0.id', $breached->id);
 
         // The over-SLA filter returns only the overdue one.
         $this->getJson('/api/tickets?sla=over_sla')->assertOk()

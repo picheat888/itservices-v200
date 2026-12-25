@@ -31,7 +31,7 @@ class TicketIndexRequest extends GatedPermissionRequest
         $canSeeInternals = TicketResource::showsDeskInternals($this);
         $sort = $this->query('sort');
         $sort = is_string($sort) ? $sort : '';
-        if (! $canSeeInternals && in_array($sort, ['priority_desc', 'sla_due'], true)) {
+        if (! $canSeeInternals && preg_match('/^(priority|sla)_/', $sort) === 1) {
             $sort = '';
         }
 

@@ -4,9 +4,12 @@
 
 namespace App\Services\Ticket;
 
+use App\Enums\Ticket\TicketCategory;
+use App\Enums\Ticket\TicketPriority;
 use App\Enums\Ticket\TicketStatus;
 use App\Models\Ticket\Ticket;
 use App\Models\User;
+use App\Support\ListSort;
 use App\Support\Permissions;
 use App\Support\SearchTerms;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -46,11 +49,9 @@ class TicketListService
 
         if ($filters['mine']) {
             $query->where('assignee_id', $viewer->id);
-            // My Jobs: work in motion first, finished work below; the chosen sort applies within each group
-            $query->orderByRaw("CASE WHEN status IN ('completed', 'canceled') THEN 1 ELSE 0 END");
         }
 
-        $this->sort($query, $filters['sort']);
+        $this->inListOrder($query, $filters);
 
         if ($filters['over_sla']) {
             $query->whereIn('status', TicketStatus::liveValues())
@@ -145,21 +146,45 @@ class TicketListService
         return implode(', ', array_fill(0, count($values), '?'));
     }
 
-    /** Newest (default), oldest, recently updated, priority high→low, or most urgent SLA first. */
-    private function sort(Builder $query, string $sort): void
+    /**
+     * The column the reader picked, else newest first; newest first within equal values.
+     * My Jobs keeps work in motion above finished work, unless it is sorted by status.
+     *
+     * @param  array{mine: bool, sort: string}  $filters
+     */
+    private function inListOrder(Builder $query, array $filters): void
     {
-        match ($sort) {
-            'created_asc' => $query->oldest('id'),
-            'updated_desc' => $query->orderByDesc('updated_at')->latest('id'),
-            'priority_desc' => $query
-                ->orderByRaw("CASE priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END")
-                ->latest('id'),
-            'sla_due' => $query
-                ->orderByRaw("CASE WHEN status IN ('completed', 'canceled') THEN 1 ELSE 0 END")
-                ->orderByRaw(self::activeDue().' ASC')
-                ->latest('id'),
-            default => $query->latest('id'),
-        };
+        if ($filters['mine'] && ! in_array($filters['sort'], ['status_asc', 'status_desc'], true)) {
+            $query->orderByRaw("CASE WHEN status IN ('completed', 'canceled') THEN 1 ELSE 0 END");
+        }
+
+        ListSort::apply($query, $filters['sort'], $this->sortColumns());
+        $query->latest('id');
+    }
+
+    /**
+     * What each column of the list orders by; TicketIndexRequest drops priority and sla for readers who are not shown them.
+     *
+     * @return array<string, string>
+     */
+    private function sortColumns(): array
+    {
+        $requester = ListSort::employeeName();
+        $assignee = ListSort::personName('(SELECT accounts.name FROM users AS accounts WHERE accounts.id = tickets.assignee_id)', 'tickets.assignee_id');
+
+        return [
+            // Ids follow the filing order, as in the list's own order
+            'created' => 'tickets.id',
+            'subject' => ListSort::text('tickets.subject'),
+            'requester' => ListSort::text("(SELECT COALESCE(NULLIF({$requester}, ''), employees.code) FROM employees WHERE employees.id = tickets.requester_id)"),
+            'category' => ListSort::rank('tickets.category', array_column(TicketCategory::cases(), 'value')),
+            // Descending is the most critical first
+            'priority' => ListSort::rank('tickets.priority', array_reverse(array_column(TicketPriority::cases(), 'value'))),
+            'status' => ListSort::rank('tickets.status', array_column(TicketStatus::cases(), 'value')),
+            // A finished case has no running deadline, so it stays last both ways
+            'sla' => "CASE WHEN tickets.status IN ('completed', 'canceled') THEN NULL ELSE ".self::activeDue().' END',
+            'assignee' => ListSort::text($assignee),
+        ];
     }
 
     /** The deadline of the clock a ticket currently runs against: response until taken, resolution after. */
