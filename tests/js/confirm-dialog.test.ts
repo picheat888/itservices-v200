@@ -167,3 +167,8 @@ test('permission save alerts keep the save button in full colour while saving an
         }
     }
 });
+
+test('a long unbroken word in the body (an IPv6 address) wraps instead of scrolling the window sideways', () => {
+    assert.match(frame(), /<div className="min-w-0 text-sm">\s*\{shown\.body\}/);
+    assert.match(read('modules/auth/components/device-limit-dialog.tsx'), /'grid grid-cols-1 gap-2 text-left'/);
+});

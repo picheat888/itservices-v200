@@ -110,7 +110,7 @@ export function DeviceLimitDialog({
             onClose={onCancel}
             body={
                 // Device rows, outside the description so it stays two short lines when read aloud
-                <div {...lock} className={cn('grid gap-2 text-left', lock.className)}>
+                <div {...lock} className={cn('grid grid-cols-1 gap-2 text-left', lock.className)}>
                     {devices.map((device) => (
                         <DeviceRow
                             key={device.id}

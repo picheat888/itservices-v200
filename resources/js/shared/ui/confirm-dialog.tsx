@@ -191,7 +191,7 @@ export function CenteredAlert({
                         </DialogDescription>
                     </div>
                     {shown.body != null && (
-                        <div className="text-sm">
+                        <div className="min-w-0 text-sm">
                             {shown.body}
                             {error}
                         </div>
