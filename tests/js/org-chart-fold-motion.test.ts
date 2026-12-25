@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
+    canGlide,
     easeOut,
     joinBoxes,
     keepCard,
@@ -12,6 +13,7 @@ import {
     plotMoves,
     positionsAt,
     viewBox,
+    viewKeepingMiddle,
 } from '../../resources/js/modules/employee/lib/org-motion.ts';
 import { NODE_H, NODE_W, teamBounds } from '../../resources/js/modules/employee/lib/org-tree.ts';
 
@@ -108,7 +110,7 @@ test('fit and jump-to-person aim at where the cards end up, not where they are m
     const tab = read('resources/js/modules/employee/components/org-chart/org-chart-tab.tsx');
     assert.match(tab, /const b = layoutBounds\(targetRef\.current\);/);
     assert.match(tab, /const spot = targetRef\.current\?\.get\(id\);/);
-    assert.match(tab, /\}, \[layoutDir, collapsed, runFit, rf\]\);/);
+    assert.match(tab, /\}, \[layoutDir, collapsed, fitChart, rf\]\);/);
 });
 
 test('a card re-renders only when its data changes, not on every frame it moves', () => {
@@ -171,11 +173,13 @@ test('a fold or unfold moves the camera to that person with the cards; fold all 
     assert.match(tab, /return \{ collapsed: next, focus: \{ id, opened: prev\.has\(id\) \} \};/);
     assert.match(tab, /teamBounds\(folds\.focus\.id, target, edges, folds\.focus\.opened\)/);
     assert.match(tab, /getViewportForBounds\(bounds, paneWidth, paneHeight, MIN_ZOOM, FOCUS_ZOOM, 0\.1\)/);
-    assert.match(tab, /rf\.setViewport\(cameraRef\.current, \{/);
     // Fold all, a direction change and a search pick drop the focus, so the camera fits the chart or the person instead
-    assert.equal(tab.match(/focus: null/g)?.length, 4);
-    assert.match(tab, /duration: prefersReducedMotion\(\) \? 0 : ORG_MOTION_MS, ease: easeOut, interpolate: 'linear'/);
-    assert.match(tab, /rf\.setCenter\(spot\.x \+ NODE_W \/ 2, spot\.y \+ NODE_H \/ 2, \{ zoom: FOCUS_ZOOM, duration: 520 \}\)/);
+    assert.equal(tab.match(/focus: null/g)?.length, 5);
+    // The default camera flies out past both views, which draws hundreds of cards on the way
+    assert.match(tab, /duration: prefersReducedMotion\(\) \? 0 : duration, ease: easeOut, interpolate: 'linear' as const/);
+    assert.match(tab, /rf\.setViewport\(cameraRef\.current, move\)/);
+    assert.match(tab, /rf\.fitBounds\(lifted, \{ padding: 0\.05, \.\.\.move \}\)/);
+    assert.match(tab, /rf\.setCenter\(spot\.x \+ NODE_W \/ 2, spot\.y \+ NODE_H \/ 2, \{ zoom: FOCUS_ZOOM, \.\.\.cameraMove\(520\) \}\)/);
 });
 
 test('cards carry their size, so moving a card never makes React Flow measure every card again', () => {
@@ -185,6 +189,43 @@ test('cards carry their size, so moving a card never makes React Flow measure ev
     assert.doesNotMatch(tab, /sourcePosition:|targetPosition:/);
     assert.match(tab, /remeasure\(rf\.getNodes\(\)\.map\(\(n\) => n\.id\)\);/);
     assert.match(tab, /placeCard\(card, position, 1 - shown, true\)/);
+});
+
+test('expanding or collapsing the whole chart jumps, a single team still glides, so an iPad never animates hundreds of cards', () => {
+    const team = (size: number) => new Map([[1, at(0)], ...Array.from({ length: size }, (_, i) => [i + 2, at(i * 300, 190)] as const)]);
+    const managerOf = new Map<number, number | null>([[1, null], ...Array.from({ length: 800 }, (_, i) => [i + 2, 1] as const)]);
+    assert.equal(canGlide(plotMoves(team(0), team(60), managerOf)), true);
+    assert.equal(canGlide(plotMoves(team(0), team(800), managerOf)), false);
+    assert.equal(canGlide(plotMoves(team(800), team(0), managerOf)), false);
+    assert.equal(canGlide(plotMoves(team(800), team(800), managerOf)), true, 'cards that stay put do not count');
+    assert.match(read('resources/js/modules/employee/hooks/use-org-motion.ts'), /setRun\(canGlide\(moves\) \? \{ moves, t: 0 \} : null\)/);
+});
+
+test('the camera never waits for the cards: it glides over the same time, or jumps in the same frame', () => {
+    const tab = read('resources/js/modules/employee/components/org-chart/org-chart-tab.tsx');
+    assert.match(tab, /const move = glidingRef\.current \? cameraMove\(ORG_MOTION_MS\) : undefined;/);
+    assert.match(tab, /glidingRef\.current = motion\?\.moves != null;/);
+    assert.doesNotMatch(tab, /setTimeout\(runFit/, 'a delayed fit leaves the screen empty after a jump');
+});
+
+test('a direction change on a big chart keeps the person in the middle where they were, at the same zoom', () => {
+    const pane = { width: 1000, height: 500 };
+    const view = { x: -4000, y: 0, zoom: 0.5 };
+    const before = new Map([[1, at(0, 0)], [2, at(8854, 300)], [3, at(20000, 300)]]); // prettier-ignore
+    const after = new Map([[1, at(0, 0)], [2, at(400, 3000)], [3, at(400, 9000)]]); // prettier-ignore
+    const spot = (v: typeof view, p: { x: number; y: number }) => [(p.x + NODE_W / 2) * v.zoom + v.x, (p.y + NODE_H / 2) * v.zoom + v.y];
+    const turned = viewKeepingMiddle(view, before, after, pane)!;
+    assert.deepEqual(spot(turned, after.get(2)!), spot(view, before.get(2)!));
+    assert.equal(turned.zoom, 0.5);
+    const lost = viewKeepingMiddle({ x: 90000, y: 0, zoom: 0.5 }, before, after, pane)!;
+    assert.deepEqual(spot(lost, after.get(1)!), [500, 250], 'nobody on screen: the nearest person comes to the middle');
+    assert.equal(viewKeepingMiddle(view, before, new Map(), pane), null);
+});
+
+test('only the cards on screen are in the page, and lines know where off-screen cards end', () => {
+    const tab = read('resources/js/modules/employee/components/org-chart/org-chart-tab.tsx');
+    assert.match(tab, /<ReactFlow[^]*?\bonlyRenderVisibleElements\b/);
+    assert.match(tab, /handles: CARD_HANDLES\[layoutDir\],/);
 });
 
 test('the part of the chart a camera shows on a pane, and the box around two parts', () => {
@@ -258,7 +299,7 @@ test('React Flow gets the same props every frame, so card motion never redraws t
     const tab = read('resources/js/modules/employee/components/org-chart/org-chart-tab.tsx');
     const canvas = tab.slice(tab.indexOf('<ReactFlow'), tab.indexOf('</ReactFlow>'));
     assert.doesNotMatch(canvas, /=\{\{|=\{\(/, 'an object or arrow written inline is new on every render');
-    assert.match(canvas, /nodeColor=\{miniMapColor\}/);
+    assert.match(canvas, /<OrgMinimap positions=\{target\} colorOf=\{mapColor\} dir=\{layoutDir\} \/>/);
     assert.match(canvas, /onPaneClick=\{clearSelection\}/);
 });
 

@@ -72,6 +72,53 @@ export function plotMoves(
     return moves;
 }
 
+/**
+ * The camera after a layout change that keeps the card nearest the middle of the screen (in `before`) where it was, at
+ * the same zoom, so the chart turns around that person. A card that was off screen comes to the middle. Null when no
+ * card is in both layouts.
+ */
+export function viewKeepingMiddle(
+    view: { x: number; y: number; zoom: number },
+    before: Map<number, Point>,
+    after: Map<number, Point>,
+    pane: { width: number; height: number },
+): { x: number; y: number; zoom: number } | null {
+    const onScreen = (p: Point) => ({ x: (p.x + NODE_W / 2) * view.zoom + view.x, y: (p.y + NODE_H / 2) * view.zoom + view.y });
+    const middle = { x: pane.width / 2, y: pane.height / 2 };
+    let nearest: { spot: Point; to: Point } | null = null;
+    let shortest = Infinity;
+    for (const [id, from] of before) {
+        const to = after.get(id);
+        const spot = onScreen(from);
+        const distance = Math.hypot(spot.x - middle.x, spot.y - middle.y);
+        if (to && distance < shortest) {
+            shortest = distance;
+            nearest = { spot, to };
+        }
+    }
+    if (!nearest) {
+        return null;
+    }
+    const { spot, to } = nearest;
+    const seen = spot.x >= 0 && spot.x <= pane.width && spot.y >= 0 && spot.y <= pane.height;
+    const at = seen ? spot : middle;
+    return { x: at.x - (to.x + NODE_W / 2) * view.zoom, y: at.y - (to.y + NODE_H / 2) * view.zoom, zoom: view.zoom };
+}
+
+/** The most cards that move at once: redrawing hundreds on every frame can crash the page on an iPad. */
+const MAX_GLIDING = 120;
+
+/** Whether few enough cards move to ease them into place; otherwise the chart goes straight to its new layout. */
+export function canGlide(moves: Map<number, CardMove>): boolean {
+    let moving = 0;
+    for (const { from, to, fade } of moves.values()) {
+        if (fade || from.x !== to.x || from.y !== to.y) {
+            moving++;
+        }
+    }
+    return moving <= MAX_GLIDING;
+}
+
 /** Quick at first, gentle into place (cubic ease-out). */
 export function easeOut(t: number): number {
     return 1 - (1 - t) ** 3;

@@ -1,6 +1,6 @@
 // Eases org chart cards to a new layout, frame by frame, so the lines between cards move with them.
 import { useEffect, useMemo, useState } from 'react';
-import { plotMoves, positionsAt, type Box, type CardMove, type Point } from '../lib/org-motion';
+import { canGlide, plotMoves, positionsAt, type Box, type CardMove, type Point } from '../lib/org-motion';
 
 /** How long cards take to reach their new places. */
 export const ORG_MOTION_MS = 320;
@@ -18,7 +18,8 @@ export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-mo
  * Card positions for the chart. A new `target` that comes with a new `motionKey` (a fold, or a direction change)
  * eases in from where the cards are now; a new target alone (fresh data) jumps. The first frame is set while
  * rendering, so the new layout never flashes before the cards start moving. `seenDuringMove` gives the part of the chart the
- * camera passes over during the move, if known; cards that stay outside it jump.
+ * camera passes over during the move, if known; cards that stay outside it jump. When too many cards would move at
+ * once (the whole chart opening or closing), all of them jump.
  */
 export function useOrgMotion(
     target: Positions | null,
@@ -34,7 +35,8 @@ export function useOrgMotion(
         const eases = seen.target != null && target != null && seen.motionKey !== motionKey && !prefersReducedMotion();
         if (eases) {
             const onScreen = run ? positionsAt(run.moves, run.t) : seen.target!;
-            setRun({ moves: plotMoves(onScreen, target, managerOf, seenDuringMove?.() ?? null), t: 0 });
+            const moves = plotMoves(onScreen, target, managerOf, seenDuringMove?.() ?? null);
+            setRun(canGlide(moves) ? { moves, t: 0 } : null);
         } else {
             setRun(null);
         }

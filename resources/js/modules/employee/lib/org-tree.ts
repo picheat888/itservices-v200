@@ -146,6 +146,10 @@ const GAPS: Record<OrgDir, { staff: number; team: number; tree: number; rank: nu
     LR: { staff: 24, team: 48, tree: 96, rank: 110 },
 };
 
+/** The group of people with neither a head nor staff: cards on one line, and the space its heading takes past the trees. */
+const LONE_PER_LINE: Record<OrgDir, number> = { TB: 8, LR: 10 };
+const LONE_GAP = 170;
+
 /** A laid-out subtree: centre offsets of the leftmost and rightmost card on each level or any level below it, relative to its head. */
 type SubtreeShape = { lo: number[]; hi: number[]; size: number };
 
@@ -191,6 +195,7 @@ function teamSize(id: number, staff: Map<number, number[]>): number {
 /**
  * Tidy tree positions by id (Reingold–Tilford): every head sits centred over their staff, staff stay side by side,
  * and each team keeps its own band, so no card of one team sits above or below another team's cards.
+ * People with no head and no staff form a grid of their own past the last level, centred on the trees.
  * Pass only the cards in view, so a folded team gives its room to its neighbours, and `fullEdges` (the chart with
  * nothing folded) so the trees keep their order and a head whose team is folded keeps their tree's place.
  */
@@ -241,7 +246,7 @@ export function layoutPositions(
         return { lo, hi, size: 1 + shapes.reduce((sum, s) => sum + s.size, 0) };
     };
 
-    // Trees biggest first, then people with no head and no staff in one row after them
+    // Trees biggest first, then people with no head and no staff in a grid past the last level
     const roots = ids.filter((id) => !hasHead.has(id));
     const trees = roots.filter((id) => fullStaff.has(id)).map((id) => ({ id, shape: layOut(id), size: teamSize(id, fullStaff) }));
     trees.sort((a, b) => b.size - a.size);
@@ -268,21 +273,65 @@ export function layoutPositions(
         place(id, at, 0);
         cursor = at + Math.max(...shape.hi) + step + gaps.tree;
     }
-    for (const id of lone) {
-        place(id, cursor, 0);
-        cursor += step + gaps.staff;
+
+    const depthSize = dir === 'TB' ? NODE_H : NODE_W;
+    const positions = new Map<number, { x: number; y: number }>();
+    const put = (id: number, middle: number, depth: number) =>
+        positions.set(id, dir === 'TB' ? { x: middle - NODE_W / 2, y: depth } : { x: depth, y: middle - NODE_H / 2 });
+
+    let treesEnd = 0;
+    for (const [id, middle] of across) {
+        const depth = depthOf.get(id)! * (depthSize + gaps.rank);
+        treesEnd = Math.max(treesEnd, depth + depthSize);
+        put(id, middle, depth);
     }
 
-    const positions = new Map<number, { x: number; y: number }>();
-    for (const id of ids) {
-        const a = across.get(id) ?? 0;
-        const depth = depthOf.get(id) ?? 0;
-        positions.set(
-            id,
-            dir === 'TB' ? { x: a - NODE_W / 2, y: depth * (NODE_H + gaps.rank) } : { x: depth * (NODE_W + gaps.rank), y: a - NODE_H / 2 },
-        );
-    }
+    const perLine = Math.min(lone.length, LONE_PER_LINE[dir]);
+    const lineLength = perLine * (step + gaps.staff) - gaps.staff;
+    const loneStart = trees.length > 0 ? (cursor - step / 2 - gaps.tree - lineLength) / 2 : 0;
+    const loneDepth = trees.length > 0 ? treesEnd + LONE_GAP : 0;
+    lone.forEach((id, i) => {
+        const line = Math.floor(i / perLine);
+        put(id, loneStart + step / 2 + (i % perLine) * (step + gaps.staff), loneDepth + line * (depthSize + gaps.staff));
+    });
     return positions;
+}
+
+/** People with no listed head and no listed staff; the chart shows them as a group of their own. */
+export function loneIds(nodes: OrgChartNode[]): Set<number> {
+    const heads = nodesWithReports(nodes);
+    return new Set([...rootIds(nodes)].filter((id) => !heads.has(id)));
+}
+
+/** The smallest zoom the chart may open at: below this a card is a speck. */
+const START_ZOOM = 0.2;
+
+/**
+ * The heads to fold when the chart opens: as many whole levels as fit `pane` at START_ZOOM or closer stay open.
+ * A single tree always opens to its second level, so the chart never starts as one card.
+ */
+export function startingFolds(nodes: OrgChartNode[], dir: OrgDir, pane: { width: number; height: number }): Set<number> {
+    const index = buildChildrenIndex(nodes);
+    const fullEdges = visibleGraph(nodes, new Set()).edges;
+    const roots = (index.get(null) ?? []).map((n) => n.id);
+    const levelOf = new Map<number, number>(roots.map((id) => [id, 0]));
+    for (const { source, target } of fullEdges) {
+        levelOf.set(target, levelOf.get(source)! + 1);
+    }
+    const heads = [...levelOf].filter(([id]) => index.has(id));
+    const foldedFrom = (level: number) => new Set(heads.filter(([, at]) => at >= level).map(([id]) => id));
+    const fits = (folded: Set<number>) => {
+        const { visibleIds, edges } = visibleGraph(nodes, folded);
+        const bounds = layoutBounds(layoutPositions([...visibleIds], edges, dir, fullEdges));
+        return bounds != null && bounds.width * START_ZOOM <= pane.width && bounds.height * START_ZOOM <= pane.height;
+    };
+
+    let level = roots.length === 1 ? 1 : 0;
+    const deepest = Math.max(0, ...levelOf.values());
+    while (level < deepest && fits(foldedFrom(level + 1))) {
+        level++;
+    }
+    return foldedFrom(level);
 }
 
 /** The box around every card of a layout, or null for none. */

@@ -57,6 +57,8 @@ export const employee: Dict = {
     org_node_a11y: 'กด Enter หรือ Space เพื่อเลือกการ์ดนี้',
     org_node_a11y_profile: 'กด Enter เพื่อดูโปรไฟล์ หรือ Space เพื่อเลือกการ์ดนี้',
     org_loading: 'กำลังโหลดผังองค์กร…',
+    org_minimap: 'แผนที่ย่อของผังองค์กร',
+    org_lone_group: 'ไม่มีหัวหน้าและลูกน้อง {n} คน',
     departments_count: 'แผนก',
     headcount_by_dept: 'จำนวนพนักงานต่อแผนก',
     recent_hires: 'พนักงานเข้าใหม่ล่าสุด',

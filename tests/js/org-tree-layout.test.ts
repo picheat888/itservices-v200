@@ -182,7 +182,7 @@ test('each level is one row, one rank step apart', () => {
     assert.equal(lr.get(200)!.x, lr.get(210)!.x);
 });
 
-test('separate trees never interleave and people with no manager and no staff come after them', () => {
+test('separate trees never interleave and people with no manager and no staff sit below them', () => {
     const { ids, edges } = tree([
         [1, null],
         [9, null],
@@ -199,7 +199,8 @@ test('separate trees never interleave and people with no manager and no staff co
     const [secondStart, secondEnd] = span([4, 5, 6, 7]);
     const [firstStart] = span([1, 2, 3]);
     assert.ok(secondStart >= firstEnd || firstStart >= secondEnd, 'two trees overlap');
-    assert.ok(p.get(9)!.x >= Math.max(firstEnd, secondEnd), 'the lone card is not after the trees');
+    const lowest = Math.max(...[1, 2, 3, 4, 5, 6, 7].map((id) => p.get(id)!.y)) + NODE_H;
+    assert.ok(p.get(9)!.y > lowest, 'the lone card is not below the trees');
 });
 
 test('folding a team gives its room to the next team, as if that staff were not there', () => {
@@ -223,7 +224,7 @@ test('folding a team gives its room to the next team, as if that staff were not 
     assertTidy(shown, 'TB');
 });
 
-test('a folded tree keeps its place among the trees, and lone cards stay after them', () => {
+test('a folded tree keeps its place among the trees, and lone cards stay past the last level', () => {
     const full = tree([
         [1, null],
         [2, 1],
@@ -238,11 +239,11 @@ test('a folded tree keeps its place among the trees, and lone cards stay after t
     for (const dir of ['TB', 'LR'] as const) {
         const p = centres(layoutPositions(shown.ids, shown.edges, dir, full.edges), dir);
         assert.ok(p.get(1)!.across < p.get(5)!.across, `${dir}: the folded tree moved after the smaller one`);
-        assert.ok(p.get(9)!.across > Math.max(p.get(5)!.across, p.get(6)!.across), `${dir}: the lone card is not after the trees`);
+        assert.ok(p.get(9)!.depth > p.get(6)!.depth, `${dir}: the lone card is not past the last level`);
     }
-    // Without the full chart the folded head would count as a lone card and drop behind the other tree
+    // Without the full chart the folded head would count as a lone card and leave the trees
     const plain = centres(layoutPositions(shown.ids, shown.edges, 'TB'), 'TB');
-    assert.ok(plain.get(1)!.across > plain.get(5)!.across);
+    assert.ok(plain.get(1)!.depth > plain.get(6)!.depth);
 });
 
 test('with nothing folded the full chart changes nothing, so the first fold starts from the same places', () => {

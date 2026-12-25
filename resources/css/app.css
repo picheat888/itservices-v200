@@ -526,6 +526,16 @@
     animation: row-in 0.3s ease-out both;
 }
 
+/* Org chart spinner over a chart already on screen: shows only when a new layout takes longer than a blink */
+@keyframes org-late-spinner {
+    from {
+        opacity: 0;
+    }
+}
+.org-late-spinner {
+    animation: org-late-spinner 0.15s ease-out 0.3s backwards;
+}
+
 /* Indeterminate progress: a short bar slides across its overflow-hidden track (under way, length unknown) */
 @keyframes progress-slide {
     from {

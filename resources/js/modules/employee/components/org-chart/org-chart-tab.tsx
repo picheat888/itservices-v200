@@ -13,15 +13,15 @@ import {
     Background,
     Controls,
     getViewportForBounds,
-    MiniMap,
+    Position,
     ReactFlow,
     ReactFlowProvider,
     useReactFlow,
     useStore,
     useUpdateNodeInternals,
     type Edge,
-    type Node,
     type NodeChange,
+    type NodeHandle,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Loader2 } from 'lucide-react';
@@ -29,15 +29,17 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useOrgChart, usePrefetchEmployee } from '../../hooks/use-employees';
 import { useOrgLayout } from '../../hooks/use-org-layout';
 import { ORG_MOTION_MS, prefersReducedMotion, useOrgMotion } from '../../hooks/use-org-motion';
-import { easeOut, joinBoxes, keepCard, keepLine, placeCard, viewBox } from '../../lib/org-motion';
+import { easeOut, joinBoxes, keepCard, keepLine, placeCard, viewBox, viewKeepingMiddle } from '../../lib/org-motion';
 import {
     deptColor,
     layoutBounds,
     layoutPositions,
+    loneIds,
     NODE_H,
     NODE_W,
     nodesWithReports,
     rootIds,
+    startingFolds,
     teamBounds,
     visibleGraph,
     type OrgDir,
@@ -45,21 +47,51 @@ import {
     type OrgNodeData,
 } from '../../lib/org-tree';
 import { OrgChartToolbar } from './org-chart-toolbar';
+import { OrgLoneHeading } from './org-lone-heading';
+import { OrgMinimap } from './org-minimap';
 import { OrgNode } from './org-node';
 
 const nodeTypes = { orgNode: OrgNode };
 
-// Fixed props, so a frame of card motion neither resets React Flow's settings nor redraws the MiniMap
+// Fixed props, so a frame of card motion does not reset React Flow's settings
 const FIT_VIEW_OPTIONS = { padding: 0.05 };
 const PRO_OPTIONS = { hideAttribution: true };
-const MINIMAP_SIZE = { width: 180, height: 130 };
-const miniMapColor = (n: Node) => (n.data as OrgNodeData)?.color ?? 'var(--brand)';
+
+const HANDLE = { width: 6, height: 6 };
+/** Where lines meet a card, given up front so a line to a card off screen (not in the page) is still drawn. */
+const CARD_HANDLES: Record<OrgDir, NodeHandle[]> = {
+    TB: [
+        { ...HANDLE, type: 'target', position: Position.Top, x: NODE_W / 2 - 3, y: -3 },
+        { ...HANDLE, type: 'source', position: Position.Bottom, x: NODE_W / 2 - 3, y: NODE_H - 3 },
+    ],
+    LR: [
+        { ...HANDLE, type: 'target', position: Position.Left, x: -3, y: NODE_H / 2 - 3 },
+        { ...HANDLE, type: 'source', position: Position.Right, x: NODE_W - 3, y: NODE_H / 2 - 3 },
+    ],
+};
+
+// React Flow's zoom buttons stay white in dark mode unless told otherwise
+const DARK_CONTROLS =
+    'dark:border-border dark:border dark:[--xy-controls-button-background-color-hover:var(--accent)] dark:[--xy-controls-button-background-color:var(--card)] dark:[--xy-controls-button-border-color:var(--border)]';
 
 // Zoom bounds; minZoom low so deep trees fit
 const MIN_ZOOM = 0.08;
 const MAX_ZOOM = 2.5;
 // How close the camera comes to one person, after a search pick or a fold
 const FOCUS_ZOOM = 2.2;
+
+/**
+ * A camera move that zooms straight from one view to the next. React Flow's default flies: it zooms out past both
+ * views on a long trip, which puts hundreds of cards on screen at once.
+ */
+const cameraMove = (duration: number) => ({ duration: prefersReducedMotion() ? 0 : duration, ease: easeOut, interpolate: 'linear' as const });
+
+/** Fades the chart in after it changed in one step, so the swap reads as a change and not a flicker. */
+function fadeChartIn(pane: HTMLElement | null) {
+    if (!prefersReducedMotion()) {
+        pane?.querySelector('.react-flow__viewport')?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
+    }
+}
 
 /** Folded heads, and the head folded or opened last (`opened` true when their team just opened). */
 type Folds = { collapsed: Set<number>; focus: { id: number; opened: boolean } | null };
@@ -124,10 +156,21 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
     const [selectedId, setSelectedId] = useState<number | null>(null);
     const [query, setQuery] = useState('');
     const rf = useReactFlow();
-    const fitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     // Lets a "jump to person" skip the next auto-refit
     const skipFit = useRef(false);
     const paneRef = useRef<HTMLDivElement | null>(null);
+
+    // Opens on as many whole levels as the canvas has room for; nothing is laid out before that is known
+    const [opened, setOpened] = useState(false);
+    useLayoutEffect(() => {
+        if (opened) {
+            return;
+        }
+        const width = paneRef.current?.clientWidth || window.innerWidth;
+        const height = paneRef.current?.clientHeight || window.innerHeight / 2;
+        setFolds({ collapsed: startingFolds(data, dir, { width, height }), focus: null });
+        setOpened(true);
+    }, [opened, data, dir]);
 
     // Wheel zoom toward the cursor; capture phase keeps it from React Flow, touch pinch stays with React Flow
     useEffect(() => {
@@ -136,9 +179,6 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
             return;
         }
         const onWheel = (e: WheelEvent) => {
-            if ((e.target as Element | null)?.closest('.react-flow__minimap')) {
-                return;
-            }
             e.preventDefault();
             e.stopPropagation();
             const { x, y, zoom } = rf.getViewport();
@@ -150,10 +190,11 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
             if (next === zoom) {
                 return;
             }
-            // Keep the point under the cursor fixed while zooming.
+            // Keep the point under the cursor fixed; over the minimap, the middle of the canvas
             const rect = el.getBoundingClientRect();
-            const px = e.clientX - rect.left;
-            const py = e.clientY - rect.top;
+            const onMinimap = (e.target as Element | null)?.closest('[data-org-minimap]') != null;
+            const px = onMinimap ? rect.width / 2 : e.clientX - rect.left;
+            const py = onMinimap ? rect.height / 2 : e.clientY - rect.top;
             const fx = (px - x) / zoom;
             const fy = (py - y) / zoom;
             rf.setViewport({ x: px - fx * next, y: py - fy * next, zoom: next });
@@ -165,6 +206,7 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
     const withReports = useMemo(() => nodesWithReports(data), [data]);
     const roots = useMemo(() => rootIds(data), [data]);
     const managerOf = useMemo(() => new Map(data.map((n) => [n.id, n.manager_id])), [data]);
+    const lone = useMemo(() => loneIds(data), [data]);
     const personById = useMemo(() => new Map(data.map((n) => [n.id, n])), [data]);
     const fullEdges = useMemo(() => visibleGraph(data, new Set()).edges, [data]);
 
@@ -314,13 +356,13 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
 
     // Laid out again from the cards in view after a fold, so a folded team gives its room to its neighbours
     const target = useMemo(() => {
-        if (!layout) {
+        if (!layout || !opened) {
             return null;
         }
         const ids = data.filter((n) => visibleIds.has(n.id)).map((n) => n.id);
         const positions = collapsed.size === 0 ? layout.positions : layoutPositions(ids, edges, layoutDir, fullEdges);
         return new Map(ids.filter((id) => positions.has(id)).map((id) => [id, positions.get(id)!]));
-    }, [layout, data, visibleIds, collapsed, edges, layoutDir, fullEdges]);
+    }, [layout, opened, data, visibleIds, collapsed, edges, layoutDir, fullEdges]);
 
     // Where the last fold sends the camera: onto the folded card, or around the card and the team that opened
     const paneWidth = useStore((s) => s.width);
@@ -341,9 +383,11 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
     const motion = useOrgMotion(target, motionKey, managerOf, seenDuringMove);
     const targetRef = useRef(target);
     const cameraRef = useRef(cameraTo);
+    const glidingRef = useRef(false);
     useLayoutEffect(() => {
         targetRef.current = target;
         cameraRef.current = cameraTo;
+        glidingRef.current = motion?.moves != null;
     });
 
     // One card per person, open or not, so a closing card can still be drawn while it folds away
@@ -356,10 +400,11 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
                     id: String(n.id),
                     type: 'orgNode',
                     position: { x: 0, y: 0 },
-                    // Size up front, for the MiniMap and so a card that moves is not measured again
+                    // Size up front, so a card that moves is not measured again
                     width: NODE_W,
                     height: NODE_H,
                     measured: { width: NODE_W, height: NODE_H },
+                    handles: CARD_HANDLES[layoutDir],
                     selected: selectedId === n.id,
                     ariaLabel: localName(n, lang),
                     className:
@@ -435,6 +480,13 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
         return { rfNodes: nodes, rfEdges: closingLines.length > 0 ? [...lines, ...closingLines] : lines };
     }, [motion, data, cards, managerOf, visibleIds, lines]);
 
+    // Top-left corner of the group of people with neither a manager nor reports
+    const loneCorner = useMemo(() => {
+        const places = [...lone].flatMap((id) => motion?.positions.get(id) ?? []);
+        return places.length > 0 ? { x: Math.min(...places.map((p) => p.x)), y: Math.min(...places.map((p) => p.y)) } : null;
+    }, [lone, motion]);
+    const mapColor = useCallback((id: number) => deptColor(personById.get(id)?.department_code ?? null), [personById]);
+
     // A direction change moves every card's handles, so all cards are measured again in one go
     const remeasure = useUpdateNodeInternals();
     const measuredDir = useRef(layoutDir);
@@ -447,35 +499,53 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
     }, [layoutDir, remeasure, rf]);
 
     // Fit the whole tree where the cards end up, lifted slightly above centre by padding the bottom of the bounds
-    const runFit = useCallback(() => {
-        const b = layoutBounds(targetRef.current);
-        if (!b) {
-            return;
-        }
-        const lifted = { x: b.x, y: b.y, width: b.width, height: b.height + Math.max(40, b.height * 0.05) };
-        rf.fitBounds(lifted, { padding: 0.05, duration: 360 });
-    }, [rf]);
+    const fitChart = useCallback(
+        (move?: ReturnType<typeof cameraMove>) => {
+            const b = layoutBounds(targetRef.current);
+            if (!b) {
+                return;
+            }
+            const lifted = { x: b.x, y: b.y, width: b.width, height: b.height + Math.max(40, b.height * 0.05) };
+            rf.fitBounds(lifted, { padding: 0.05, ...move });
+        },
+        [rf],
+    );
+    const runFit = useCallback(() => fitChart(cameraMove(360)), [fitChart]);
 
-    // A fold or unfold moves the camera with the cards; a direction change or fold-all refits; a data refresh keeps the view
+    // The last layout the camera was set for, to find who was in the middle before a direction change
+    const lastLayout = useRef<{ dir: OrgDir; places: typeof target }>({ dir: layoutDir, places: null });
+
+    // The camera moves with the cards: over the same time when they glide, in the same frame when the chart jumps
     useEffect(() => {
+        const { dir: lastDir, places } = lastLayout.current;
         if (skipFit.current) {
             skipFit.current = false;
             return;
         }
+        const move = glidingRef.current ? cameraMove(ORG_MOTION_MS) : undefined;
+        if (!move) {
+            fadeChartIn(paneRef.current);
+        }
         if (cameraRef.current) {
-            rf.setViewport(cameraRef.current, { duration: prefersReducedMotion() ? 0 : ORG_MOTION_MS, ease: easeOut, interpolate: 'linear' });
+            rf.setViewport(cameraRef.current, move);
             return;
         }
-        if (fitTimer.current) {
-            clearTimeout(fitTimer.current);
+        // A chart too big to fit turns around the person in the middle of the screen
+        const pane = { width: paneRef.current?.clientWidth ?? 0, height: paneRef.current?.clientHeight ?? 0 };
+        const after = targetRef.current;
+        const bounds = layoutBounds(after);
+        const tooBig = bounds != null && (bounds.width * MIN_ZOOM > pane.width || bounds.height * MIN_ZOOM > pane.height);
+        const turned = tooBig && lastDir !== layoutDir && places && after ? viewKeepingMiddle(rf.getViewport(), places, after, pane) : null;
+        if (turned) {
+            rf.setViewport(turned, move);
+            return;
         }
-        fitTimer.current = setTimeout(runFit, 120);
-        return () => {
-            if (fitTimer.current) {
-                clearTimeout(fitTimer.current);
-            }
-        };
-    }, [layoutDir, collapsed, runFit, rf]);
+        fitChart(move);
+    }, [layoutDir, collapsed, fitChart, rf]);
+
+    useEffect(() => {
+        lastLayout.current = { dir: layoutDir, places: target };
+    }, [layoutDir, target]);
 
     const anyCollapsed = collapsed.size > 0;
     const toggleAll = useCallback(() => {
@@ -511,7 +581,7 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
                 if (!spot) {
                     return;
                 }
-                rf.setCenter(spot.x + NODE_W / 2, spot.y + NODE_H / 2, { zoom: FOCUS_ZOOM, duration: 520 });
+                rf.setCenter(spot.x + NODE_W / 2, spot.y + NODE_H / 2, { zoom: FOCUS_ZOOM, ...cameraMove(520) });
             }, 90);
         },
         [data, rf],
@@ -556,13 +626,14 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
                     onFocusCapture={canOpenProfile ? onCanvasFocusCapture : undefined}
                     className="bg-background relative min-h-0 flex-1"
                 >
-                    {(!shown || pending) && <OrgChartSpinner className="bg-background/70 absolute inset-0 z-10" />}
+                    {(!shown || pending) && <OrgChartSpinner className={cn('bg-background/70 absolute inset-0 z-10', shown && 'org-late-spinner')} />}
                     {mountCanvas && (
                         <ReactFlow
                             className={cn('transition-opacity duration-300 motion-reduce:transition-none', shown ? 'opacity-100' : 'opacity-0')}
                             nodes={rfNodes}
                             edges={rfEdges}
                             nodeTypes={nodeTypes}
+                            onlyRenderVisibleElements
                             fitView
                             fitViewOptions={FIT_VIEW_OPTIONS}
                             minZoom={MIN_ZOOM}
@@ -581,17 +652,9 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
                             proOptions={PRO_OPTIONS}
                         >
                             <Background gap={22} size={1.4} color="var(--oc-dot)" />
-                            <Controls showInteractive={false} position="bottom-right" />
-                            <MiniMap
-                                position="bottom-left"
-                                pannable
-                                zoomable
-                                nodeColor={miniMapColor}
-                                nodeStrokeWidth={0}
-                                bgColor="var(--card)"
-                                className="border-border hidden overflow-hidden rounded-lg border lg:block"
-                                style={MINIMAP_SIZE}
-                            />
+                            <Controls showInteractive={false} position="bottom-right" className={DARK_CONTROLS} />
+                            {loneCorner && <OrgLoneHeading corner={loneCorner} count={lone.size} />}
+                            <OrgMinimap positions={target} colorOf={mapColor} dir={layoutDir} />
                         </ReactFlow>
                     )}
                 </div>

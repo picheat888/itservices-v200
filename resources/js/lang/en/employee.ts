@@ -58,6 +58,8 @@ export const employee: Dict = {
     org_node_a11y: 'Press Enter or Space to select this card',
     org_node_a11y_profile: 'Press Enter to view the profile, or Space to select this card',
     org_loading: 'Loading the org chart…',
+    org_minimap: 'Org chart minimap',
+    org_lone_group: 'No manager or direct reports ({n})',
     departments_count: 'Departments',
     headcount_by_dept: 'Headcount by department',
     recent_hires: 'Recent hires',
