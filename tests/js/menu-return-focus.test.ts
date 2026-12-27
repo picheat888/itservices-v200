@@ -135,3 +135,10 @@ test('a dialog opened over another gives focus back to the button pressed there,
     const hook = readFileSync(new URL('../../resources/js/shared/hooks/use-menu-return-focus.ts', import.meta.url), 'utf8');
     assert.match(hook, /focusBack\(pressed && under\.contains\(pressed\) \? pressed : under\)/);
 });
+
+test('clicking an asset row focuses its code button first, so closing the detail has somewhere to return to', () => {
+    const page = readFileSync(new URL('../../resources/js/modules/asset/pages/index.tsx', import.meta.url), 'utf8');
+    assert.match(page, /onClick=\{\(e\) => openAssetFromRow\(e\.currentTarget, a\)\}\s+data-row-click=""/);
+    assert.match(page, /row\.querySelector<HTMLElement>\('\[data-row-opener\]'\)\?\.focus\(\{ preventScroll: true \}\);\s+openAsset\(asset\);/);
+    assert.match(page, /<button\s+type="button"\s+data-row-opener=""/);
+});

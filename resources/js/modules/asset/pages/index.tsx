@@ -409,6 +409,11 @@ export default function AssetsPage() {
         seedRowCopy(qc, ['asset', a.id], a);
         dialogs.open({ view: String(a.id) });
     };
+    /** A row cannot hold focus, so its code button takes it first: that is where focus returns when the detail closes. */
+    const openAssetFromRow = (row: HTMLElement, asset: Asset) => {
+        row.querySelector<HTMLElement>('[data-row-opener]')?.focus({ preventScroll: true });
+        openAsset(asset);
+    };
     const closeAsset = () => dialogs.close(['view']);
 
     // Edit lives in ?edit=<id>: from the row menu the form opens alone, from the detail ?view stays under it
@@ -1310,7 +1315,7 @@ export default function AssetsPage() {
                                                 {tableRows.map((a) => (
                                                     <tr
                                                         key={a.id}
-                                                        onClick={() => openAsset(a)}
+                                                        onClick={(e) => openAssetFromRow(e.currentTarget, a)}
                                                         data-row-click=""
                                                         data-selected={selectedIds.includes(a.id)}
                                                         className={cn(
@@ -1359,6 +1364,7 @@ export default function AssetsPage() {
                                                         <td className={cn(PINNED_CELL, 'left-13 px-(--row-px) py-2.5', sortedCell('code'))}>
                                                             <button
                                                                 type="button"
+                                                                data-row-opener=""
                                                                 onClick={(e) => {
                                                                     e.stopPropagation();
                                                                     openAsset(a);
