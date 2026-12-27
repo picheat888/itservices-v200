@@ -134,7 +134,7 @@ test('the row menu: details always, the issue sheet when fulfilled, then a separ
     assert.ok(view > 0 && print > view && cancel > print, 'details, print, cancel in that order');
     assert.match(menu, /request\.status === 'fulfilled' && request\.issue_doc_no &&/, 'no ISS, no issue sheet to print');
     assert.match(menu, /issuePdfUrl\(request\.id\)/);
-    assert.match(menu, /request\.can_cancel &&[\s\S]*<DropdownMenuSeparator \/>[\s\S]*text-destructive/);
+    assert.match(menu, /request\.can_cancel && !request\.can_decide &&[\s\S]*<DropdownMenuSeparator \/>[\s\S]*text-destructive/);
 });
 
 test('every row opens the detail and carries the menu; row buttons keep their own click', () => {
@@ -158,8 +158,8 @@ test('the detail is a 768 dialog that reuses the tab actions, and the fulfil don
     assert.match(dialog, /useRequestTrail\(/);
     assert.match(dialog, /previewLotPicks\(/);
     assert.doesNotMatch(dialog, /useStockRequestActions/, 'actions come from the tab');
-    assert.match(tab, /onViewRequest=\{\(\) => viewFulfilled\(fulfillReq\)\}/);
-    assert.match(page, /initialRequestId=\{returnRequestId\}/);
+    assert.match(tab, /onViewRequest=\{overDetail \? undefined : \(\) => viewFulfilled\(fulfillReq\)\}/);
+    assert.match(page, /initialRequestId=\{returnRequestId \?\? undefined\}/);
 });
 
 test('every detail word exists in both languages', () => {
@@ -227,4 +227,8 @@ test('count screens show the opener and confirmer in the reader language', () =>
         assert.match(src, /counted_by_th/);
     }
     assert.match(files[2], /committed_by_th/);
+});
+
+test('the Lot page says who issued or took back only on rows of a request', () => {
+    assert.match(read('resources/js/modules/stock/pages/lot-history.tsx'), /\{e\.request_reference && e\.recorded_by && \(/);
 });

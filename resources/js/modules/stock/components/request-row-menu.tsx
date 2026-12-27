@@ -19,6 +19,7 @@ export function RequestRowMenu({
     requestNo: string;
     /** `trigger` is the menu button, where focus returns once the detail closes. */
     onOpen: (r: StockRequest, trigger: HTMLElement | null) => void;
+    /** Not offered to someone who can approve or reject the request: those buttons are in the row. */
     onCancel: (r: StockRequest) => void;
 }) {
     const t = useT();
@@ -50,7 +51,7 @@ export function RequestRowMenu({
                         </a>
                     </DropdownMenuItem>
                 )}
-                {request.can_cancel && (
+                {request.can_cancel && !request.can_decide && (
                     <>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => onCancel(request)} className="text-destructive focus:text-destructive">

@@ -35,10 +35,12 @@ import { ArrowUpFromLine, Ban, Check, ClipboardList, Printer, RotateCcw, Triangl
 import { useId, useState } from 'react';
 import { issuePdfUrl } from '../api/stockApi';
 import { useRequestTrail, useStockItem, useStockRequest } from '../hooks/use-stock';
+import { countHoldFor, countHoldsFor } from '../lib/count-lock';
 import { LOT_INK } from '../lib/lot-accent';
 import { toPickableLots } from '../lib/lot-pick';
 import { previewLotPicks, REQ_TONE, requestOnView, requestSteps, type RequestStep } from '../lib/request-detail';
 import { warehouseLabel } from '../lib/warehouse-label';
+import { CountHoldNote } from './count-hold-note';
 import { LotLink } from './lot-link';
 
 const LABEL = 'text-muted-foreground text-xs';
@@ -383,8 +385,18 @@ function PickPreview({ query, qty }: { query: ItemQuery; qty: number }) {
     const fmt = useDateFormat();
     const fmtN = useNumberFormat();
     const titleId = useId();
-    const picks = previewLotPicks(query.data?.balances ?? [], toPickableLots(query.data), qty);
-    const available = (query.data?.balances ?? []).reduce((sum, b) => sum + Math.max(0, b.qty), 0);
+    const stocked = (query.data?.balances ?? []).filter((b) => b.qty > 0);
+    const free = stocked.filter((b) => !countHoldFor(query.data, b.warehouse));
+    const picks = previewLotPicks(free, toPickableLots(query.data), qty);
+    const available = stocked.reduce((sum, b) => sum + b.qty, 0);
+    // Said only when the warehouses not being counted cannot cover the request
+    const holds =
+        free.reduce((sum, b) => sum + b.qty, 0) < qty
+            ? countHoldsFor(
+                  query.data,
+                  stocked.map((b) => b.warehouse),
+              )
+            : [];
 
     return (
         <section aria-labelledby={titleId} className={scrollSection(picks.length, 'min-h-56')}>
@@ -413,6 +425,9 @@ function PickPreview({ query, qty }: { query: ItemQuery; qty: number }) {
                         {`${t('stock_insufficient')} (${fmtN(available)})`}
                     </p>
                 )}
+                {holds.map((hold) => (
+                    <CountHoldNote key={hold.warehouse} hold={hold} text="stock_hold_issue" className="mb-2" />
+                ))}
                 {picks.length > 0 && (
                     <ScrollTable
                         className={TABLE_FRAME}
@@ -536,6 +551,7 @@ function TrailSkeleton() {
 // Fulfilled: the ISS with its Lots, then the returns against it
 function IssueTrail({ trail }: { trail: RequestTrail }) {
     const t = useT();
+    const pairOf = useLocalPair();
     const fmt = useDateFormat();
     const fmtN = useNumberFormat();
     const { format } = useCurrency();
@@ -565,7 +581,7 @@ function IssueTrail({ trail }: { trail: RequestTrail }) {
                             </div>
                             <div className="min-w-0">
                                 <dt className={LABEL}>{t('stock_rq_issued_by')}</dt>
-                                <dd className="truncate">{issue.recorded_by ?? '—'}</dd>
+                                <dd className="truncate">{pairOf(issue.recorded_by, issue.recorded_by_th) ?? '—'}</dd>
                             </div>
                         </dl>
                         <ScrollTable
@@ -658,7 +674,7 @@ function IssueTrail({ trail }: { trail: RequestTrail }) {
                                             {l.lot_no ? <LotLink lotNo={l.lot_no} newTab /> : t('stock_lot_before_tracking')}
                                         </td>
                                         <td className={cn(TD, 'text-right')}>{fmtN(l.qty)}</td>
-                                        <td className={cn(TD, 'truncate')}>{j === 0 ? (ret.recorded_by ?? '—') : ''}</td>
+                                        <td className={cn(TD, 'truncate')}>{j === 0 ? (pairOf(ret.recorded_by, ret.recorded_by_th) ?? '—') : ''}</td>
                                     </tr>
                                 )),
                             )}

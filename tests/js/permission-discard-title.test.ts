@@ -44,7 +44,10 @@ test('Back with an unsaved draft asks whichever guard is newest: the page guard 
     const pageGuard = page.indexOf("useDiscardGuard(tab === 'templates' && rolesDirty");
     const rolesTab = page.indexOf('function RolesTab(');
     assert.ok(pageGuard > 0 && rolesTab > pageGuard, 'the page guard lives in the page, above RolesTab');
-    assert.match(read('shared/lib/navigation-guard.ts'), /const MODAL_PARAMS = \['view', 'edit', 'add', 'count', 'dialog'\] as const;/);
+    assert.match(
+        read('shared/lib/navigation-guard.ts'),
+        /const MODAL_PARAMS = \['view', 'edit', 'add', 'count', 'fulfil', 'return', 'dialog'\] as const;/,
+    );
 });
 
 test('a form that lives above the tabs closes when Back is agreed to, instead of staying open over the next tab', () => {
@@ -55,12 +58,13 @@ test('a form that lives above the tabs closes when Back is agreed to, instead of
         'contract/components/contract-cancel-dialog',
         ...['take-case', 'assign-ticket', 'forward-ticket', 'ticket-update', 'resolve-ticket'].map((name) => `ticket/components/${name}-modal`),
         'request/components/decision-dialog',
-        'stock/components/movement-drawer',
         'stock/components/request-drawer',
     ];
     for (const form of forms) {
         assert.match(read(`modules/${form}.tsx`), /useDiscardGuard\(.+, undefined, \{ onDiscard: onClose \}\)/, form);
     }
+    // The return form opened from a request is in the URL, so Back closes that one itself
+    assert.match(read('modules/stock/components/movement-drawer.tsx'), /onDiscard: initialRequestId === undefined \? onClose : undefined/);
 });
 
 test('every Settings section asks on a switch, and discarding puts the company and brand fields back', () => {

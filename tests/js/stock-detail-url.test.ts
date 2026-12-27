@@ -32,8 +32,8 @@ test('a row or a read of another request never shows under the id in the URL', (
     assert.equal(requestOnView(null, row, 2000, { id: 7, status: 'approved' }, 3000), null);
 });
 
-test('the stock request and movement details, and the count sheet, are page modals', () => {
-    for (const key of ['request', 'movement', 'count']) assert.ok(PAGE_DIALOG_PARAMS.includes(key as never), key);
+test('the stock request and movement details, the count sheet, and the fulfil and return forms are page modals', () => {
+    for (const key of ['request', 'movement', 'count', 'fulfil', 'return']) assert.ok(PAGE_DIALOG_PARAMS.includes(key as never), key);
 });
 
 test('a stock request bell opens the request over the Requests tab, keeping its filter and page', () => {
@@ -91,4 +91,30 @@ test('changing tab closes an open request or movement', () => {
     const keys = stockPage.match(/const LIST_KEYS = \[([^\]]*)\]/)?.[1] ?? '';
     assert.match(keys, /'request'/);
     assert.match(keys, /'movement'/);
+    assert.match(keys, /'fulfil'/);
+    assert.match(keys, /'return'/);
+});
+
+test('fulfilling and returning open over the request detail, so closing them lands back on it', () => {
+    const body = (name: string) => requestsTab.match(new RegExp(`const ${name} = [\\s\\S]*?\\n {4}\\};`))?.[0] ?? '';
+    for (const name of ['openFulfil', 'returnFrom']) {
+        assert.notEqual(body(name), '', name);
+        assert.doesNotMatch(body(name), /closeDetail/, `${name} leaves the detail open`);
+    }
+    assert.match(body('openFulfil'), /dialogs\.open\(\{ fulfil: String\(r\.id\) \}\)/);
+    assert.match(requestsTab, /dialogs\.close\(\['fulfil'\]\)/);
+    assert.match(stockPage, /dialogs\.open\(\{ return: String\(requestId\) \}\)/);
+    assert.match(stockPage, /dialogs\.close\(\['return'\]\)/);
+    assert.doesNotMatch(requestsTab, /setFulfillOpen/, 'no local open state left');
+});
+
+test('the issued screen shows only on the request that was issued', () => {
+    assert.match(requestsTab, /lastFulfil\.requestId === fulfillReq\?\.id \? lastFulfil : null/);
+    assert.match(requestsTab, /setLastFulfil\(\{\s+requestId: fulfillReq\.id,/);
+});
+
+test('a return form held in the URL is closed by Back itself, not once more by the discard guard', () => {
+    const drawer = read('modules/stock/components/movement-drawer.tsx');
+    assert.match(drawer, /if \(open && baseline === null && !seedLanding\)/, 'a form filled from the request is not an edited one');
+    assert.match(drawer, /onDiscard: initialRequestId === undefined \? onClose : undefined/);
 });

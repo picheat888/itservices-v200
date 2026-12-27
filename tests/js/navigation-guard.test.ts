@@ -50,6 +50,9 @@ test('an unsaved form asks before Back changes the tab behind it', () => {
     assert.equal(isGuardedMove(url('/stock?tab=requests'), url('/stock'), watch), true);
     assert.equal(isGuardedMove(url('/assets?tab=inventory&edit=1'), url('/assets?tab=inventory'), watch), true);
     assert.equal(isGuardedMove(url('/assets?tab=inventory'), url('/assets?tab=inventory&page=2'), watch), false);
+    for (const form of ['fulfil', 'return']) {
+        assert.equal(isGuardedMove(url(`/stock?tab=requests&request=7&${form}=7`), url('/stock?tab=requests&request=7'), watch), true, form);
+    }
 });
 
 test('a page adds params of its own to the watched ones', () => {

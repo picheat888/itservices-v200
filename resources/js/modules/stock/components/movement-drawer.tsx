@@ -10,9 +10,12 @@ import { SearchableSelect } from '@/shared/components/searchable-select';
 import { useCloseAfterSave } from '@/shared/hooks/use-close-after-save';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
+import { useLocalName } from '@/shared/hooks/use-local-name';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
+import { nameSearch } from '@/shared/lib/local-name';
 import { digitsOnly } from '@/shared/lib/number';
+import { sortByName } from '@/shared/lib/table-sort';
 import { cn, focusFirstError } from '@/shared/lib/utils';
 import type { ReceiveLot, ReturnableRequest, StockItem, StockMovementType } from '@/shared/types';
 import { Button, buttonVariants } from '@/shared/ui/button';
@@ -21,6 +24,7 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Textarea } from '@/shared/ui/textarea';
 import { useToastStore } from '@/stores/toast';
+import { useUiStore } from '@/stores/ui';
 import {
     AlertTriangle,
     ArrowDownToLine,
@@ -46,9 +50,10 @@ import {
     useStockItems,
     useStockRequest,
 } from '../hooks/use-stock';
-import { countLockFor } from '../lib/count-lock';
+import { countHoldsFor } from '../lib/count-lock';
 import { refusalField, returnLines, transferLots } from '../lib/movement-form';
 import { stockRefusalText } from '../lib/refusal';
+import { CountHoldNote } from './count-hold-note';
 import { LotCard } from './lot-card';
 import { ReturnRequestFields } from './return-request-fields';
 import { TransferLotList } from './transfer-lot-list';
@@ -87,7 +92,7 @@ export function MovementDrawer({
 }: {
     kind: MovementKind | null;
     onClose: () => void;
-    /** Return mode opened from a request: its item and the request start chosen. */
+    /** Return mode opened from a request (held in ?return=): its item and the request start chosen. */
     initialRequestId?: number;
     /** Where focus goes once the dialog has closed (the request row it came from). */
     onCloseAutoFocus?: (e: Event) => void;
@@ -111,6 +116,8 @@ export function MovementDrawer({
     const { data: existingSerials = [] } = useExistingSerials(kind !== null);
     const warehousesQuery = useWarehouses();
     const vendorsQuery = useVendors();
+    const nameOf = useLocalName();
+    const lang = useUiStore((s) => s.lang);
     const refreshWarehouses = useSelectRefresh(warehousesQuery);
     const refreshVendors = useSelectRefresh(vendorsQuery);
     const warehouses = useMemo(() => warehousesQuery.data ?? [], [warehousesQuery.data]);
@@ -254,6 +261,11 @@ export function MovementDrawer({
         if (!dirtyRef.current) setBaseline(null);
     }, [seedPending, seedQuery.isSuccess, seedQuery.isPlaceholderData, seedQuery.data, initialRequestId, t]);
 
+    // A seed already read (the detail underneath has it) lands in this same pass, so the clean snapshot waits for it
+    const seedLanding =
+        (kind === 'return' && !!initialRequestId && !seedSkuDone && seedRequest?.id === initialRequestId) ||
+        (seedPending && seedQuery.isSuccess && !seedQuery.isPlaceholderData);
+
     const onReturnRequestChange = (request: ReturnableRequest | null) => {
         setReturnRequest(request);
         setReturnQtys({});
@@ -290,14 +302,18 @@ export function MovementDrawer({
 
     // A receive's supplier / destination control bound to master data
     const locationField = (type: 'warehouse' | 'vendor', value: string, onChange: (v: string) => void, placeholder: string) => {
-        const options = type === 'warehouse' ? warehouses : vendors;
+        // The value stays the stored name; a vendor's label follows the language
+        const options =
+            type === 'warehouse'
+                ? warehouses.map((w) => ({ value: w.name, label: w.name, search: w.name }))
+                : sortByName(vendors, nameOf, lang).map((v) => ({ value: v.name, label: nameOf(v), search: nameSearch(v) }));
         return (
             <SearchableSelect
                 value={value}
                 onChange={onChange}
                 placeholder={placeholder}
                 refresh={type === 'warehouse' ? refreshWarehouses : refreshVendors}
-                options={options.map((o) => ({ value: o.name, label: o.name, search: o.name }))}
+                options={options}
             />
         );
     };
@@ -399,8 +415,12 @@ export function MovementDrawer({
     const receiveQty = isSerial ? okCount : qty;
 
     // Count freeze: the warehouse sides this movement touches (receive/return arrive, transfer leaves and arrives).
-    const countedBy = countLockFor(selected, isTransfer ? [from, to] : isReturn ? returnWarehouses : [to]);
+    const countedBy = countHoldsFor(selected, isTransfer ? [from, to] : isReturn ? returnWarehouses : [to])[0]?.reference ?? null;
     const countedReason = countedBy ? t('stock_refusal_count_in_progress').replace('{reference}', countedBy) : null;
+    // A return names the counted warehouses as soon as its request is chosen
+    const holds = countHoldsFor(selected, isTransfer ? [from, to] : isReturn ? (returnRequest?.lots ?? []).map((l) => l.warehouse) : [to]);
+    const holdNotes = (text: 'stock_hold_receive' | 'stock_hold_return' | 'stock_hold_transfer') =>
+        holds.map((hold) => <CountHoldNote key={hold.warehouse} hold={hold} text={text} />);
 
     const snapshot = JSON.stringify([
         sku,
@@ -418,13 +438,16 @@ export function MovementDrawer({
         [...returnSerialIds],
     ]);
     useEffect(() => {
-        if (open && baseline === null) {
+        if (open && baseline === null && !seedLanding) {
             setBaseline(snapshot);
         }
-    }, [open, baseline, snapshot]);
+    }, [open, baseline, snapshot, seedLanding]);
     const isDirty = baseline !== null && snapshot !== baseline;
     dirtyRef.current = isDirty;
-    const guardClose = useDiscardGuard(open && !done && !saved && isDirty, undefined, { onDiscard: onClose });
+    // A form held in the URL is closed by Back itself
+    const guardClose = useDiscardGuard(open && !done && !saved && isDirty, undefined, {
+        onDiscard: initialRequestId === undefined ? onClose : undefined,
+    });
 
     // Action label always carries the movement name; serial modes append the count
     const actionLabel = (() => {
@@ -751,6 +774,7 @@ export function MovementDrawer({
                                 </Field>
                             </div>
 
+                            {holdNotes('stock_hold_transfer')}
                             {sameWarehouse && <FormErrorBanner message={t('stock_mv_same_warehouse')} className="text-xs" />}
 
                             {/* Availability at the source warehouse */}
@@ -816,6 +840,8 @@ export function MovementDrawer({
                         />
                     )}
 
+                    {isReturn && holdNotes('stock_hold_return')}
+
                     {/* Receive: the document fields and the unit cost, two by two */}
                     {isReceive && (
                         <div className="grid grid-cols-2 gap-3">
@@ -840,6 +866,8 @@ export function MovementDrawer({
                             </Field>
                         </div>
                     )}
+
+                    {isReceive && holdNotes('stock_hold_receive')}
 
                     {/* Receive: the work area waits for an item */}
                     {isReceive && !selected && (

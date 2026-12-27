@@ -71,6 +71,7 @@ class StockItemResource extends JsonResource
             ])),
             // Draft counts holding the item: no movement on that warehouse (all of them when null) until it closes.
             'counting' => $this->whenLoaded('draftCountLines', fn () => $this->draftCountLines->map(fn ($line) => [
+                'id' => $line->stock_count_id,
                 'reference' => $line->count?->reference,
                 'warehouse' => $line->count?->warehouse,
             ])->values()),

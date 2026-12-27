@@ -13,8 +13,8 @@ const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta
 const tab = read('resources/js/modules/stock/pages/tabs/requests-tab.tsx');
 const menu = read('resources/js/modules/stock/components/request-row-menu.tsx');
 
-test('the row menu offers cancel only where the server allows it', () => {
-    assert.match(menu, /\{request\.can_cancel && \(/);
+test('the row menu offers cancel where the server allows it, but not beside Approve and Reject', () => {
+    assert.match(menu, /\{request\.can_cancel && !request\.can_decide && \(/);
     assert.match(tab, /cancel\.mutateAsync\(r\.id\)/);
 });
 

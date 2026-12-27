@@ -102,7 +102,7 @@ export function requestSteps(r: RequestStepFacts, nameOf: NameOf): RequestStep[]
 
 export type PreviewPick = LotPick & { warehouse: string };
 
-/** What the fulfil dialog seeds when nobody edits: the greedy warehouse fill, then each warehouse's oldest lots. */
+/** What the fulfil dialog seeds when nobody edits, given the balances free to issue from: the greedy warehouse fill, then each warehouse's oldest lots. */
 export function previewLotPicks(balances: readonly Balance[], lots: PickableLot[], qty: number): PreviewPick[] {
     return Object.entries(greedyAlloc(balances, qty)).flatMap(([warehouse, take]) =>
         pickLots(lots, warehouse, take).map((pick) => ({ ...pick, warehouse })),

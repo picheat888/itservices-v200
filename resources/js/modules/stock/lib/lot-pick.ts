@@ -1,7 +1,7 @@
 // Fulfil preview: which lots the server will draw for a quantity from one warehouse, oldest first (pure, node tests).
 
 export type PickableLot = { lot_id: number; lot_no: string | null; warehouse: string | null; received_at: string; remaining: number };
-export type LotPick = { lot_id: number; lot_no: string | null; received_at: string; remaining: number; take: number; whole: boolean };
+export type LotPick = { lot_id: number; lot_no: string | null; received_at: string; remaining: number; take: number };
 
 type OpenLot = { id: number; lot_no: string | null; warehouse: string; received_at: string | null; qty_remaining: number };
 
@@ -16,7 +16,7 @@ export function toPickableLots(item: { lots?: OpenLot[] } | undefined): Pickable
     }));
 }
 
-/** Oldest lots of `warehouse` first (received_at, then id) until `qty` is covered; `whole` when a lot is taken out entirely. */
+/** Oldest lots of `warehouse` first (received_at, then id) until `qty` is covered. */
 export function pickLots(lots: PickableLot[], warehouse: string, qty: number): LotPick[] {
     const picks: LotPick[] = [];
     let left = qty;
@@ -34,7 +34,6 @@ export function pickLots(lots: PickableLot[], warehouse: string, qty: number): L
             received_at: lot.received_at,
             remaining: lot.remaining,
             take,
-            whole: take === lot.remaining,
         });
         left -= take;
     }

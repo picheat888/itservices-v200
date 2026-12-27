@@ -19,8 +19,8 @@ interface FulfilDoneProps {
     newOnHand: number;
     recipient: string;
     issue: IssueResult;
-    /** "ดูคำขอเบิก": the request detail opens from here. */
-    onViewRequest: () => void;
+    /** "ดูคำขอเบิก": the request detail opens from here. Left out when the detail is already underneath. */
+    onViewRequest?: () => void;
     onDone: () => void;
 }
 
@@ -148,9 +148,11 @@ export function FulfilDone({ requestId, requestNo, itemName, qty, newOnHand, rec
                 </div>
             </DialogBody>
             <DialogFooterBar>
-                <Button variant="outline" onClick={onViewRequest}>
-                    {t('stock_issue_view_request')}
-                </Button>
+                {onViewRequest && (
+                    <Button variant="outline" onClick={onViewRequest}>
+                        {t('stock_issue_view_request')}
+                    </Button>
+                )}
                 <Button ref={doneRef} onClick={onDone}>
                     <Check className="h-4 w-4" aria-hidden />
                     {t('stock_done')}

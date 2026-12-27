@@ -82,7 +82,7 @@ class StockCountLockTest extends TestCase
         $count = $this->open('Main', [$item->id]);
 
         $rows = collect($this->getJson('/api/stock-items')->assertOk()->json('data'))->keyBy('sku');
-        $this->assertSame([['reference' => $count['reference'], 'warehouse' => 'Main']], $rows['A-1']['counting']);
+        $this->assertSame([['id' => $count['id'], 'reference' => $count['reference'], 'warehouse' => 'Main']], $rows['A-1']['counting']);
         $this->assertSame([], $rows['B-1']['counting']);
         $this->getJson("/api/stock-items/{$item->id}")->assertOk()->assertJsonPath('data.counting.0.reference', $count['reference']);
         $this->getJson("/api/stock-items/{$free->id}")->assertOk()->assertJsonPath('data.counting', []);

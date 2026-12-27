@@ -1,4 +1,4 @@
-// Fulfil dialog: the lots to pick for one warehouse's quantity, oldest first, with the whole-lot mark (board 3).
+// Fulfil dialog: the lots to pick for one warehouse's quantity, oldest first (board 3).
 import { useT } from '@/lang';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
@@ -23,7 +23,7 @@ export function LotPickBox({ warehouse, qty, lots }: { warehouse: string; qty: n
         <div className={cn('mx-3 mb-3 overflow-hidden rounded-lg border', LOT_BOX)}>
             <div id={titleId} className={cn('flex items-center gap-1.5 px-3 py-2 text-xs font-semibold', LOT_INK)}>
                 <Package className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                {t('stock_fulfil_pick_lots')}
+                {t('stock_rq_lots_to_pick')}
             </div>
             <table aria-labelledby={titleId} className="w-full table-fixed border-separate border-spacing-0 text-sm">
                 <colgroup>
@@ -51,10 +51,11 @@ export function LotPickBox({ warehouse, qty, lots }: { warehouse: string; qty: n
                                 <div className="truncate font-semibold tabular-nums" translate="no">
                                     {p.lot_no ?? t('stock_lot_before_tracking')}
                                 </div>
-                                <div className="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
-                                    {p.received_at && <span>{t('stock_fulfil_received_on').replace('{date}', fmt.date(p.received_at))}</span>}
-                                    {p.whole && <span className={cn('font-medium', LOT_INK)}>{t('stock_fulfil_take_whole')}</span>}
-                                </div>
+                                {p.received_at && (
+                                    <div className="text-muted-foreground text-xs">
+                                        {t('stock_fulfil_received_on').replace('{date}', fmt.date(p.received_at))}
+                                    </div>
+                                )}
                             </td>
                             <td className={cn(CELL, 'text-right tabular-nums')}>{fmtN(p.remaining)}</td>
                             <td className={cn(CELL, 'text-right font-bold tabular-nums', LOT_INK)}>{fmtN(p.take)}</td>

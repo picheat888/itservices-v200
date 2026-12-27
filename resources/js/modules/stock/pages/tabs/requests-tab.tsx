@@ -3,7 +3,6 @@ import { ClearFiltersButton } from '@/shared/components/clear-filters-button';
 import { Column, DataTable } from '@/shared/components/data-table';
 import { DateTimeCell } from '@/shared/components/date-time-cell';
 import { FocusDialogHeader } from '@/shared/components/dialog-header';
-import { DisabledReason } from '@/shared/components/disabled-reason';
 import { EmptyState } from '@/shared/components/empty-state';
 import { FormErrorBanner } from '@/shared/components/field';
 import { FilterPopover } from '@/shared/components/filter-popover';
@@ -38,12 +37,13 @@ import { useToastStore } from '@/stores/toast';
 import { useUiStore } from '@/stores/ui';
 import { ArrowUpFromLine, Ban, Check, CircleDot, FilePlus2, Search, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { CountHoldNote } from '../../components/count-hold-note';
 import { FulfilDone } from '../../components/fulfil-done';
 import { LotPickBox } from '../../components/lot-pick-box';
 import { RequestDetailDialog } from '../../components/request-detail-dialog';
 import { RequestRowMenu } from '../../components/request-row-menu';
-import { NEW_REQUEST_DETAIL, useStockItem, useStockPrefetch, useStockRequestActions, useStockRequests } from '../../hooks/use-stock';
-import { countLockFor } from '../../lib/count-lock';
+import { NEW_REQUEST_DETAIL, useStockItem, useStockPrefetch, useStockRequest, useStockRequestActions, useStockRequests } from '../../hooks/use-stock';
+import { countHoldFor, countHoldsFor } from '../../lib/count-lock';
 import { allocKey, greedyAlloc, prunePicks, refillAlloc } from '../../lib/fulfil-alloc';
 import { toPickableLots, type PickableLot } from '../../lib/lot-pick';
 import { stockRefusalText } from '../../lib/refusal';
@@ -118,9 +118,13 @@ export function RequestsTab({
     });
     const { approve, reject, cancel, fulfill } = useStockRequestActions();
     const prefetch = useStockPrefetch();
+    const dialogs = usePageDialogs();
+    // The request being fulfilled is in the URL (?fulfil=<id>), over the detail (?request=) when opened from it; the copy stays through the close animation
+    const fulfilId = toRecordId(list.get('fulfil') || null);
     const [fulfillReq, setFulfillReq] = useState<StockRequest | null>(null);
-    // Open state is separate from the data so the dialog content stays mounted during the close animation.
-    const [fulfillOpen, setFulfillOpen] = useState(false);
+    const fulfillOpen = can('fulfill') && fulfilId !== null && fulfillReq?.id === fulfilId;
+    // A reload or a link has no request yet: read it by id
+    const linkedFulfil = useStockRequest(fulfilId, can('fulfill') && !fulfillOpen);
     const [issueSerialIds, setIssueSerialIds] = useState<number[]>([]);
     // Warehouse filter for the serial pick list (large serialized SKUs span many warehouses).
     const [serialWh, setSerialWh] = useState<string>('all');
@@ -132,12 +136,13 @@ export function RequestsTab({
     // Picks a refresh took away, said once above the picking area until the user picks again
     const [gone, setGone] = useState<{ serials: number; warehouses: string[] } | null>(null);
     // After a fulfil the dialog stays open on the ISS summary; `at` tells a refreshed item from the one read before
-    const [fulfilDone, setFulfilDone] = useState<{ issue: IssueResult; prevStock: number; at: number } | null>(null);
+    const [lastFulfil, setLastFulfil] = useState<{ requestId: number; issue: IssueResult; prevStock: number; at: number } | null>(null);
+    // Back can leave a fulfil still being sent: its result never shows on another request opened meanwhile
+    const fulfilDone = lastFulfil !== null && lastFulfil.requestId === fulfillReq?.id ? lastFulfil : null;
     const fulfillItem = fulfillItemQuery.data;
     useRefetchOnOpen(fulfillOpen, fulfillItemQuery);
     // Request detail (board 12): the open request is in the URL (?request=<id>) so Back closes it and a reload, a link or a bell reopens it
     const detailId = toRecordId(list.get('request') || null);
-    const dialogs = usePageDialogs();
     const closeDetail = () => {
         if (detailId !== null) dialogs.close(['request']);
     };
@@ -146,27 +151,42 @@ export function RequestsTab({
     // When the row was read: the detail's own copy shows only once read at or after it
     const [detailReadAt, setDetailReadAt] = useState(0);
 
+    // Count freeze: only the warehouses not being counted are issued from
+    const freeBalances = (fulfillItem?.balances ?? []).filter((b) => !countHoldFor(fulfillItem, b.warehouse));
+
+    // Only an approved request can be fulfilled; anything else in ?fulfil= is dropped
+    useEffect(() => {
+        if (fulfilId === null || fulfillOpen || linkedFulfil.isFetching) return;
+        if (linkedFulfil.data?.id === fulfilId && linkedFulfil.data.status === 'approved') {
+            setLastFulfil(null);
+            setFulfillReq(linkedFulfil.data);
+        } else if (!can('fulfill') || linkedFulfil.isError || linkedFulfil.data) {
+            dialogs.close(['fulfil']);
+        }
+    }, [fulfilId, fulfillOpen, linkedFulfil.data, linkedFulfil.isError, linkedFulfil.isFetching]); // eslint-disable-line react-hooks/exhaustive-deps
+
     // Seed once per request, when its item first loads: greedy allocation (largest warehouse first); a refresh only updates what is shown
     useSeedOnce(fulfillOpen && fulfillReq && fulfillItem ? fulfillReq.id : null, () => {
         setIssueSerialIds([]);
         setSerialWh('all');
         setGone(null);
-        const next = greedyAlloc(fulfillItem?.balances ?? [], fulfillReq?.qty ?? 0);
+        const next = greedyAlloc(freeBalances, fulfillReq?.qty ?? 0);
         setAlloc(next);
         setSeedAlloc(next);
     });
     // Fresh balances refill the allocation while it is still the seeded one; a changed allocation stays the user's
     useEffect(() => {
         if (!fulfillOpen || !fulfillItem || !fulfillReq || fulfilDone) return;
-        const balances = fulfillItem.balances ?? [];
-        const refill = refillAlloc(alloc, seedAlloc, balances, fulfillReq.qty);
+        const refill = refillAlloc(alloc, seedAlloc, freeBalances, fulfillReq.qty);
         if (refill) {
             setAlloc(refill);
             setSeedAlloc(refill);
         }
-        // Serials or warehouses that left the stock drop out of the picks, so the user can choose again
-        const inStock = (fulfillItem.serials ?? []).filter((s) => s.status === 'in_stock').map((s) => s.id);
-        const pruned = prunePicks(issueSerialIds, inStock, refill ? {} : alloc, balances);
+        // Serials or warehouses that left the stock or are now being counted drop out of the picks, so the user can choose again
+        const pickable = (fulfillItem.serials ?? [])
+            .filter((s) => s.status === 'in_stock' && !countHoldFor(fulfillItem, s.warehouse))
+            .map((s) => s.id);
+        const pruned = prunePicks(issueSerialIds, pickable, refill ? {} : alloc, freeBalances);
         if (pruned.goneSerials > 0) setIssueSerialIds(pruned.serialIds);
         if (pruned.goneWarehouses.length > 0) setAlloc(pruned.alloc);
         if (pruned.goneSerials > 0 || pruned.goneWarehouses.length > 0) {
@@ -239,10 +259,16 @@ export function RequestsTab({
             originSpotRef.current = rowSpotOf(from);
         }
     };
+    const pressedInDetailRef = useRef<HTMLElement | null>(null);
     const returnFocus = (e: Event) => {
         e.preventDefault();
-        // The next dialog of the chain is already open and holds focus
-        if (document.querySelector('[role="dialog"][data-state="open"]')) return;
+        // The detail is still open underneath: back to the button pressed there, or to the detail once that button is gone
+        const under = [...document.querySelectorAll<HTMLElement>('[role="dialog"][data-state="open"]')].at(-1);
+        if (under) {
+            const pressed = pressedInDetailRef.current;
+            if (!under.contains(document.activeElement)) (pressed && under.contains(pressed) ? pressed : under).focus();
+            return;
+        }
         const origin = originRef.current;
         if (origin?.isConnected) origin.focus();
         // A fulfilled or cancelled row can leave the filtered list: focus moves to the row now in its place
@@ -258,20 +284,29 @@ export function RequestsTab({
 
     const openFulfil = (r: StockRequest) => {
         rememberOrigin();
-        closeDetail();
+        pressedInDetailRef.current = document.activeElement as HTMLElement | null;
         setFulfillReq(r);
-        setFulfilDone(null);
-        setFulfillOpen(true);
+        setLastFulfil(null);
+        dialogs.open({ fulfil: String(r.id) });
     };
 
-    // Fulfil done screen → "ดูคำขอเบิก"; the row read before the fulfil still says approved until the fresh request lands
+    // Opened from the detail, which is still underneath
+    const overDetail = detailId !== null && detailId === fulfilId;
+    // Fulfil done screen opened from the row → "ดูคำขอเบิก", in place so Back returns to the list; the row read before the fulfil still says approved until the fresh request lands
     const viewFulfilled = (r: StockRequest) => {
-        setFulfillOpen(false);
-        openDetail({ ...r, status: 'fulfilled', issue_doc_no: fulfilDone?.issue.doc_no ?? r.issue_doc_no }, Date.now());
+        setDetailReq({ ...r, status: 'fulfilled', issue_doc_no: fulfilDone?.issue.doc_no ?? r.issue_doc_no });
+        setDetailReadAt(Date.now());
+        dialogs.replace(
+            (p) => {
+                p.delete('fulfil');
+                p.set('request', String(r.id));
+            },
+            ['request'],
+        );
     };
 
     const returnFrom = (requestId: number) => {
-        closeDetail();
+        pressedInDetailRef.current = document.activeElement as HTMLElement | null;
         onReturn?.(requestId, returnFocus);
     };
 
@@ -475,6 +510,7 @@ export function RequestsTab({
     const fulfillInStock = (fulfillItem?.serials ?? [])
         .filter((s) => s.status === 'in_stock')
         .sort((a, b) => (a.received_at ?? '').localeCompare(b.received_at ?? ''));
+    const freeSerials = fulfillInStock.filter((s) => !countHoldFor(fulfillItem, s.warehouse));
     // Per-warehouse counts for the filter chips.
     const serialWhCounts = fulfillInStock.reduce<Record<string, number>>((m, s) => {
         const k = s.warehouse ?? '—';
@@ -485,25 +521,28 @@ export function RequestsTab({
     // Auto-pick the oldest `qty` serials (pure FIFO across all warehouses) in one click.
     const pickFifo = () => {
         setGone(null);
-        setIssueSerialIds(fulfillInStock.slice(0, fulfillReq?.qty ?? 0).map((s) => s.id));
+        setIssueSerialIds(freeSerials.slice(0, fulfillReq?.qty ?? 0).map((s) => s.id));
     };
     const allocTotal = Object.values(alloc).reduce((s, n) => s + n, 0);
     // Ready when the chosen units cover exactly the requested qty.
     const fulfillReady = fulfillSerialized ? !!fulfillReq && issueSerialIds.length === fulfillReq.qty : !!fulfillReq && allocTotal === fulfillReq.qty;
-    // Count freeze: the warehouses this issue would draw from.
-    const fulfillFrom = fulfillSerialized
-        ? fulfillInStock.filter((x) => issueSerialIds.includes(x.id)).map((x) => x.warehouse)
-        : Object.entries(alloc)
-              .filter(([, q]) => q > 0)
-              .map(([warehouse]) => warehouse);
-    const fulfillCountedBy = countLockFor(fulfillItem, fulfillFrom);
+    const serialHolds = countHoldsFor(
+        fulfillItem,
+        fulfillInStock.map((s) => s.warehouse),
+    );
+    // Everything in stock is being counted: nothing can go out until the count closes
+    const fulfillStuck = fulfillSerialized
+        ? fulfillInStock.length > 0 && freeSerials.length === 0
+        : fulfillBalances.length > 0 && fulfillBalances.every((b) => countHoldFor(fulfillItem, b.warehouse));
+    // Above 0 the request still needs units, below 0 too many are chosen
+    const fulfillMissing = fulfillReq && fulfillItem ? fulfillReq.qty - (fulfillSerialized ? issueSerialIds.length : allocTotal) : 0;
     const toggleIssueSerial = (id: number) => {
         setGone(null);
         setIssueSerialIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
     };
     const fulfillDirty = issueSerialIds.length > 0 || allocKey(alloc) !== allocKey(seedAlloc);
     const guardFulfillClose = useDiscardGuard(fulfillOpen && !fulfilDone && fulfillDirty);
-    const closeFulfill = () => setFulfillOpen(false);
+    const closeFulfill = () => dialogs.close(['fulfil']);
     // The item's open lots in the shape the lot preview reads
     const fulfillLots: PickableLot[] = toPickableLots(fulfillItem);
     const lotNoById = new Map((fulfillItem?.lots ?? []).map((l) => [l.id, l.lot_no]));
@@ -622,7 +661,7 @@ export function RequestsTab({
                             newOnHand={fulfilNewOnHand}
                             recipient={pairOf(fulfillReq.requester_name, fulfillReq.requester_name_th) ?? fulfillReq.requester_name}
                             issue={fulfilDone.issue}
-                            onViewRequest={() => viewFulfilled(fulfillReq)}
+                            onViewRequest={overDetail ? undefined : () => viewFulfilled(fulfillReq)}
                             onDone={closeFulfill}
                         />
                     ) : (
@@ -680,7 +719,7 @@ export function RequestsTab({
                                                             fulfillReady ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground',
                                                         )}
                                                     >
-                                                        {fmtN(allocTotal)}/{fmtN(fulfillReq.qty)}
+                                                        {!fulfillStuck && `${fmtN(allocTotal)}/${fmtN(fulfillReq.qty)}`}
                                                     </span>
                                                 </div>
                                                 {fulfillBalances.length === 0 ? (
@@ -690,42 +729,52 @@ export function RequestsTab({
                                                         className="min-h-0 py-4"
                                                     />
                                                 ) : (
-                                                    fulfillBalances.map((b) => (
-                                                        <div key={b.warehouse} className="border-border/60 border-b last:border-0">
-                                                            <div className="flex items-center gap-3 px-3 py-2">
-                                                                <div className="min-w-0 flex-1">
-                                                                    <div className="truncate text-sm font-medium">{b.warehouse}</div>
-                                                                    <div className="text-muted-foreground text-xs tabular-nums">
-                                                                        {t('stock_fulfil_has_n')
-                                                                            .replace('{n}', fmtN(b.qty))
-                                                                            .replace('{unit}', fulfillItem?.unit ?? '')}
+                                                    fulfillBalances.map((b) => {
+                                                        const hold = countHoldFor(fulfillItem, b.warehouse);
+                                                        return (
+                                                            <div key={b.warehouse} className="border-border/60 border-b last:border-0">
+                                                                <div className="flex items-center gap-3 px-3 py-2">
+                                                                    <div className="min-w-0 flex-1">
+                                                                        <div className="truncate text-sm font-medium">{b.warehouse}</div>
+                                                                        <div className="text-muted-foreground text-xs tabular-nums">
+                                                                            {t('stock_fulfil_has_n')
+                                                                                .replace('{n}', fmtN(b.qty))
+                                                                                .replace('{unit}', fulfillItem?.unit ?? '')}
+                                                                        </div>
                                                                     </div>
+                                                                    {hold ? (
+                                                                        <span className="text-muted-foreground text-xs whitespace-nowrap">
+                                                                            {t('stock_fulfil_not_yet')}
+                                                                        </span>
+                                                                    ) : (
+                                                                        <Input
+                                                                            inputMode="numeric"
+                                                                            name={`alloc-${b.warehouse}`}
+                                                                            autoComplete="off"
+                                                                            aria-label={b.warehouse}
+                                                                            value={alloc[b.warehouse] ?? 0}
+                                                                            onChange={(e) =>
+                                                                                setAllocFor(b.warehouse, b.qty, Number(digitsOnly(e.target.value)))
+                                                                            }
+                                                                            className="h-8 w-20 text-right tabular-nums"
+                                                                        />
+                                                                    )}
                                                                 </div>
-                                                                <Input
-                                                                    inputMode="numeric"
-                                                                    name={`alloc-${b.warehouse}`}
-                                                                    autoComplete="off"
-                                                                    aria-label={b.warehouse}
-                                                                    value={alloc[b.warehouse] ?? 0}
-                                                                    onChange={(e) =>
-                                                                        setAllocFor(b.warehouse, b.qty, Number(digitsOnly(e.target.value)))
-                                                                    }
-                                                                    className="h-8 w-20 text-right tabular-nums"
-                                                                />
+                                                                {hold && <CountHoldNote hold={hold} text="stock_hold_row" className="mx-3 mb-3" />}
+                                                                {(alloc[b.warehouse] ?? 0) > 0 && (
+                                                                    <LotPickBox
+                                                                        warehouse={b.warehouse}
+                                                                        qty={alloc[b.warehouse] ?? 0}
+                                                                        lots={fulfillLots}
+                                                                    />
+                                                                )}
                                                             </div>
-                                                            {(alloc[b.warehouse] ?? 0) > 0 && (
-                                                                <LotPickBox
-                                                                    warehouse={b.warehouse}
-                                                                    qty={alloc[b.warehouse] ?? 0}
-                                                                    lots={fulfillLots}
-                                                                />
-                                                            )}
-                                                        </div>
-                                                    ))
+                                                        );
+                                                    })
                                                 )}
                                             </div>
                                         )}
-                                        {!fulfillSerialized && fulfillBalances.length > 0 && (
+                                        {!fulfillSerialized && !fulfillStuck && fulfillBalances.length > 0 && (
                                             <p className="text-muted-foreground text-xs">{t('stock_fulfil_lot_note')}</p>
                                         )}
 
@@ -759,6 +808,13 @@ export function RequestsTab({
                                                         </span>
                                                     </div>
                                                 </div>
+                                                {serialHolds.length > 0 && (
+                                                    <div className="space-y-2 px-3 pt-3 pb-2">
+                                                        {serialHolds.map((hold) => (
+                                                            <CountHoldNote key={hold.warehouse} hold={hold} text="stock_hold_issue" />
+                                                        ))}
+                                                    </div>
+                                                )}
                                                 {/* Warehouse filter — only when serials span more than one warehouse. */}
                                                 {Object.keys(serialWhCounts).length > 1 && (
                                                     <div className="border-border/60 flex flex-wrap gap-1.5 border-b px-3 py-2">
@@ -796,12 +852,13 @@ export function RequestsTab({
                                                             const checked = issueSerialIds.includes(s.id);
                                                             // Block extra picks once the requested qty is reached.
                                                             const atLimit = !checked && issueSerialIds.length >= fulfillReq.qty;
+                                                            const blocked = atLimit || !!countHoldFor(fulfillItem, s.warehouse);
                                                             return (
                                                                 <label
                                                                     key={s.id}
                                                                     className={cn(
                                                                         'border-border/60 flex w-full items-center gap-3 border-b px-3 py-2 text-left transition-colors last:border-0',
-                                                                        atLimit
+                                                                        blocked
                                                                             ? 'cursor-not-allowed opacity-40'
                                                                             : 'hover:bg-accent/40 cursor-pointer',
                                                                         checked && 'bg-brand/5',
@@ -812,7 +869,7 @@ export function RequestsTab({
                                                                         type="checkbox"
                                                                         className="accent-brand h-4 w-4 shrink-0 rounded"
                                                                         checked={checked}
-                                                                        disabled={atLimit}
+                                                                        disabled={blocked}
                                                                         onChange={() => toggleIssueSerial(s.id)}
                                                                     />
                                                                     <span className="flex-1 text-xs">{s.serial}</span>
@@ -841,15 +898,19 @@ export function RequestsTab({
                                 )}
                             </DialogBody>
                             <DialogFooterBar>
+                                <p role="status" className="text-muted-foreground mr-auto min-w-0 text-xs tabular-nums">
+                                    {!fulfillStuck &&
+                                        fulfillMissing !== 0 &&
+                                        t(fulfillMissing > 0 ? 'stock_fulfil_short' : 'stock_fulfil_over')
+                                            .replace('{n}', fmtN(Math.abs(fulfillMissing)))
+                                            .replace('{unit}', fulfillReq?.unit ?? fulfillItem?.unit ?? '')}
+                                </p>
                                 <Button variant="outline" onClick={() => guardFulfillClose(closeFulfill)} disabled={fulfill.isPending}>
-                                    {t('cancel')}
+                                    {t(fulfillStuck ? 'close' : 'cancel')}
                                 </Button>
-                                <DisabledReason
-                                    reason={fulfillCountedBy ? t('stock_refusal_count_in_progress').replace('{reference}', fulfillCountedBy) : null}
-                                    label={t('stock_fulfill_deduct')}
-                                >
+                                {!fulfillStuck && (
                                     <Button
-                                        disabled={!fulfillReq || !fulfillReady || fulfill.isPending || fulfillCountedBy !== null}
+                                        disabled={!fulfillReq || !fulfillReady || fulfill.isPending}
                                         onClick={() =>
                                             fulfillReq &&
                                             fulfill.mutate(
@@ -865,7 +926,8 @@ export function RequestsTab({
                                                 {
                                                     onError,
                                                     onSuccess: (res) =>
-                                                        setFulfilDone({
+                                                        setLastFulfil({
+                                                            requestId: fulfillReq.id,
                                                             issue: res.issue,
                                                             prevStock: fulfillItem?.current_stock ?? 0,
                                                             at: Date.now(),
@@ -877,7 +939,7 @@ export function RequestsTab({
                                         <ArrowUpFromLine className="h-4 w-4" aria-hidden />
                                         {t('stock_fulfill_deduct')}
                                     </Button>
-                                </DisabledReason>
+                                )}
                             </DialogFooterBar>
                         </>
                     )}

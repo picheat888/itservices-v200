@@ -28,10 +28,10 @@ import { useSortLang } from '@/shared/hooks/use-sort-lang';
 import { useTabFreshness } from '@/shared/hooks/use-tab-freshness';
 import { useTabParam } from '@/shared/hooks/use-tab-param';
 import { refusalReason } from '@/shared/lib/api-errors';
-import { localPair, nameSearch } from '@/shared/lib/local-name';
+import { localName, localPair, nameSearch } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { searchLabel } from '@/shared/lib/search-words';
-import { parseSort, sortParam, type TableSort } from '@/shared/lib/table-sort';
+import { parseSort, sortByName, sortParam, type TableSort } from '@/shared/lib/table-sort';
 import { toRecordId } from '@/shared/lib/utils';
 import type { StockItem, StockItemStatus } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -93,8 +93,8 @@ const ITEM_SORT_FALLBACK: TableSort = { key: 'name', dir: 'asc' };
 const DEFAULT_ITEM_SORT = sortParam(ITEM_SORT_FALLBACK);
 const ITEM_SORT_KEYS = ['sku', 'name', 'category', 'stock', 'unit', 'cost', 'value', 'status', 'last_move', 'warranty'];
 const ITEM_STATUSES = ['alerts', 'ok', 'low', 'out', 'over', 'dead'];
-// Every tab's list keys and its open sheet or detail (?count, ?request, ?movement) in the URL; a tab switch clears them (rows-per-page stays).
-const LIST_KEYS = ['search', 'cat', 'wh', 'status', 'sort', 'type', 'page', 'count', 'request', 'movement'];
+// Every tab's list keys and its open sheet or detail (?count, ?request, ?movement, ?fulfil, ?return) in the URL; a tab switch clears them (rows-per-page stays).
+const LIST_KEYS = ['search', 'cat', 'wh', 'status', 'sort', 'type', 'page', 'count', 'request', 'movement', 'fulfil', 'return'];
 const ITEM_LIST_KEYS = ['search', 'cat', 'wh', 'status', 'sort', 'page', 'per'];
 
 type ItemFilters = { search: string; cat: string; wh: string; status: string; sort: string };
@@ -244,15 +244,16 @@ export default function StockPage() {
     const openAdd = () => dialogs.open({ add: '1' });
     const closeAdd = () => dialogs.close(['add']);
     const [moveKind, setMoveKind] = useState<MovementKind | null>(null);
-    // Return drawer opened from a request detail starts with that request chosen
-    const [returnRequestId, setReturnRequestId] = useState<number | undefined>(undefined);
+    // Return drawer opened from a request detail (?return=<id>): that request chosen, the detail still under it
+    const returnParam = toRecordId(searchParams.get('return'));
+    const returnRequestId = can('return') ? returnParam : null;
     // Focus goes back to the request row once that drawer closes
     const returnFocusRef = useRef<((e: Event) => void) | undefined>(undefined);
     const returnFromRequest = (requestId: number, returnFocus?: (e: Event) => void) => {
         returnFocusRef.current = returnFocus;
-        setReturnRequestId(requestId);
-        setMoveKind('return');
+        dialogs.open({ return: String(requestId) });
     };
+    const closeMovement = () => (returnRequestId === null ? setMoveKind(null) : dialogs.close(['return']));
     const [reqOpen, setReqOpen] = useState(false);
     const [scanOpen, setScanOpen] = useState(false);
 
@@ -262,7 +263,7 @@ export default function StockPage() {
     const warehousesQuery = useWarehouses();
     const refreshCategories = useSelectRefresh(categoriesQuery);
     const refreshWarehouses = useSelectRefresh(warehousesQuery);
-    const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
+    const categories = useMemo(() => sortByName(categoriesQuery.data ?? [], (c) => localName(c, lang), lang), [categoriesQuery.data, lang]);
     const warehouses = useMemo(() => warehousesQuery.data ?? [], [warehousesQuery.data]);
     // Server-side pagination for the Items table.
     const { page: itemsPage, perPage: itemsPerPage } = list;
@@ -845,12 +846,9 @@ export default function StockPage() {
                 onEdit={canManage ? (i) => setEditItem(i) : undefined}
             />
             <MovementDrawer
-                kind={moveKind}
-                initialRequestId={returnRequestId}
-                onClose={() => {
-                    setMoveKind(null);
-                    setReturnRequestId(undefined);
-                }}
+                kind={returnRequestId === null ? moveKind : 'return'}
+                initialRequestId={returnRequestId ?? undefined}
+                onClose={closeMovement}
                 onCloseAutoFocus={(e) => {
                     returnFocusRef.current?.(e);
                     returnFocusRef.current = undefined;
