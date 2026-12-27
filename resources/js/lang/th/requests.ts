@@ -25,6 +25,7 @@ export const requests: Dict = {
     requests_new: 'คำขอใหม่',
     requests_tab_overview: 'ภาพรวม',
     requests_tab_list: 'คำขอ',
+    requests_tab_mine: 'ของฉัน',
     requests_tab_approvals: 'รอฉันพิจารณา',
     requests_tab_queue: 'รอ IT ดำเนินการ',
 
@@ -233,6 +234,8 @@ export const requests: Dict = {
     req_empty_list_all_hint: 'กดปุ่ม "{button}" เพื่อเริ่ม',
     req_empty_list_all_search: 'ไม่พบคำขอที่ตรงกับคำค้นหรือตัวกรอง',
     req_empty_list_all_search_hint: 'ลองเปลี่ยนคำค้นหรือล้างตัวกรอง',
+    req_empty_list_mine: 'คุณยังไม่มีคำขอ',
+    req_empty_list_mine_hint: 'คำขอที่คุณยื่น หรือมีคนยื่นให้คุณ จะแสดงที่นี่',
     req_empty_list_approvals: 'ตอนนี้ไม่มีคำขอรอคุณพิจารณา',
     req_empty_list_approvals_hint: 'คำขอที่ถึงขั้นของคุณจะแสดงที่นี่',
     req_empty_list_queue: 'ไม่มีคำขอที่รอ IT ดำเนินการ',

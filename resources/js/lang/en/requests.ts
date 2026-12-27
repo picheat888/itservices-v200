@@ -28,6 +28,7 @@ export const requests: Dict = {
     requests_new: 'New request',
     requests_tab_overview: 'Overview',
     requests_tab_list: 'Requests',
+    requests_tab_mine: 'Mine',
     requests_tab_approvals: 'Waiting for me',
     requests_tab_queue: 'Waiting for IT',
 
@@ -237,6 +238,8 @@ export const requests: Dict = {
     req_empty_list_all_hint: 'Press "{button}" to start.',
     req_empty_list_all_search: 'No request matches',
     req_empty_list_all_search_hint: 'Try other words or clear the filters.',
+    req_empty_list_mine: 'You have no requests yet',
+    req_empty_list_mine_hint: 'Requests you submit, or that others submit for you, show here.',
     req_empty_list_approvals: 'Nothing waiting for you',
     req_empty_list_approvals_hint: 'Requests that reach your step show here.',
     req_empty_list_queue: 'Nothing waiting for IT',

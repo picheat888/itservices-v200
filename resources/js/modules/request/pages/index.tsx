@@ -88,7 +88,7 @@ const listColumn = (full: number, min: number) => narrowingWidth(full, min, 1747
 /** Sentinel for the filters' "all" row — a SearchableSelect option cannot be empty. */
 const ALL = '__all__';
 /** The tab slugs, which are also what ?tab= carries. */
-const TABS = ['overview', 'all', 'approvals', 'queue'] as const;
+const TABS = ['overview', 'all', 'mine', 'approvals', 'queue'] as const;
 type Tab = (typeof TABS)[number];
 const isTab = (v: string | null): v is Tab => TABS.includes(v as Tab);
 /** URL keys of the list, cleared when the overview is entered or left (?per stays). */
@@ -163,7 +163,7 @@ export default function RequestsPage() {
         return () => clearTimeout(timer);
     }, [searchInput, search]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // Switch tab: leaving or entering the overview clears the list keys (?per stays); All ↔ Approvals keeps them, page 1.
+    // Switch tab: leaving or entering the overview clears the list keys (?per stays); switching list chips keeps them, page 1.
     const switchTab = (next: Tab, filters: Record<string, string> = {}) => {
         if (next === tab) return;
         const keys = tab === 'overview' || next === 'overview' ? LIST_KEYS : ['page'];
@@ -178,13 +178,9 @@ export default function RequestsPage() {
     // Main list: the table, or on the overview the activity feed; its meta feeds the KPIs.
     const [period, setPeriod] = useOverviewPeriod();
     const listParams =
-        tab === 'approvals'
-            ? { page, per_page: perPage, search: sentSearch, status, type, ...sort.query, ...filed, scope: 'approvals' as const }
-            : tab === 'queue'
-              ? { page, per_page: perPage, search: sentSearch, status, type, ...sort.query, ...filed, scope: 'queue' as const }
-              : tab === 'all'
-                ? { page, per_page: perPage, search: sentSearch, status, type, ...sort.query, ...filed }
-                : { page: 1, per_page: 6, sort: 'activity', ...overviewPeriodParams(period) };
+        tab === 'overview'
+            ? { page: 1, per_page: 6, sort: 'activity', ...overviewPeriodParams(period) }
+            : { page, per_page: perPage, search: sentSearch, status, type, ...sort.query, ...filed, scope: tab === 'all' ? undefined : tab };
     const { data: pageData, isLoading, isFetching, isPlaceholderData, isError, refetch, dataUpdatedAt } = useRequests(listParams);
     const rows = pageData?.data ?? [];
     // A request the user just submitted stays on top for a minute
@@ -193,8 +189,8 @@ export default function RequestsPage() {
         rows,
         rowKey: (r) => r.id,
         detail: { key: (id) => ['request', id], fetch: (id) => requestApi.get(Number(id)) },
-        // Only the All list fetches a pinned request; approvals and queue pin it only when it is on their page
-        active: tab === 'all',
+        // The All and Mine lists fetch a pinned request; approvals and queue pin it only when it is on their page
+        active: tab === 'all' || tab === 'mine',
         waiting: isFetching,
     });
     const meta = pageData?.meta;
@@ -400,16 +396,15 @@ export default function RequestsPage() {
     const filterCount = (status ? 1 : 0) + (type ? 1 : 0) + (filedRange || filedDays ? 1 : 0);
     const clearFilters = () => list.setParams({ status: null, type: null, filed_days: null, filed_from: null, filed_to: null, page: null });
     const hasSearchOrFilter = search !== '' || filterCount > 0;
+    const emptyByTab: Record<Exclude<Tab, 'overview'>, EmptyStateProps> = {
+        all: { title: t('req_empty_list_all'), hint: canSubmit ? t('req_empty_list_all_hint').replace('{button}', t('requests_new')) : null },
+        mine: { title: t('req_empty_list_mine'), hint: t('req_empty_list_mine_hint') },
+        approvals: { title: t('req_empty_list_approvals'), hint: t('req_empty_list_approvals_hint') },
+        queue: { title: t('req_empty_list_queue'), hint: t('req_empty_list_queue_hint') },
+    };
     const listEmpty: EmptyStateProps = hasSearchOrFilter
         ? { kind: 'search', title: t('req_empty_list_all_search'), hint: t('req_empty_list_all_search_hint') }
-        : tab === 'approvals'
-          ? { title: t('req_empty_list_approvals'), hint: t('req_empty_list_approvals_hint') }
-          : tab === 'queue'
-            ? { title: t('req_empty_list_queue'), hint: t('req_empty_list_queue_hint') }
-            : {
-                  title: t('req_empty_list_all'),
-                  hint: canSubmit ? t('req_empty_list_all_hint').replace('{button}', t('requests_new')) : null,
-              };
+        : emptyByTab[tab === 'overview' ? 'all' : tab];
     // The overview period carried into the list, so a KPI opens the requests it counted
     const periodFiled: Record<string, string> =
         typeof period === 'number'
@@ -447,7 +442,7 @@ export default function RequestsPage() {
                 </div>
             </div>
 
-            {/* Tab card — "awaiting my approval" is a chip inside the list, so the list tab stays lit for both scopes */}
+            {/* Tab card — "awaiting my approval" is a chip inside the list, so the list tab stays lit for every scope */}
             <Card className="overflow-clip p-0">
                 <PageTabs<Tab>
                     tabs={[
@@ -649,6 +644,7 @@ export default function RequestsPage() {
                                 {(
                                     [
                                         ['all', t('all'), visibleTotal],
+                                        ['mine', t('requests_tab_mine'), null],
                                         ['approvals', t('requests_tab_approvals'), meta?.awaiting_me ?? null],
                                         ...(can('requests.complete')
                                             ? [['queue', t('requests_tab_queue'), meta?.to_complete ?? null] as [Tab, string, number | null]]

@@ -18,9 +18,14 @@ test('the request list and its server list sort by the same columns', () => {
     assert.deepEqual(names(body, /^ {12}'(\w+)' =>/gm), headers);
 });
 
-test('all three scopes send the sort; the overview clears it and the filters button keeps it', () => {
-    assert.equal(page.match(/\.\.\.sort\.query/g)?.length, 3);
+test('every scope sends the sort; the overview clears it and the filters button keeps it', () => {
+    assert.match(page, /\.\.\.sort\.query, \.\.\.filed, scope: tab === 'all' \? undefined : tab \}/);
     assert.match(page, /const LIST_KEYS = \[[^\]]*'sort'[^\]]*\]/);
     assert.doesNotMatch(/const clearFilters = [^\n]+/.exec(page)?.[0] ?? '', /sort/);
     assert.match(read('resources/js/modules/request/hooks/use-requests.ts'), /queryKey: \['requests-list', params\]/);
+});
+
+test('the list offers All, Mine and the approval chips, Mine right after All', () => {
+    assert.match(page, /\['all', t\('all'\), visibleTotal\],\s*\['mine', t\('requests_tab_mine'\), null\],\s*\['approvals'/);
+    assert.match(page, /const TABS = \['overview', 'all', 'mine', 'approvals', 'queue'\]/);
 });
