@@ -139,6 +139,39 @@ class RequestResolutionTest extends TestCase
         $this->assertSame('Mgr', $rows->firstWhere('label', 'Manager')['approver_name']);
     }
 
+    public function test_a_step_does_not_climb_past_a_holder_of_a_later_step(): void
+    {
+        [, $people, $levels] = $this->ladder();
+        $managerPosition = Position::where('title', 'Manager')->value('id');
+        $staffPosition = Position::where('title', 'Staff/Officer')->value('id');
+
+        // Newcomer → Manager → Staff → Supervisor → Manager → VP: titles out of order above the direct manager
+        $officer = $this->employee('Officer', $people['sup']->id, $staffPosition);
+        $direct = $this->employee('Direct', $officer->id, $managerPosition);
+        $newcomer = $this->employee('Newcomer', $direct->id, $staffPosition);
+
+        $rows = app(WorkflowResolverService::class)->resolveSteps(
+            RequestType::Computer,
+            $this->ladderSteps($levels, 'supervisor', 'manager', 'executive'),
+            $newcomer,
+        );
+
+        $this->assertSame([null, 'Direct', 'Vp', null], $rows->pluck('approver_name')->all());
+        $this->assertSame(ApprovalSkipReason::NoMatchingPosition->value, $rows->first()['skip_reason']);
+    }
+
+    public function test_a_resigned_holder_above_a_later_step_does_not_block_the_request(): void
+    {
+        [, $people] = $this->ladder();
+        $people['sup']->update(['status' => EmployeeStatus::Resigned]);
+        $direct = $this->employee('Direct', $people['sup']->id, Position::where('title', 'Manager')->value('id'));
+        $newcomer = $this->employee('Newcomer', $direct->id);
+
+        $workflow = Workflow::where('request_type', 'computer')->firstOrFail();
+
+        $this->assertNull(app(WorkflowResolverService::class)->blockReason($workflow, $newcomer));
+    }
+
     public function test_when_no_step_matches_anybody_the_top_of_the_line_still_signs(): void
     {
         [, , $levels] = $this->ladder();

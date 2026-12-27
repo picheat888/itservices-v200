@@ -77,10 +77,7 @@ class WorkflowResolverService
             return ChainBlockReason::WorkflowIncomplete;
         }
 
-        $chainSteps = array_values(array_filter(
-            $steps,
-            fn (array $step) => StepActorType::from((string) $step['actor_type']) === StepActorType::Chain,
-        ));
+        $chainSteps = array_filter($steps, fn (array $step) => $this->isChainStep($step));
 
         // A workflow with no chain steps (IT-only) routes for anybody.
         if ($chainSteps === []) {
@@ -107,16 +104,17 @@ class WorkflowResolverService
         // the case HR has to fix; finding none in either is a rung nobody holds, which
         // is allowed to skip.
         $usableIndex = 0;
-        foreach ($chainSteps as $step) {
+        foreach ($chainSteps as $key => $step) {
             $positionIds = $step['position_ids'] ?? [];
-            $inUsable = $this->findHolder($usable, $usableIndex, $positionIds);
+            $laterPositionIds = $this->laterChainPositions($steps, $key);
+            $inUsable = $this->findHolder($usable, $usableIndex, $positionIds, $laterPositionIds);
             if ($inUsable !== null) {
                 $usableIndex = $inUsable[0] + 1;
 
                 continue;
             }
 
-            if ($this->findHolder($line, 0, $positionIds) !== null) {
+            if ($this->findHolder($line, 0, $positionIds, $laterPositionIds) !== null) {
                 return ChainBlockReason::ApproverResigned;
             }
         }
@@ -160,7 +158,7 @@ class WorkflowResolverService
         $chainIndex = 0;
         $skippedChainLabels = [];
 
-        foreach ($steps as $step) {
+        foreach ($steps as $key => $step) {
             $actorType = StepActorType::from((string) $step['actor_type']);
             $kind = WorkflowStepKind::from((string) $step['kind']);
             $base = [
@@ -198,7 +196,7 @@ class WorkflowResolverService
                     continue;
                 }
 
-                $found = $this->findHolder($chain, $chainIndex, $step['position_ids'] ?? []);
+                $found = $this->findHolder($chain, $chainIndex, $step['position_ids'] ?? [], $this->laterChainPositions($steps, $key));
                 if ($found === null) {
                     // Nobody above the requester holds this rung — a Supervisor's own
                     // request has no Supervisor over it. The rung is skipped and the
@@ -358,11 +356,15 @@ class WorkflowResolverService
      * The first person at or above $from in the line whose position this rung
      * accepts, with their index — or null when the line holds nobody suitable.
      *
+     * The search stops at a holder of a later rung: in a line whose titles are out of
+     * order, climbing past them would leave that person out of the approval altogether.
+     *
      * @param  Collection<int, Employee>  $chain
      * @param  list<int>|array<int, mixed>  $positionIds
+     * @param  list<int>  $laterPositionIds
      * @return array{0: int, 1: Employee}|null
      */
-    private function findHolder(Collection $chain, int $from, array $positionIds): ?array
+    private function findHolder(Collection $chain, int $from, array $positionIds, array $laterPositionIds): ?array
     {
         $accepted = array_map('intval', array_values($positionIds));
         if ($accepted === []) {
@@ -374,9 +376,35 @@ class WorkflowResolverService
             if ($manager->position_id !== null && in_array((int) $manager->position_id, $accepted, true)) {
                 return [$i, $manager];
             }
+            if (in_array((int) $manager->position_id, $laterPositionIds, true)) {
+                return null;
+            }
         }
 
         return null;
+    }
+
+    /** @param  array<string, mixed>  $step */
+    private function isChainStep(array $step): bool
+    {
+        return StepActorType::from((string) $step['actor_type']) === StepActorType::Chain;
+    }
+
+    /**
+     * Every position named by the chain steps after this one.
+     *
+     * @param  list<array<string, mixed>>  $steps
+     * @return list<int>
+     */
+    private function laterChainPositions(array $steps, int $key): array
+    {
+        return collect($steps)
+            ->slice($key + 1)
+            ->filter(fn (array $step) => $this->isChainStep($step))
+            ->flatMap(fn (array $step) => $step['position_ids'] ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
     }
 
     /**
