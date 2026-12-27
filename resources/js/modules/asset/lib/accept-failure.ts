@@ -16,8 +16,10 @@ const REASONS = {
     retry: { title: 'asset_accept_failed_title', body: 'asset_accept_failed' },
 } as const;
 
+export type AcceptFailureReason = keyof typeof REASONS;
+
 /** 403: the hand-over is no longer this person's. 422: it is not waiting for acceptance any more. Anything else may work on another try. */
-function reasonOf(error: unknown): keyof typeof REASONS {
+export function acceptFailureReason(error: unknown): AcceptFailureReason {
     const status = httpStatus(error);
     if (status === 403) return 'gone';
     return status === 422 ? 'refused' : 'retry';
@@ -31,7 +33,7 @@ function assetLine({ model, serial, asset_code }: AcceptFailure['asset']): strin
 /** One toast per reason: how many, why, and the first names. */
 export function acceptFailureToasts(failures: AcceptFailure[], t: (key: string) => string, formatCount: (n: number) => string) {
     return (['gone', 'refused', 'retry'] as const).flatMap((reason) => {
-        const failed = failures.filter(({ error }) => reasonOf(error) === reason);
+        const failed = failures.filter(({ error }) => acceptFailureReason(error) === reason);
         if (failed.length === 0) return [];
 
         const count = formatCount(failed.length);

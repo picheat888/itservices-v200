@@ -40,10 +40,13 @@ export function useMenuReturnFocus(onOpenAutoFocus?: AutoFocusHandler, onCloseAu
 
     // What had focus when an autoFocus field took it; Radix would hand focus to that field, already gone
     const autoFocusOpener = useRef<HTMLElement | null>(null);
+    // The button pressed in a dialog this one opened over
+    const pressedUnder = useRef<HTMLElement | null>(null);
     const noted = useRef(false);
 
     const noteOpener = (active: Element | null) => {
         noted.current = true;
+        pressedUnder.current = active instanceof HTMLElement && active.closest('[role="dialog"]') ? active : null;
         returnTo.current = claimMenuTrigger();
         const opener = returnTo.current ? null : rowOpenerOf(active);
         rowOpener.current = opener?.el ?? null;
@@ -73,6 +76,8 @@ export function useMenuReturnFocus(onOpenAutoFocus?: AutoFocusHandler, onCloseAu
         const fieldOpener = autoFocusOpener.current;
         autoFocusOpener.current = null;
         noted.current = false;
+        const pressed = pressedUnder.current;
+        pressedUnder.current = null;
         if (target && rowSpot) followRowOnRemoval(target, rowSpot);
         // A caller that places focus itself (an alert, the stock request chain) is left alone
         if (opener && rowSpot && !event.defaultPrevented) {
@@ -87,6 +92,12 @@ export function useMenuReturnFocus(onOpenAutoFocus?: AutoFocusHandler, onCloseAu
             if (fieldOpener?.isConnected && !event.defaultPrevented && focusIsNowhere(event)) {
                 event.preventDefault();
                 focusBack(fieldOpener);
+            }
+            // Over another dialog: back to the button pressed there, or to that dialog once the button is gone
+            const under = [...document.querySelectorAll<HTMLElement>('[role="dialog"][data-state="open"]')].at(-1);
+            if (under && !event.defaultPrevented && focusIsNowhere(event)) {
+                event.preventDefault();
+                focusBack(pressed && under.contains(pressed) ? pressed : under);
             }
             return;
         }

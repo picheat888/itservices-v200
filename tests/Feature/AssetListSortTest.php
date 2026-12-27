@@ -106,6 +106,31 @@ class AssetListSortTest extends TestCase
         }
     }
 
+    public function test_a_written_off_asset_orders_as_a_blank_place_and_keeps_its_warehouse(): void
+    {
+        $north = Warehouse::create(['name' => 'North']);
+        $attic = Warehouse::create(['name' => 'Attic']);
+        $this->asset('N', ['warehouse_id' => $north->id]);
+        $this->asset('A', ['warehouse_id' => $attic->id]);
+        $gone = $this->asset('GONE', ['status' => 'writeoff', 'warehouse_id' => $attic->id]);
+
+        $this->assertBothWays($this->codes(...), 'place', ['A', 'N'], ['GONE']);
+        $this->assertSame($attic->id, $gone->fresh()->warehouse_id);
+    }
+
+    public function test_the_warehouse_filter_leaves_out_written_off_assets(): void
+    {
+        $attic = Warehouse::create(['name' => 'Attic']);
+        $this->asset('A', ['warehouse_id' => $attic->id]);
+        $this->asset('BACK', ['status' => 'pending_return', 'warehouse_id' => $attic->id]);
+        $this->asset('GONE', ['status' => 'writeoff', 'warehouse_id' => $attic->id]);
+
+        $this->assertSame(['BACK', 'A'], $this->codes('warehouse=Attic'));
+        $this->assertSame([], $this->codes('warehouse=Attic&status=writeoff'));
+        $this->assertSame(['GONE'], $this->codes('status=writeoff'));
+        $this->assertSame(['GONE', 'BACK', 'A'], $this->codes());
+    }
+
     public function test_status_follows_the_workflow_with_assets_returned_to_the_lessor_last(): void
     {
         $order = ['ready', 'pending_acceptance', 'deployed', 'common', 'pending_return', 'writeoff'];

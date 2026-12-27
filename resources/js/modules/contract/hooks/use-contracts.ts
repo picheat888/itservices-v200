@@ -48,19 +48,28 @@ export function useContractMutations() {
      * Refresh everything a contract change can touch.
      * `goneId` is a contract just deleted: its own read is left alone, as its drawer stays open under
      * the confirm's tick and a read now answers 404, which shows "not found" over the drawer.
+     * Settles once the open contract is read again.
      */
     const refresh = (goneId?: number) => {
         qc.invalidateQueries({ queryKey: CONTRACTS });
         qc.invalidateQueries({ queryKey: ['contracts-list'] });
-        qc.invalidateQueries({ queryKey: ['contract'], predicate: (query) => goneId === undefined || query.queryKey[1] !== goneId });
+        const contractRead = qc.invalidateQueries({
+            queryKey: ['contract'],
+            predicate: (query) => goneId === undefined || query.queryKey[1] !== goneId,
+        });
         qc.invalidateQueries({ queryKey: SUMMARY });
         qc.invalidateQueries({ queryKey: SIDEBAR_BADGES_KEY });
         // Saving links or unlinks assets, and an asset shows its contract and status
         for (const key of ['assets-list', 'asset', 'asset-contract', 'asset-contract-options', 'assets-linkable']) {
             qc.invalidateQueries({ queryKey: [key] });
         }
+        return contractRead;
     };
-    const invalidate = () => refresh();
+    const invalidate = () => {
+        refresh();
+    };
+    // Returned, so the action stays pending until the detail left open shows the new status
+    const refreshStatus = () => refresh();
     return {
         create: useMutation({
             mutationFn: (p: ContractPayload) => contractApi.create(p),
@@ -73,9 +82,9 @@ export function useContractMutations() {
             mutationFn: (v: { id: number; payload: ContractPayload }) => contractApi.update(v.id, v.payload),
             onSuccess: invalidate,
         }),
-        cancel: useMutation({ mutationFn: (v: { id: number; reason: string }) => contractApi.cancel(v.id, v.reason), onSuccess: invalidate }),
-        expire: useMutation({ mutationFn: (id: number) => contractApi.expire(id), onSuccess: invalidate }),
-        reactivate: useMutation({ mutationFn: (id: number) => contractApi.reactivate(id), onSuccess: invalidate }),
+        cancel: useMutation({ mutationFn: (v: { id: number; reason: string }) => contractApi.cancel(v.id, v.reason), onSuccess: refreshStatus }),
+        expire: useMutation({ mutationFn: (id: number) => contractApi.expire(id), onSuccess: refreshStatus }),
+        reactivate: useMutation({ mutationFn: (id: number) => contractApi.reactivate(id), onSuccess: refreshStatus }),
         remove: useMutation({
             mutationFn: (id: number) => contractApi.remove(id),
             onSuccess: (_, id) => {

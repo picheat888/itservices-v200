@@ -283,6 +283,8 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     const cancelRef = React.useRef<HTMLButtonElement>(null);
     // Opened without a trigger: remember what had focus so closing returns there.
     const returnFocus = React.useRef<HTMLElement | null>(null);
+    // The dialog the prompt opened over: takes focus when the action removed the button pressed in it
+    const openedOver = React.useRef<HTMLElement | null>(null);
 
     const settle = React.useCallback((result: boolean) => {
         resolver.current?.(result);
@@ -295,6 +297,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
         resolver.current?.(false);
         resolver.current = null;
         returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        openedOver.current = returnFocus.current?.closest<HTMLElement>('[role="dialog"]') ?? null;
         setOpts(options);
         setError(null);
         setLoading(false);
@@ -362,7 +365,8 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 opener={() => returnFocus.current}
                 returnFocus={() => {
                     const target = returnFocus.current;
-                    return target?.isConnected && target.matches(':disabled') ? target.closest<HTMLElement>('[role="dialog"]') : null;
+                    const lost = !target?.isConnected || target.matches(':disabled');
+                    return lost && openedOver.current?.isConnected ? openedOver.current : null;
                 }}
                 onClose={() => settle(false)}
                 actions={

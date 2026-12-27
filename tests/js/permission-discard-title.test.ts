@@ -46,14 +46,14 @@ test('Back with an unsaved draft asks whichever guard is newest: the page guard 
     assert.ok(pageGuard > 0 && rolesTab > pageGuard, 'the page guard lives in the page, above RolesTab');
     assert.match(
         read('shared/lib/navigation-guard.ts'),
-        /const MODAL_PARAMS = \['view', 'edit', 'add', 'count', 'fulfil', 'return', 'dialog'\] as const;/,
+        /const MODAL_PARAMS = \['view', 'edit', 'add', 'count', 'fulfil', 'return', 'action', 'dialog'\] as const;/,
     );
 });
 
 test('a form that lives above the tabs closes when Back is agreed to, instead of staying open over the next tab', () => {
     assert.match(read('shared/hooks/use-discard-guard.ts'), /if \(discard\) onDiscard\?\.\(\);/);
     const forms = [
-        ...['link-contract', 'location', 'return-to-vendor', 'transfer', 'writeoff'].map((name) => `asset/components/asset-${name}-dialog`),
+        ...['link-contract', 'location'].map((name) => `asset/components/asset-${name}-dialog`),
         ...['resign', 'manage-credentials', 'set-credentials', 'position', 'department'].map((name) => `employee/components/${name}-modal`),
         'contract/components/contract-cancel-dialog',
         ...['take-case', 'assign-ticket', 'forward-ticket', 'ticket-update', 'resolve-ticket'].map((name) => `ticket/components/${name}-modal`),
@@ -63,6 +63,13 @@ test('a form that lives above the tabs closes when Back is agreed to, instead of
     for (const form of forms) {
         assert.match(read(`modules/${form}.tsx`), /useDiscardGuard\(.+, undefined, \{ onDiscard: onClose \}\)/, form);
     }
+    // One asset's form is in the URL and Back closes it; the bulk one is not
+    const bulkOnly = {
+        transfer: /onDiscard: isBulk \? onClose : undefined/,
+        'return-to-vendor': /onDiscard: asset === undefined \? onClose : undefined/,
+        writeoff: /onDiscard: asset === undefined \? onClose : undefined/,
+    };
+    for (const [name, rule] of Object.entries(bulkOnly)) assert.match(read(`modules/asset/components/asset-${name}-dialog.tsx`), rule, name);
     // The return form opened from a request is in the URL, so Back closes that one itself
     assert.match(read('modules/stock/components/movement-drawer.tsx'), /onDiscard: initialRequestId === undefined \? onClose : undefined/);
 });

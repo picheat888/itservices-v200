@@ -67,10 +67,15 @@ test('nothing failed, nothing said', () => {
 
 test('accept all closes its window at once and reports the failures together', () => {
     const tab = read('modules/profile/components/my-assets-tab.tsx');
-    const acceptAll = tab.slice(tab.indexOf('const acceptAll'), tab.indexOf('const typeLabel'));
+    const acceptAll = tab.slice(tab.indexOf('const acceptAssets'), tab.indexOf('const typeLabel'));
     assert.doesNotMatch(acceptAll, /action:/);
-    assert.match(acceptAll, /if \(!confirmed\) return;/);
-    assert.match(acceptAll, /acceptOne\(a, true\)/);
+    assert.match(acceptAll, /if \(confirmed\) await acceptAssets\(/);
     assert.match(acceptAll, /reportAcceptFailures\(/);
     assert.match(read('app/layout/toaster.tsx'), /whitespace-pre-line/);
+});
+
+test('one row retried while a batch runs leaves the count of the batch alone', () => {
+    const tab = readFileSync(new URL('../../resources/js/modules/profile/components/my-assets-tab.tsx', import.meta.url), 'utf8');
+    assert.match(tab, /const countOne = \(\) => isBatch && setProgress/);
+    assert.match(tab, /if \(isBatch\) setProgress\(null\);/);
 });

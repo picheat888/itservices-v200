@@ -101,6 +101,7 @@ import { AssetWriteoffDialog } from '../components/asset-writeoff-dialog';
 import { AwaitingContractButton } from '../components/awaiting-contract-button';
 import { AssetImportDialog, useAssetImportDialog } from '../components/import/asset-import-dialog';
 import { PendingReturnButton } from '../components/pending-return-button';
+import { useAssetAction } from '../hooks/use-asset-action';
 import { useAsset, useAssetMutations, useAssets, useAssetSummary, useAssetTransfers } from '../hooks/use-assets';
 import { AWAITING_CONTRACT, isAwaitingContract, statusFilterValue } from '../lib/awaiting-contract';
 import { coverDaysLeft } from '../lib/cover-days';
@@ -252,10 +253,12 @@ function AssetCoverCell({ asset }: { asset: Asset }) {
 /**
  * Where an asset is, for the inventory's "Warehouse / Place" column: the warehouse while it sits
  * in the pool (Ready, or waiting to be received back), otherwise where it was put to use (the
- * location), falling back to the warehouse. The icon tells the two apart; the words say it to a
+ * location), falling back to the warehouse. A written-off asset shows none. The icon tells the two apart; the words say it to a
  * screen reader too.
  */
 function AssetPlace({ asset, t }: { asset: Asset; t: (key: string) => string }) {
+    // The warehouse stays on record, but a written-off asset is no longer in it
+    if (asset.status === 'writeoff') return <span className="text-muted-foreground">—</span>;
     const inPool = asset.status === 'ready' || asset.status === 'pending_return';
     const place = inPool
         ? { kind: 'warehouse' as const, name: asset.warehouse }
@@ -266,9 +269,7 @@ function AssetPlace({ asset, t }: { asset: Asset; t: (key: string) => string }) 
     const Icon = place.kind === 'warehouse' ? Warehouse : MapPin;
     const kindLabel = t(place.kind === 'warehouse' ? 'asset_place_warehouse' : 'asset_place_location');
 
-    // `relative` anchors the sr-only label to this cell. Without it the label's position:absolute
-    // resolves against the document (nothing up to the app's scrolling <main> is positioned), so
-    // labels in lower rows stretched the page and added a second, outer scrollbar.
+    // `relative` anchors the sr-only label, which would otherwise stretch the page
     return (
         <span className="relative flex min-w-0 items-center gap-1.5">
             <Icon className="text-muted-foreground/70 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -381,11 +382,6 @@ export default function AssetsPage() {
     const [bulkDialog, setBulkDialog] = useState<
         null | 'transfer' | 'recall' | 'receive' | 'location' | 'writeoff' | 'returnToVendor' | 'linkContract'
     >(null);
-    const [receiveAsset, setReceiveAsset] = useState<Asset | null>(null);
-    // One asset leaving from its detail dialog — the same dialogs the bulk bar opens, for one id.
-    // Closing only clears open: the id stays so the dialog keeps its content while it fades out.
-    const [exitAsset, setExitAsset] = useState<{ id: number; kind: 'writeoff' | 'returnToVendor'; open: boolean } | null>(null);
-    const closeExit = () => setExitAsset((e) => (e ? { ...e, open: false } : e));
 
     const warehousesQuery = useWarehouses();
     const categoriesQuery = useCategories();
@@ -428,8 +424,10 @@ export default function AssetsPage() {
     }, [editId, editSource, editFetching, editing?.id]);
     // A link or reload cannot open a form the menus would not offer
     const editOpen = editing != null && editing.id === editId && canEdit && editing.status !== 'writeoff';
-    const [transferAsset, setTransferAsset] = useState<Asset | null>(null);
-    const [recallAsset, setRecallAsset] = useState<Asset | null>(null);
+    // Transfer, receive, recall, write-off and return of one asset, over its detail or from the row menu
+    const assetAction = useAssetAction({ transfer: canTransfer, receive: canReceive, forceRecall: canForceRecall, retire: canRetire });
+    const writeoffAsset = assetAction.assetFor('writeoff');
+    const lessorAsset = assetAction.assetFor('lessor');
 
     const [period, setPeriod] = useOverviewPeriod();
     const periodWords = usePeriodWords();
@@ -1490,8 +1488,8 @@ export default function AssetsPage() {
                                                                 canEdit={canEdit && a.status !== 'writeoff'}
                                                                 onView={() => openAsset(a)}
                                                                 onAccept={() => accept.mutate({ asset: a })}
-                                                                onReceive={() => setReceiveAsset(a)}
-                                                                onTransfer={() => setTransferAsset(a)}
+                                                                onReceive={() => assetAction.open('receive', a)}
+                                                                onTransfer={() => assetAction.open('transfer', a)}
                                                                 onEdit={() => openEdit(a)}
                                                             />
                                                         </td>
@@ -1624,27 +1622,12 @@ export default function AssetsPage() {
             <AssetDetailDrawer
                 asset={detail ?? null}
                 onClose={() => closeAsset()}
-                onTransfer={(a) => {
-                    closeAsset();
-                    setTransferAsset(a);
-                }}
-                onReceive={(a) => {
-                    closeAsset();
-                    setReceiveAsset(a);
-                }}
-                onRecall={(a) => {
-                    closeAsset();
-                    setRecallAsset(a);
-                }}
+                onTransfer={(a) => assetAction.open('transfer', a)}
+                onReceive={(a) => assetAction.open('receive', a)}
+                onRecall={(a) => assetAction.open('recall', a)}
                 onEdit={canEdit ? openEdit : undefined}
-                onWriteoff={(a) => {
-                    closeAsset();
-                    setExitAsset({ id: a.id, kind: 'writeoff', open: true });
-                }}
-                onReturnToVendor={(a) => {
-                    closeAsset();
-                    setExitAsset({ id: a.id, kind: 'returnToVendor', open: true });
-                }}
+                onWriteoff={(a) => assetAction.open('writeoff', a)}
+                onReturnToVendor={(a) => assetAction.open('lessor', a)}
                 canRetire={canRetire}
                 canUpdateLocation={canEdit}
                 canTransfer={canTransfer}
@@ -1666,9 +1649,23 @@ export default function AssetsPage() {
                 onShowAwaiting={() => setAfterImport('awaiting')}
                 onShowImported={() => setAfterImport('imported')}
             />
-            <AssetTransferDialog asset={transferAsset} onClose={() => setTransferAsset(null)} />
-            <AssetReceiveModal asset={receiveAsset} onClose={() => setReceiveAsset(null)} />
-            <AssetReceiveModal mode="recall" asset={recallAsset} onClose={() => setRecallAsset(null)} />
+            <AssetTransferDialog asset={assetAction.assetFor('transfer')} onClose={assetAction.close} />
+            <AssetReceiveModal asset={assetAction.assetFor('receive')} onClose={assetAction.close} />
+            <AssetReceiveModal mode="recall" asset={assetAction.assetFor('recall')} onClose={assetAction.close} />
+            <AssetReturnToVendorDialog
+                ids={lessorAsset ? [lessorAsset.id] : []}
+                asset={lessorAsset}
+                open={lessorAsset !== null}
+                onClose={assetAction.close}
+                onDone={assetAction.close}
+            />
+            <AssetWriteoffDialog
+                ids={writeoffAsset ? [writeoffAsset.id] : []}
+                asset={writeoffAsset}
+                open={writeoffAsset !== null}
+                onClose={assetAction.close}
+                onDone={assetAction.close}
+            />
 
             {/* Bulk actions on the current selection (locked to one status group) — reuse the
                 single-asset dialogs in their `ids` mode. */}
@@ -1699,18 +1696,6 @@ export default function AssetsPage() {
                     setBulkDialog(null);
                     clearSelection();
                 }}
-            />
-            <AssetReturnToVendorDialog
-                ids={exitAsset ? [exitAsset.id] : []}
-                open={!!exitAsset?.open && exitAsset.kind === 'returnToVendor'}
-                onClose={closeExit}
-                onDone={closeExit}
-            />
-            <AssetWriteoffDialog
-                ids={exitAsset ? [exitAsset.id] : []}
-                open={!!exitAsset?.open && exitAsset.kind === 'writeoff'}
-                onClose={closeExit}
-                onDone={closeExit}
             />
             <AssetReturnToVendorDialog
                 ids={selectedIds}

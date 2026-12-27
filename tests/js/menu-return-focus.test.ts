@@ -130,3 +130,8 @@ test('recalling an asset someone holds is not drawn as a delete', () => {
     const src = readFileSync(join(import.meta.dirname, '../../resources/js/modules/asset/components/asset-detail-drawer.tsx'), 'utf8');
     assert.match(src, /icon: force \? RotateCcw : undefined/);
 });
+
+test('a dialog opened over another gives focus back to the button pressed there, or to that dialog', () => {
+    const hook = readFileSync(new URL('../../resources/js/shared/hooks/use-menu-return-focus.ts', import.meta.url), 'utf8');
+    assert.match(hook, /focusBack\(pressed && under\.contains\(pressed\) \? pressed : under\)/);
+});

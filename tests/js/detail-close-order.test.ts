@@ -1,4 +1,4 @@
-// A confirm opened from a detail dialog shows its tick over that dialog, then both leave together: the detail closes only after the confirm answers yes.
+// A confirm opened from a detail dialog shows its tick over that dialog, then both leave together: the detail closes only after the confirm answers yes. A status change keeps the detail open.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,11 +21,8 @@ const fnBody = (source: string, name: string) => {
 };
 
 const CASES: { label: string; source: string; fn: string; close: string }[] = [
-    { label: 'asset cancel write-off / return', source: assetDrawer, fn: 'askCancelWriteoff', close: 'onClose' },
     { label: 'asset delete', source: assetDrawer, fn: 'askDelete', close: 'onClose' },
-    { label: 'contract expire', source: contractActions, fn: 'startExpire', close: 'onDone' },
-    { label: 'contract reactivate', source: contractActions, fn: 'startReactivate', close: 'onDone' },
-    { label: 'contract delete', source: contractActions, fn: 'startDelete', close: 'onDone' },
+    { label: 'contract delete', source: contractActions, fn: 'startDelete', close: 'onDeleted' },
     { label: 'employee delete', source: employeePage, fn: 'askDeleteEmployee', close: 'closeEmp' },
 ];
 
@@ -39,6 +36,24 @@ for (const c of CASES) {
     });
 }
 
+test('cancelling a write-off or a return to the lessor keeps the asset detail open', () => {
+    const body = fnBody(assetDrawer, 'askCancelWriteoff');
+    assert.match(body, /action: \(\) => cancelWriteoff\.mutateAsync\(target\.id\),/);
+    assert.doesNotMatch(body, /onClose/);
+});
+
+test('accepting an asset keeps its detail open', () => {
+    assert.match(assetDrawer, /onClick=\{\(\) => accept\.mutate\(\{ asset: a \}\)\}/);
+});
+
+test('ending, reactivating or cancelling a contract keeps its detail open, on the status read again', () => {
+    for (const fn of ['startExpire', 'startReactivate']) assert.doesNotMatch(fnBody(contractActions, fn), /onDeleted/);
+    assert.match(contractActions, /onDone=\{\(\) => setCancelling\(null\)\}/);
+    assert.match(contractHooks, /const refreshStatus = \(\) => refresh\(\);/);
+    for (const call of ['cancel\\(v\\.id, v\\.reason\\)', 'expire\\(id\\)', 'reactivate\\(id\\)'])
+        assert.match(contractHooks, new RegExp(`contractApi\\.${call}, onSuccess: refreshStatus`));
+});
+
 test('ending a contract says saving and saved, as it is not a delete', () => {
     const body = fnBody(contractActions, 'startExpire');
     assert.match(body, /busyText: t\('saving'\)/);
@@ -48,10 +63,10 @@ test('ending a contract says saving and saved, as it is not a delete', () => {
 test('a contract delete leaves the deleted contract read alone, as its drawer stays open under the tick', () => {
     assert.match(
         contractHooks,
-        /qc\.invalidateQueries\(\{ queryKey: \['contract'\], predicate: \(query\) => goneId === undefined \|\| query\.queryKey\[1\] !== goneId \}\)/,
+        /qc\.invalidateQueries\(\{\s*queryKey: \['contract'\],\s*predicate: \(query\) => goneId === undefined \|\| query\.queryKey\[1\] !== goneId,?\s*\}\)/,
     );
     assert.match(contractHooks, /remove: useMutation\(\{[\s\S]*?onSuccess: \(_, id\) => \{\s*dropNew\('contracts', id\);\s*refresh\(id\);\s*\},/);
-    assert.match(contractHooks, /const invalidate = \(\) => refresh\(\);/);
+    assert.match(contractHooks, /const invalidate = \(\) => \{\s*refresh\(\);\s*\};/);
 });
 
 test('an employee delete leaves every read of that person alone, as their drawer stays open under the tick', () => {

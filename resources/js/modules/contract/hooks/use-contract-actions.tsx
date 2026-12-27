@@ -18,7 +18,8 @@ export function isContractDeletable(c: Contract): boolean {
     return c.status === 'active' && (c.assets_count ?? c.linked_assets.length) === 0;
 }
 
-export function useContractActions(onDone: () => void = () => undefined) {
+/** `onDeleted` closes the detail of a contract that is gone; a status change leaves the detail open on the new status. */
+export function useContractActions(onDeleted: () => void = () => undefined) {
     const t = useT();
     const fmtN = useNumberFormat();
     const confirm = useConfirm();
@@ -47,7 +48,7 @@ export function useContractActions(onDone: () => void = () => undefined) {
     // Expired = permanent admin close-out
     const startExpire = async (c: Contract) => {
         if (!(await assertAssetsClear(c))) return;
-        const ok = await confirm({
+        await confirm({
             variant: 'danger',
             title: t('contract_expire'),
             entity: { name: c.name, sub: c.code },
@@ -58,11 +59,10 @@ export function useContractActions(onDone: () => void = () => undefined) {
             errorMessage: (e) => reasonWords(e, t, 'contract_refusal_'),
             action: () => expire.mutateAsync(c.id),
         });
-        if (ok) onDone();
     };
 
     const startReactivate = async (c: Contract) => {
-        const ok = await confirm({
+        await confirm({
             variant: 'edit',
             title: t('contract_reactivate_confirm_title'),
             entity: { name: c.name, sub: c.code },
@@ -70,7 +70,6 @@ export function useContractActions(onDone: () => void = () => undefined) {
             errorMessage: (e) => reasonWords(e, t, 'contract_refusal_'),
             action: () => reactivate.mutateAsync(c.id),
         });
-        if (ok) onDone();
     };
 
     const startDelete = async (c: Contract) => {
@@ -83,19 +82,10 @@ export function useContractActions(onDone: () => void = () => undefined) {
             errorMessage: (e) => reasonWords(e, t, 'contract_refusal_'),
             action: () => remove.mutateAsync(c.id),
         });
-        if (ok) onDone();
+        if (ok) onDeleted();
     };
 
-    const cancelDialog = (
-        <ContractCancelDialog
-            contract={cancelling}
-            onClose={() => setCancelling(null)}
-            onDone={() => {
-                setCancelling(null);
-                onDone();
-            }}
-        />
-    );
+    const cancelDialog = <ContractCancelDialog contract={cancelling} onClose={() => setCancelling(null)} onDone={() => setCancelling(null)} />;
 
     return {
         startCancel,

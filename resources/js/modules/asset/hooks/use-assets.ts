@@ -15,8 +15,8 @@ const ASSETS = ['assets'] as const;
 const SUMMARY = ['assets-summary'] as const;
 /** Mutation key for accepting a hand-over — see the accept mutation and the drawer's Assets tab (my-assets-tab.tsx). */
 export const ACCEPT_KEY = ['asset-accept'] as const;
-/** An accept sent as part of a batch raises no toast of its own; the batch reports its failures together. */
-export type AcceptVariables = { asset: Asset; inBatch?: boolean };
+/** With `onFailed` the caller hears of a failure at once, before the lists refresh, and reports it itself; without it a toast does. */
+export type AcceptVariables = { asset: Asset; onFailed?: (error: unknown) => void };
 
 /** Paginated asset list with search, filters and sort; a language switch keeps the order. */
 export const useAssets = (
@@ -169,10 +169,11 @@ export function useAssetMutations() {
             // Keyed so the drawer's Assets tab (my-assets-tab.tsx) reads in-flight accepts from the mutation cache
             mutationKey: ACCEPT_KEY,
             mutationFn: ({ asset }: AcceptVariables) => assetApi.accept(asset.id),
-            onError: (error, { asset, inBatch }) => {
+            onError: (error, { asset, onFailed }) => {
                 // The toast that names the asset stands in for the general 5xx one
                 if (isServerFailure(error)) markShownInline(error);
-                if (!inBatch) reportAcceptFailures([{ asset, error }]);
+                if (onFailed) onFailed(error);
+                else reportAcceptFailures([{ asset, error }]);
             },
             // Returned, so the accept stays pending until the refreshed list is on screen
             onSettled: () => invalidate(),

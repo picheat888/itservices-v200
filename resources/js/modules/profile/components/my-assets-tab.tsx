@@ -1,7 +1,16 @@
 // My Profile drawer, Assets tab: hand-overs waiting for the reader's acceptance first,
 // then the assets they hold, each with its return action.
 import { useT } from '@/lang';
-import { ACCEPT_KEY, AssetTagBadge, AssetTypeIcon, useAssetMutations, type AcceptVariables } from '@/modules/asset';
+import {
+    ACCEPT_KEY,
+    acceptFailureReason,
+    AssetTagBadge,
+    AssetTypeIcon,
+    useAssetMutations,
+    type AcceptFailure,
+    type AcceptFailureReason,
+    type AcceptVariables,
+} from '@/modules/asset';
 import { HELD_STATUS_META } from '@/modules/employee';
 import { EmptyPane } from '@/shared/components/empty-pane';
 import { ModelPhoto } from '@/shared/components/model-photo';
@@ -15,16 +24,17 @@ import { Button } from '@/shared/ui/button';
 import { useConfirm } from '@/shared/ui/confirm-dialog';
 import { useUiStore } from '@/stores/ui';
 import { useMutationState } from '@tanstack/react-query';
-import { Check, CheckCheck, Inbox, Loader2, Undo2 } from 'lucide-react';
+import { Check, CheckCheck, Inbox, Loader2, Undo2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { acceptRows, stillPending, unsettled, type AcceptAttempt } from '../lib/accept-rows';
 import { HeadRow, LoadingRows, PAGE, SectionHeading, ShowAllRow, TableCard } from './profile-table';
 
-// Accepted rows hold their place this long after the last accept finishes
+// Finished rows hold their place this long after the last accept
 const SETTLE_MS = 3000;
 
 // Column template shared by both tables; Tag and Serial columns from lg up
 const ROW_GRID =
-    'grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_104px] lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)_120px] items-center gap-3 px-4';
+    'grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_132px] lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)_150px] items-center gap-3 px-4';
 const WIDE_ONLY = 'hidden lg:block';
 
 /** A small dot separator between condensed metadata items. */
@@ -78,8 +88,9 @@ export function MyAssetsTab({ assets, loading, canReturn }: { assets: Asset[]; l
     const openPhoto = (a: Asset) => {
         if (a.model_photo_url) setLightbox({ src: a.model_photo_url, model: a.model ?? a.asset_code, brand: a.brand });
     };
-    // Accepted while this tab is open: the row stays put so the rows below never shift under a click
-    const [settledIds, setSettledIds] = useState<Set<number>>(() => new Set());
+    // Accepts of this sitting: their rows stay put with the result, so nothing shifts under a click
+    const [attempts, setAttempts] = useState<ReadonlyMap<number, AcceptAttempt>>(() => new Map());
+    const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
     // Ids with an accept in flight, read from the mutation cache
     const acceptingIds = useMutationState({
@@ -87,39 +98,48 @@ export function MyAssetsTab({ assets, loading, canReturn }: { assets: Asset[]; l
         select: (mutation) => (mutation.state.variables as AcceptVariables).asset.id,
     });
 
-    // Once no accept is in flight for a moment, the held rows move to the table below
-    const hasSettled = settledIds.size > 0;
+    // Once no accept is in flight for a moment, the finished rows leave this table; one worth another try stays
+    const hasSettled = unsettled(attempts).size < attempts.size;
     const accepting = acceptingIds.length > 0;
     useEffect(() => {
         if (!hasSettled || accepting) return;
-        const timer = window.setTimeout(() => setSettledIds(new Set()), SETTLE_MS);
+        const timer = window.setTimeout(() => setAttempts(unsettled), SETTLE_MS);
         return () => window.clearTimeout(timer);
     }, [hasSettled, accepting]);
 
-    /** Accepts one asset; resolves to its failure, or null once accepted. */
-    const acceptOne = async (asset: Asset, inBatch = false) => {
-        setSettledIds((prev) => new Set(prev).add(asset.id));
-        try {
-            await accept.mutateAsync({ asset, inBatch });
-            return null;
-        } catch (error) {
-            setSettledIds((prev) => {
-                const next = new Set(prev);
-                next.delete(asset.id);
-                return next;
-            });
-            return { asset, error };
-        }
-    };
-
     if (loading) return <LoadingRows />;
 
-    const pending = assets.filter((a) => a.status === 'pending_acceptance');
-    // Rows accepted in this sitting keep their place in the pending table until the tab closes
-    const pendingRows = assets.filter((a) => a.status === 'pending_acceptance' || settledIds.has(a.id));
-    const held = assets.filter((a) => a.status !== 'pending_acceptance' && !settledIds.has(a.id));
+    const pending = stillPending(assets, attempts);
+    const pendingRows = acceptRows(assets, attempts);
+    const held = assets.filter((a) => a.status !== 'pending_acceptance' && !attempts.has(a.id));
     const pendingShown = showAllPending ? pendingRows : pendingRows.slice(0, PAGE);
     const heldShown = showAllHeld ? held : held.slice(0, PAGE);
+
+    /** Accepts the assets side by side: each row shows its result as it lands, one toast sums up the failures. */
+    const acceptAssets = async (targets: Asset[]) => {
+        const failures: AcceptFailure[] = [];
+        // One row retried while a batch runs must not touch the batch's count
+        const isBatch = targets.length > 1;
+        const countOne = () => isBatch && setProgress((p) => p && { ...p, done: p.done + 1 });
+        const mark = (asset: Asset, failure?: AcceptFailureReason) =>
+            setAttempts((prev) => new Map(prev).set(asset.id, { asset, row: prev.get(asset.id)?.row ?? pendingRows.indexOf(asset), failure }));
+
+        if (isBatch) setProgress({ done: 0, total: targets.length });
+        await Promise.all(
+            targets.map((asset) => {
+                mark(asset);
+                const onFailed = (error: unknown) => {
+                    failures.push({ asset, error });
+                    mark(asset, acceptFailureReason(error));
+                    countOne();
+                };
+                // Rejects after onFailed has marked the row
+                return accept.mutateAsync({ asset, onFailed }).then(countOne, () => undefined);
+            }),
+        );
+        if (isBatch) setProgress(null);
+        reportAcceptFailures(failures);
+    };
     const acceptAll = async () => {
         const confirmed = await confirm({
             variant: 'edit',
@@ -127,9 +147,7 @@ export function MyAssetsTab({ assets, loading, canReturn }: { assets: Asset[]; l
             description: t('profile_assets_accept_all_confirm').replace('{n}', fmtN(pending.length)),
             confirmText: t('profile_assets_accept_all'),
         });
-        if (!confirmed) return;
-        const results = await Promise.all(pending.filter((a) => !acceptingIds.includes(a.id)).map((a) => acceptOne(a, true)));
-        reportAcceptFailures(results.filter((failure) => failure !== null));
+        if (confirmed) await acceptAssets(pending.filter((a) => !acceptingIds.includes(a.id)));
     };
     const typeLabel = (a: Asset) => localPair(a.type, a.type_th, lang);
 
@@ -152,30 +170,34 @@ export function MyAssetsTab({ assets, loading, canReturn }: { assets: Asset[]; l
                         <Inbox className="h-4 w-4 shrink-0" aria-hidden />
                         {t('profile_assets_pending_caption')}
                         <span className="font-bold">{fmtN(pending.length)}</span>
-                        {pending.length > 1 && (
+                        {(pending.length > 1 || progress) && (
                             <Button
                                 size="sm"
                                 variant="outline"
-                                className="ml-auto h-7 border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400"
+                                className="ml-auto h-7 border-emerald-500/40 text-emerald-700 tabular-nums hover:bg-emerald-500/10 dark:text-emerald-400"
                                 onClick={acceptAll}
                                 disabled={acceptingIds.length > 0}
                             >
-                                <CheckCheck className="h-3.5 w-3.5" />
-                                {t('profile_assets_accept_all')}
+                                {progress ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCheck className="h-3.5 w-3.5" />}
+                                {progress
+                                    ? t('asset_accept_progress').replace('{done}', fmtN(progress.done)).replace('{total}', fmtN(progress.total))
+                                    : t('profile_assets_accept_all')}
                             </Button>
                         )}
                     </div>
                     <ColumnHeader dateLabel={t('profile_assets_col_handed_over')} />
                     {pendingShown.map((a, i) => {
-                        const accepting = acceptingIds.includes(a.id);
-                        const accepted = a.status !== 'pending_acceptance';
+                        const failure = attempts.get(a.id)?.failure;
+                        const refused = failure === 'gone' || failure === 'refused';
+                        const accepting = failure === undefined && acceptingIds.includes(a.id);
+                        const accepted = !refused && a.status !== 'pending_acceptance';
                         return (
                             <div
                                 key={a.id}
                                 className={cn(
                                     ROW_GRID,
                                     'min-h-[52px] py-2',
-                                    accepted ? 'bg-muted/40 opacity-70' : 'bg-emerald-500/[0.04]',
+                                    accepted || refused ? 'bg-muted/40 opacity-70' : 'bg-emerald-500/[0.04]',
                                     i > 0 && 'border-border/60 border-t',
                                 )}
                             >
@@ -194,7 +216,7 @@ export function MyAssetsTab({ assets, loading, canReturn }: { assets: Asset[]; l
                                     <div className="flex min-w-0 flex-col gap-0.5">
                                         <div className="flex min-w-0 items-center gap-1.5">
                                             <span className="truncate text-xs font-bold">{a.model ?? a.asset_code}</span>
-                                            {!accepted && (
+                                            {!accepted && !refused && (
                                                 <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-px text-[10px] font-bold tracking-wide text-emerald-700 uppercase dark:text-emerald-400">
                                                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                                                     {t('my_assets_new')}
@@ -202,7 +224,11 @@ export function MyAssetsTab({ assets, loading, canReturn }: { assets: Asset[]; l
                                             )}
                                         </div>
                                         <div className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-[11px] font-medium">
-                                            <span className="shrink-0">{typeLabel(a)}</span>
+                                            {failure === 'retry' ? (
+                                                <span className="text-destructive shrink-0">{t('asset_accept_row_retry')}</span>
+                                            ) : (
+                                                <span className="shrink-0">{typeLabel(a)}</span>
+                                            )}
                                             <InlineSerial asset={a} />
                                             {a.last_reason && (
                                                 <>
@@ -219,20 +245,27 @@ export function MyAssetsTab({ assets, loading, canReturn }: { assets: Asset[]; l
                                     {fmt.date(a.handed_over_at)}
                                 </div>
                                 <div className="flex justify-end">
-                                    {accepted ? (
+                                    {refused && (
+                                        <span className="text-muted-foreground inline-flex min-h-8 items-center gap-1.5 text-xs font-semibold">
+                                            <X className="text-destructive h-4 w-4 shrink-0" aria-hidden />
+                                            {t(failure === 'gone' ? 'asset_accept_row_gone' : 'asset_accept_row_refused')}
+                                        </span>
+                                    )}
+                                    {accepted && (
                                         <span className="text-muted-foreground inline-flex h-8 items-center gap-1.5 px-2 text-xs font-semibold">
                                             <CheckCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden />
                                             {t('profile_assets_accepted')}
                                         </span>
-                                    ) : (
+                                    )}
+                                    {!accepted && !refused && (
                                         <Button
                                             size="sm"
                                             className="bg-emerald-700 text-white hover:bg-emerald-800"
-                                            onClick={() => acceptOne(a)}
+                                            onClick={() => acceptAssets([a])}
                                             disabled={accepting}
                                         >
                                             {accepting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                                            {t('asset_accept')}
+                                            {t(failure === 'retry' ? 'retry' : 'asset_accept')}
                                         </Button>
                                     )}
                                 </div>

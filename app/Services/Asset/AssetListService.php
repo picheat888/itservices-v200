@@ -27,6 +27,7 @@ class AssetListService
 
     /**
      * The register, newest first unless a column is picked, searched and filtered by type / source / status / warehouse (type and warehouse by name).
+     * The warehouse filter finds what is in it now, so a written-off asset is left out though its warehouse stays on record.
      *
      * @param  array{search: mixed, type: ?string, source: ?string, status: ?string, warehouse: ?string, sort?: mixed, per_page: int}  $filters
      */
@@ -60,7 +61,8 @@ class AssetListService
             }
         }
         if ($filters['warehouse'] !== null) {
-            $query->whereHas('warehouse', fn ($w) => $w->where('name', $filters['warehouse']));
+            $query->whereHas('warehouse', fn ($w) => $w->where('name', $filters['warehouse']))
+                ->where('status', '!=', AssetStatus::Writeoff);
         }
 
         return $query->paginate($filters['per_page']);
@@ -90,7 +92,7 @@ class AssetListService
             'type' => ListSort::text("(SELECT {$category} FROM categories WHERE categories.id = assets.category_id)"),
             'serial' => ListSort::text('assets.serial'),
             'holder' => ListSort::text("COALESCE((SELECT {$employee} FROM employees WHERE employees.id = assets.owner_employee_id), assets.owner)"),
-            'place' => ListSort::text("CASE WHEN assets.status IN ('ready', 'pending_return') THEN {$warehouse} ELSE COALESCE({$location}, {$warehouse}) END"),
+            'place' => ListSort::text("CASE WHEN assets.status = 'writeoff' THEN NULL WHEN assets.status IN ('ready', 'pending_return') THEN {$warehouse} ELSE COALESCE({$location}, {$warehouse}) END"),
             'status' => "CASE WHEN assets.returned_to_vendor_at IS NOT NULL THEN {$returnedRank} ELSE {$statusRank} END",
             // A lifetime warranty outlasts every date
             'cover' => "CASE WHEN assets.source = 'rented' THEN (SELECT contracts.end_date FROM contracts WHERE contracts.id = assets.contract_id)"

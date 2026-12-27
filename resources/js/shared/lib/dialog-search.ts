@@ -1,8 +1,8 @@
 // Pure query-string helpers for a URL-held dialog (`?dialog=`) and the companion params that travel with it.
 // Kept free of React so node tests can load it.
 
-/** The query params a page holds its own modal in (useListParams `view` / `add` / `edit`, the Stock page's request, movement, count, fulfil and return, and the Access overview's issues list). */
-export const PAGE_DIALOG_PARAMS = ['view', 'add', 'edit', 'request', 'movement', 'count', 'fulfil', 'return', 'issues'] as const;
+/** The query params a page holds its own modal in (useListParams `view` / `add` / `edit`, the Stock page's request, movement, count, fulfil and return, the Assets page's action form, and the Access overview's issues list). */
+export const PAGE_DIALOG_PARAMS = ['view', 'add', 'edit', 'request', 'movement', 'count', 'fulfil', 'return', 'action', 'issues'] as const;
 
 /** The My Profile drawer opened on its Assets section. */
 export const PROFILE_ASSETS_SEARCH = '?dialog=profile&section=assets';

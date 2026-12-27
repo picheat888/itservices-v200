@@ -10,7 +10,7 @@ export function isGuardedMove(from: URL, to: URL, watchParams: readonly string[]
 }
 
 /** The query params page modals live in. */
-const MODAL_PARAMS = ['view', 'edit', 'add', 'count', 'fulfil', 'return', 'dialog'] as const;
+const MODAL_PARAMS = ['view', 'edit', 'add', 'count', 'fulfil', 'return', 'action', 'dialog'] as const;
 
 /** The params an unsaved form watches: the modals, the page's tab (a form inside it goes with it) and `extra` ones of the page. */
 export function formWatchParams(extra: readonly string[] = []): string[] {

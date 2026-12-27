@@ -76,9 +76,9 @@ export function AssetDetailDrawer({
     onReceive: (a: Asset) => void;
     onRecall?: (a: Asset) => void;
     onEdit?: (a: Asset) => void;
-    /** Write the asset off — the page closes this dialog and opens the write-off dialog for it. */
+    /** Write the asset off — the page opens the write-off dialog over this one. */
     onWriteoff?: (a: Asset) => void;
-    /** Return a rented asset to its lessor — the page opens the return dialog for it. */
+    /** Return a rented asset to its lessor — the page opens the return dialog over this one. */
     onReturnToVendor?: (a: Asset) => void;
     /** Offer "Update location" in the footer — true only for viewers who hold assets.edit. */
     canUpdateLocation?: boolean;
@@ -130,10 +130,10 @@ export function AssetDetailDrawer({
     const { user } = useAuth();
     const { accept, cancelWriteoff, remove } = useAssetMutations();
 
-    // Undo a write-off or a return to the lessor: the asset goes back to the Ready pool
-    const askCancelWriteoff = async (target: Asset) => {
+    // Undo a write-off or a return to the lessor: the asset goes back to the Ready pool and its detail stays open
+    const askCancelWriteoff = (target: Asset) => {
         const returned = !!target.returned_to_vendor_at;
-        const ok = await confirm({
+        void confirm({
             variant: 'edit',
             title: t(returned ? 'asset_cancel_return_vendor' : 'asset_cancel_writeoff'),
             entity: { name: target.model, sub: target.asset_code },
@@ -142,8 +142,6 @@ export function AssetDetailDrawer({
             action: () => cancelWriteoff.mutateAsync(target.id),
             errorMessage: (e) => serverMessage(e, t, 'asset_refusal_'),
         });
-        // Closes after the confirm's tick, so both leave together
-        if (ok) onClose();
     };
 
     // Permanent delete: Ready and not contract-linked only (as AssetController@destroy); a refusal keeps the dialog open with its reason
@@ -164,6 +162,7 @@ export function AssetDetailDrawer({
                 return serverMessage(e, t, 'asset_refusal_');
             },
         });
+        // Closes after the confirm's tick, so both leave together
         if (ok) onClose();
     };
 
@@ -423,7 +422,7 @@ export function AssetDetailDrawer({
                         (canDelete && a.status === 'ready' && !a.contract_id)) && (
                         <DialogFooterBar className="justify-start">
                             {isRecipient && (
-                                <Button onClick={() => accept.mutate({ asset: a }, { onSuccess: onClose })} disabled={accept.isPending}>
+                                <Button onClick={() => accept.mutate({ asset: a })} disabled={accept.isPending}>
                                     <Check className="h-4 w-4" />
                                     {t('asset_accept')}
                                 </Button>
