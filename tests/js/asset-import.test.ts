@@ -487,9 +487,8 @@ test('the contract, summary and done words exist in both languages', () => {
         'done_codes',
         'done_waiting',
         'done_waiting_sub',
-        'done_show_waiting',
         'done_linked',
-        'done_show_imported',
+        'done_show',
         'done_close',
     ]) {
         assert.ok(th.includes(`asset_import_${key}:`), `th ${key}`);

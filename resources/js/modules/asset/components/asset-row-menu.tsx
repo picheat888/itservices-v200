@@ -62,13 +62,13 @@ export function AssetRowMenu({
                     {canTransfer && (
                         <DropdownMenuItem onClick={onTransfer}>
                             <Share2 className="h-4 w-4" />
-                            {t('transfer_asset')}
+                            {t('asset_transfer_action')}
                         </DropdownMenuItem>
                     )}
                     {canEdit && (
                         <DropdownMenuItem onClick={onEdit}>
                             <SquarePen className="h-4 w-4" />
-                            {t('edit_asset')}
+                            {t('edit')}
                         </DropdownMenuItem>
                     )}
                 </DropdownMenuContent>

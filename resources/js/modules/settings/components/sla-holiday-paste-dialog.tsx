@@ -73,7 +73,7 @@ export function SlaHolidayPasteDialog({
                 <FocusDialogHeader
                     icon={ClipboardPaste}
                     eyebrow={fillText(t('set_hol_year'), { year: fmt.year(year) })}
-                    title={t('set_hol_paste')}
+                    title={t('set_hol_paste_title')}
                     srDescription={t('set_hol_paste_label')}
                 />
                 <DialogBody className="space-y-2.5 py-4">

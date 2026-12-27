@@ -933,7 +933,7 @@ export function RequestsTab({
                                         }
                                     >
                                         <ArrowUpFromLine className="h-4 w-4" aria-hidden />
-                                        {t('stock_fulfill_deduct')}
+                                        {t('stock_fulfill')}
                                     </Button>
                                 )}
                             </DialogFooterBar>

@@ -54,7 +54,7 @@ export function ImportDone({ kind, result, totalValue, onShowImported, onShowAwa
                         <div className="text-muted-foreground text-xs">{t('asset_import_done_waiting_sub')}</div>
                     </div>
                     <Button type="button" variant="outline" size="sm" onClick={onShowAwaiting}>
-                        {t('asset_import_done_show_waiting')}
+                        {t('asset_import_done_show')}
                     </Button>
                 </div>
             )}
@@ -80,7 +80,7 @@ export function ImportDone({ kind, result, totalValue, onShowImported, onShowAwa
                             : t('asset_import_summary_value').replace('{value}', fmtN(totalValue, { decimals: 2 }))}
                     </p>
                     <Button type="button" variant="outline" size="sm" onClick={onShowImported}>
-                        {t('asset_import_done_show_imported')}
+                        {t('asset_import_done_show')}
                     </Button>
                 </div>
             )}

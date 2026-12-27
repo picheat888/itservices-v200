@@ -461,8 +461,7 @@ export const asset: Dict = {
     asset_import_done_codes: 'New asset IDs {first} to {last}. All are in the warehouse as "Ready to deploy".',
     asset_import_done_waiting: '{count} assets awaiting a contract',
     asset_import_done_waiting_sub: 'Link them from the asset list when the contract is ready',
-    asset_import_done_show_waiting: 'Show assets awaiting a contract',
     asset_import_done_linked: 'All {count} assets are linked to contract {code}',
-    asset_import_done_show_imported: 'Show imported assets',
+    asset_import_done_show: 'View list',
     asset_import_done_close: 'Close',
 };

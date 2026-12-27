@@ -112,7 +112,7 @@ export function LotScanDialog({ open, onOpenChange }: { open: boolean; onOpenCha
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <FormDialogContent className="h-[780px]" onOpenAutoFocus={onOpenAutoFocus}>
-                <FocusDialogHeader icon={ScanQrCode} accent={LOT_ACCENT} eyebrow={t('stock_title')} title={t('stock_scan_lot')} />
+                <FocusDialogHeader icon={ScanQrCode} accent={LOT_ACCENT} eyebrow={t('stock_title')} title={t('stock_scan_lot_title')} />
                 <DialogBody className="flex flex-col gap-3 space-y-0 py-4">
                     {/* Scan box and its result line */}
                     <div className="shrink-0">

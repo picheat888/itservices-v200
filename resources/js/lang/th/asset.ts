@@ -7,7 +7,7 @@ export const asset: Dict = {
     asset_inventory: 'รายการทรัพย์สิน',
     asset_transfers: 'ประวัติการโอน',
     transfer_asset: 'โอนทรัพย์สิน',
-    asset_transfer_action: 'โอนทรัพย์สิน',
+    asset_transfer_action: 'โอน',
     asset_total: 'ทรัพย์สินทั้งหมด',
     asset_deployed: 'ใช้งานอยู่',
     asset_ready: 'พร้อมส่งมอบ',
@@ -458,8 +458,7 @@ export const asset: Dict = {
     asset_import_done_codes: 'ได้รหัสใหม่ {first} ถึง {last} ทุกรายการอยู่ในคลัง สถานะ "พร้อมส่งมอบ"',
     asset_import_done_waiting: '{count} รายการรอผูกสัญญา',
     asset_import_done_waiting_sub: 'เมื่อสัญญาพร้อม ผูกได้จากรายการทรัพย์สิน',
-    asset_import_done_show_waiting: 'ดูรายการที่รอผูกสัญญา',
     asset_import_done_linked: 'ทั้ง {count} รายการผูกกับสัญญา {code} แล้ว',
-    asset_import_done_show_imported: 'ดูรายการที่นำเข้า',
+    asset_import_done_show: 'ดูรายการ',
     asset_import_done_close: 'ปิด',
 };

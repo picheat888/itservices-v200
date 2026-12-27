@@ -39,7 +39,7 @@ export function RoleRowMenu({
                     {!role.is_system && (
                         <DropdownMenuItem onClick={onEdit} className={ITEM}>
                             <SquarePen className="h-4 w-4" />
-                            {t('perm_edit_name_color')}
+                            {t('edit')}
                         </DropdownMenuItem>
                     )}
                     <DropdownMenuItem onClick={onDuplicate} className={ITEM}>

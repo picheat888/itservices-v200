@@ -178,7 +178,6 @@ test('every detail word exists in both languages', () => {
         'stock_rq_returned_at',
         'stock_rq_returned_by',
         'stock_rq_can_return_n',
-        'stock_rq_return_from_this',
         'stock_rq_awaiting_fulfil',
         'stock_rq_serial_lot_note',
         'stock_rq_step_done',

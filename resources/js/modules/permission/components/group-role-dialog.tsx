@@ -237,7 +237,7 @@ export function GroupRoleDialog({
                 >
                     <FocusDialogHeader
                         icon={Users}
-                        eyebrow={group === null ? t('gr_add') : readOnly ? t('gr_view') : t('gr_edit')}
+                        eyebrow={group === null ? t('gr_new') : readOnly ? t('gr_view') : t('gr_edit')}
                         title={name.trim() || group?.name || t('gr_new_title')}
                     />
 

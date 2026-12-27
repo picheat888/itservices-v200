@@ -135,7 +135,7 @@ export const ticket: Dict = {
     ticket_update_body: 'ความคืบหน้า',
     ticket_update_placeholder: 'สั่งอะไหล่ทดแทนแล้ว คาดว่าจะได้ภายใน 3 วันทำการ…',
     ticket_update_too_short: 'กรุณาใส่รายละเอียดอย่างน้อย 5 ตัวอักษร',
-    ticket_update_save: 'บันทึกความคืบหน้า',
+    ticket_update_save: 'บันทึก',
     ticket_notify_assignee: 'ระบบจะแจ้งเตือนเจ้าหน้าที่ ที่ได้รับมอบหมายทันที',
     ticket_avg_response: 'เวลาตอบกลับเฉลี่ย',
     ticket_trend_tickets: 'Ticket',

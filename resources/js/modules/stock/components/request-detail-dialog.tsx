@@ -745,7 +745,7 @@ function DetailFooter({
             {canReturn && (
                 <Button variant="outline" onClick={() => onReturn?.(r.id)}>
                     <RotateCcw className="h-4 w-4" aria-hidden />
-                    {t('stock_rq_return_from_this')}
+                    {t('stock_mv_return')}
                 </Button>
             )}
             {(r.status === 'fulfilled' || !hasAction) && (
