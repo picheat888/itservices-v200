@@ -1,5 +1,6 @@
 // Lot card shared by the receive done screen and the receive event detail: lot number, facts, QR preview and sticker reprint.
 import { useT } from '@/lang';
+import { useAuth } from '@/modules/auth';
 import { useCurrency } from '@/modules/settings';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { cn } from '@/shared/lib/utils';
@@ -22,6 +23,7 @@ interface LotCardProps {
     unitCost?: number;
     state?: LotState;
     unit?: string | null;
+    /** Offer the QR and sticker; shown only to someone who may view items, as the server asks. */
     printable: boolean;
 }
 
@@ -60,10 +62,12 @@ export function LotCardSkeleton() {
     );
 }
 
-export function LotCard({ lotNo, warehouse, qty, remaining, unitCost, state, unit, printable }: LotCardProps) {
+export function LotCard({ lotNo, warehouse, qty, remaining, unitCost, state, unit, printable: offered }: LotCardProps) {
     const t = useT();
     const fmtN = useNumberFormat();
     const { format } = useCurrency();
+    const { can } = useAuth();
+    const printable = offered && can('stock.view');
     const copiesId = useId();
     const [copies, setCopies] = useState('1');
     const copiesNum = Math.min(99, Math.max(1, Math.floor(Number(copies)) || 1));

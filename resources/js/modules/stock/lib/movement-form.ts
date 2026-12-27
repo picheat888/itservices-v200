@@ -1,5 +1,5 @@
 // Return and transfer forms: per-lot return lines with the over-limit mark, the source lots a transfer can move,
-// and the form field a server refusal belongs to (pure, node tests).
+// the serials a barcode can hold, and the form field a server refusal belongs to (pure, node tests).
 
 export type DrawnLot = { lot_id: number; left: number };
 export type ReturnLine = { lot_id: number; qty: number; left: number; over: boolean };
@@ -30,6 +30,11 @@ export function transferLots<T extends MovableLot>(lots: T[], warehouse: string)
     return lots
         .filter((lot) => lot.warehouse === warehouse && lot.qty_remaining > 0)
         .sort((a, b) => (a.received_at ?? '').localeCompare(b.received_at ?? '') || a.id - b.id);
+}
+
+/** A serial the Code 128 sticker can hold: printable ASCII only, the same rule as StockReceiveService. */
+export function fitsBarcode(serial: string): boolean {
+    return /^[\x20-\x7E]*$/.test(serial.trim());
 }
 
 /** The first field a 422 names, with array entries (`lots.0.qty`) folded onto their list field. */

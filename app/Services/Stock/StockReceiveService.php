@@ -101,7 +101,8 @@ class StockReceiveService
     }
 
     /**
-     * Clean and check a serialized receive's serials: non-empty, unique in the batch, unknown to the system.
+     * Clean and check a serialized receive's serials: non-empty, printable as a barcode, unique in the batch,
+     * unknown to the system.
      *
      * @param  array{serials?: list<?string>}  $data
      * @return array<int, string>  [] for an item without serials
@@ -119,6 +120,12 @@ class StockReceiveService
 
         if ($serials->isEmpty()) {
             Refusal::fail('serials_required', field: 'serials');
+        }
+
+        // Code 128 turns anything outside printable ASCII into a space, so the sticker would scan as another code
+        $unprintable = $serials->filter(fn ($s) => preg_match('/[^\x20-\x7E]/', $s) === 1);
+        if ($unprintable->isNotEmpty()) {
+            Refusal::fail('serials_bad_characters', ['serials' => $unprintable->implode(', ')], 'serials');
         }
 
         // Duplicates within the submitted batch (case-insensitive)

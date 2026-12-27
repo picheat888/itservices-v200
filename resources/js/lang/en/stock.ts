@@ -101,6 +101,8 @@ export const stock: Dict = {
     stock_serial_n: 'Serial #',
     stock_serial_in_stock: 'in stock',
     stock_serial_dup: 'duplicate',
+    stock_serial_bad_chars: 'not allowed',
+    stock_serial_bad_chars_hint: 'Use only A-Z, 0-9 and plain symbols such as - / . because the barcode cannot hold Thai letters or a long dash.',
     stock_serial_empty: 'empty',
     stock_add_serial_row: 'Add serial row',
     stock_serials_valid: 'valid',
@@ -305,6 +307,7 @@ export const stock: Dict = {
     stock_mv_available_at: 'On hand at',
     // Stock dialogs — when the server refuses the action
     stock_refusal_serials_required: 'This item is serialized - capture a serial for every unit.',
+    stock_refusal_serials_bad_characters: 'These serials have Thai letters or symbols the barcode cannot hold: {serials}',
     stock_refusal_serials_duplicate: 'Duplicate serials in this batch: {serials}',
     stock_refusal_serials_already_in_stock: 'Already in stock: {serials}',
     stock_refusal_return_serials_required: 'This item is serialized - select the issued serial(s) to return.',

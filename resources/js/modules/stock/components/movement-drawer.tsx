@@ -51,7 +51,7 @@ import {
     useStockRequest,
 } from '../hooks/use-stock';
 import { countHoldsFor } from '../lib/count-lock';
-import { refusalField, returnLines, transferLots } from '../lib/movement-form';
+import { fitsBarcode, refusalField, returnLines, transferLots } from '../lib/movement-form';
 import { stockRefusalText } from '../lib/refusal';
 import { CountHoldNote } from './count-hold-note';
 import { LotCard } from './lot-card';
@@ -63,7 +63,7 @@ type MovementFieldErrors = Partial<Record<'stock_request_id' | 'lots' | 'serial_
 const RETURN_FIELDS = ['stock_request_id', 'lots', 'serial_ids'];
 const TRANSFER_FIELDS = ['lot_ids', 'from_label', 'to_label'];
 
-type SerialStatus = 'ok' | 'empty' | 'dup-system' | 'dup-batch';
+type SerialStatus = 'ok' | 'empty' | 'dup-system' | 'dup-batch' | 'bad-chars';
 
 // Receive fields in screen order, so the first missing one takes focus
 type ReceiveField = 'sku' | 'reference' | 'supplier' | 'to' | 'unit_cost' | 'qty' | 'serials';
@@ -350,6 +350,9 @@ export function MovementDrawer({
             if (!v) {
                 return 'empty';
             }
+            if (!fitsBarcode(raw)) {
+                return 'bad-chars';
+            }
             if (existingSet.has(v)) {
                 return 'dup-system';
             }
@@ -363,6 +366,7 @@ export function MovementDrawer({
 
     const okCount = statuses.filter((s) => s === 'ok').length;
     const dupCount = statuses.filter((s) => s === 'dup-system' || s === 'dup-batch').length;
+    const badCharCount = statuses.filter((s) => s === 'bad-chars').length;
     const emptyCount = statuses.filter((s) => s === 'empty').length;
     const serialValid = isSerial && serials.length > 0 && statuses.every((s) => s === 'ok');
 
@@ -401,9 +405,10 @@ export function MovementDrawer({
         if (unitCost.trim() === '') missing.unit_cost = t('stock_receive_need_cost');
         if (selected && !isSerial && qty < 1) missing.qty = t('stock_receive_need_qty');
         if (isSerial && !serialValid) {
+            const badCount = dupCount + badCharCount;
             missing.serials =
-                dupCount > 0
-                    ? t('stock_receive_bad_serials').replace('{n}', fmtN(dupCount))
+                badCount > 0
+                    ? t('stock_receive_bad_serials').replace('{n}', fmtN(badCount))
                     : emptyCount > 0
                       ? t('stock_receive_empty_serials').replace('{n}', fmtN(emptyCount))
                       : t('stock_receive_need_serials');
@@ -1029,7 +1034,7 @@ export function MovementDrawer({
                                 <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain p-1">
                                     {serials.map((s, i) => {
                                         const st = statuses[i];
-                                        const bad = st === 'dup-system' || st === 'dup-batch';
+                                        const bad = st === 'dup-system' || st === 'dup-batch' || st === 'bad-chars';
                                         const statusId = `${serialStatusId}-${i}`;
                                         const rowLabel = `${t('stock_serial_n')}${i + 1}`;
                                         return (
@@ -1055,6 +1060,7 @@ export function MovementDrawer({
                                                     {st === 'ok' && <Check className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden />}
                                                     {st === 'dup-system' && <span className="text-destructive">{t('stock_serial_in_stock')}</span>}
                                                     {st === 'dup-batch' && <span className="text-destructive">{t('stock_serial_dup')}</span>}
+                                                    {st === 'bad-chars' && <span className="text-destructive">{t('stock_serial_bad_chars')}</span>}
                                                     {st === 'empty' && <span className="text-muted-foreground">{t('stock_serial_empty')}</span>}
                                                 </span>
                                                 <button
@@ -1093,7 +1099,7 @@ export function MovementDrawer({
                             <div className="bg-muted/50 rounded-md p-2.5">
                                 <div className="bg-muted h-1.5 overflow-hidden rounded-full">
                                     <span
-                                        className={cn('block h-full rounded-full', dupCount ? 'bg-destructive' : 'bg-emerald-500')}
+                                        className={cn('block h-full rounded-full', dupCount || badCharCount ? 'bg-destructive' : 'bg-emerald-500')}
                                         style={{ width: `${serials.length ? (okCount / serials.length) * 100 : 0}%` }}
                                     />
                                 </div>
@@ -1120,6 +1126,7 @@ export function MovementDrawer({
                                     )}
                                 </div>
                             </div>
+                            {badCharCount > 0 && <p className="text-destructive text-xs">{t('stock_serial_bad_chars_hint')}</p>}
                             {receiveErrors.serials && <p className="text-destructive text-xs">{receiveErrors.serials}</p>}
                         </div>
                     )}

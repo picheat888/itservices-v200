@@ -99,6 +99,25 @@ class StockLotReceiveTest extends TestCase
         $this->assertLotsMatchBalances($item);
     }
 
+    public function test_a_serial_the_barcode_cannot_hold_is_refused(): void
+    {
+        Warehouse::create(['name' => 'Main']);
+        $item = $this->item(serial: true);
+
+        $this->actingAs(User::factory()->create(['role' => 'super']))
+            ->postJson('/api/stock-movements', [
+                'type' => 'receive', 'stock_item_id' => $item->id, 'to_label' => 'Main',
+                'serials' => ['SN-1/A.2', 'A–1', 'ฟAB'],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'serials_bad_characters')
+            ->assertJsonPath('serials', 'A–1, ฟAB')
+            ->assertJsonValidationErrors('serials');
+
+        $this->assertSame(0, StockItemSerial::count());
+        $this->assertSame(0, $item->fresh()->current_stock);
+    }
+
     public function test_item_show_names_each_serials_lot(): void
     {
         Warehouse::create(['name' => 'Main']);

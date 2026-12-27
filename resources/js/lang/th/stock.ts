@@ -101,6 +101,8 @@ export const stock: Dict = {
     stock_serial_n: 'Serial ชิ้นที่ ',
     stock_serial_in_stock: 'มีในคลังแล้ว',
     stock_serial_dup: 'ซ้ำในรายการ',
+    stock_serial_bad_chars: 'ใช้ไม่ได้',
+    stock_serial_bad_chars_hint: 'Serial ใช้ได้เฉพาะ A-Z, 0-9 และเครื่องหมายทั่วไป เช่น - / . เพราะบาร์โค้ดเก็บอักษรไทยหรือขีดยาวไม่ได้',
     stock_serial_empty: 'ว่าง',
     stock_add_serial_row: 'เพิ่มแถว Serial',
     stock_serials_valid: 'ถูกต้อง',
@@ -305,6 +307,7 @@ export const stock: Dict = {
     stock_mv_available_at: 'คงเหลือที่',
     // ไดอะล็อกของ Stock — เมื่อ Server ไม่รับรายการ
     stock_refusal_serials_required: 'รายการนี้เก็บ Serial ทุกชิ้น กรุณากรอก Serial ให้ครบทุกชิ้น',
+    stock_refusal_serials_bad_characters: 'Serial เหล่านี้มีอักษรไทยหรือเครื่องหมายที่บาร์โค้ดเก็บไม่ได้: {serials}',
     stock_refusal_serials_duplicate: 'มี Serial ซ้ำกันในรอบนี้: {serials}',
     stock_refusal_serials_already_in_stock: 'Serial เหล่านี้อยู่ในคลังแล้ว: {serials}',
     stock_refusal_return_serials_required: 'รายการนี้เก็บ Serial ทุกชิ้น กรุณาเลือก Serial ที่จ่ายออกไปแล้วที่จะรับคืน',
