@@ -36,7 +36,7 @@ export const notification: Dict = {
     notif_stock_low: 'Below minimum. Reorder.',
     notif_stock_over: 'Overstock',
     notif_stock_req_created: 'New stock request',
-    notif_stock_req_waiting: 'Waiting for approval or fulfilment',
+    notif_stock_req_waiting: 'Waiting for approval or fulfillment',
     notif_stock_req_approved: 'Your stock request was approved',
     notif_stock_req_awaiting_fulfil: 'A stock request is waiting to be issued',
     notif_stock_req_line: '{reference} {item} ×{qty} from {requester}',

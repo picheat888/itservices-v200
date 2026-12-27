@@ -400,7 +400,7 @@ class StockNotificationService
     }
 
     /** Open request statuses in mail, named by what is still owed. */
-    public const REQUEST_STATUS_LABELS = ['pending' => 'Pending Approval', 'approved' => 'Awaiting Fulfilment'];
+    public const REQUEST_STATUS_LABELS = ['pending' => 'Pending Approval', 'approved' => 'Awaiting Fulfillment'];
 
     public const REQUEST_SUMMARY_HEADERS = ['Status', 'Number of Requests'];
 

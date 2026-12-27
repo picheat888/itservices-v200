@@ -265,7 +265,7 @@ export const stock: Dict = {
     stock_unit_cost_short: 'Unit cost',
     stock_approver: 'Approver',
     stock_requested_at: 'Requested',
-    stock_fulfilled_by: 'Fulfilled by',
+    stock_fulfilled_by: 'Issued by',
     stock_counted_by: 'Counted by',
     stock_by: 'By',
     stock_mv_type: 'Type',
@@ -527,7 +527,6 @@ export const stock: Dict = {
     stock_issue_col_returned: 'Returned',
     stock_issue_col_total: 'Total',
     stock_issue_returned_note: '{n} returned on {docs}, {left} can still be returned',
-    stock_issue_issued_by: 'Issued by',
 
     // movement-drawer.tsx — คืนของและย้ายคลังตาม Lot
     stock_return_request_label: 'Request this was issued under',

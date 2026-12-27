@@ -429,11 +429,6 @@ export function RequestsTab({
                 <div className="min-w-0">
                     <TruncText text={pairOf(r.fulfilled_by, r.fulfilled_by_th)} className="text-sm" />
                     {r.fulfilled_at && <div className="text-muted-foreground text-xs whitespace-nowrap">{fmt.dateTime(r.fulfilled_at)}</div>}
-                    {r.issue_doc_no && (
-                        <div className="text-muted-foreground text-xs whitespace-nowrap" translate="no">
-                            {r.issue_doc_no}
-                        </div>
-                    )}
                 </div>
             ),
         },

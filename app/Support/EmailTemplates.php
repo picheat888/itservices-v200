@@ -726,7 +726,7 @@ This report summarizes all stock requests that are still open and have not yet b
 <br>
 <p><strong style="color:#64748b">Request No.: </strong>{{stock.request_no}}<br>
 <strong style="color:#64748b">Request Date: </strong>{{stock.request_date}}<br>
-<strong style="color:#64748b">Fulfilled By: </strong>{{stock.fulfilled_by}}<br>
+<strong style="color:#64748b">Issued By: </strong>{{stock.fulfilled_by}}<br>
 <strong style="color:#64748b">Fulfilled Date: </strong>{{stock.fulfilled_date}}<br>
 <strong style="color:#64748b">Item: </strong>{{stock.name}} ×{{stock.qty}}</p>
 <br>

@@ -147,7 +147,7 @@ test('every row opens the detail and carries the menu; row buttons keep their ow
     assert.doesNotMatch(tab, /\{r\.can_cancel && <RequestRowMenu/);
     assert.equal(tab.match(/e\.stopPropagation\(\)/g)?.length, 3, 'approve, reject and fulfil');
     assert.match(menu, /stopPropagation/);
-    assert.match(tab, /r\.issue_doc_no &&/);
+    assert.doesNotMatch(tab, /\{r\.issue_doc_no\}/, 'the issue sheet no. is in the detail, not in the list');
 });
 
 test('the detail is a 768 dialog that reuses the tab actions, and the fulfil done screen opens it', () => {

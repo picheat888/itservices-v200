@@ -65,7 +65,7 @@
             <td style="vertical-align: top;">
                 <table class="facts">
                     <tr><td class="k">จ่ายของเมื่อ</td><td><b>{{ $issuedAt }}</b></td></tr>
-                    <tr><td class="k">จ่ายโดย</td><td>{{ $issuedBy ?: '—' }}</td></tr>
+                    <tr><td class="k">ผู้จ่ายของ</td><td>{{ $issuedBy ?: '—' }}</td></tr>
                     <tr><td class="k">อนุมัติโดย</td><td>{{ $approver ?: '—' }}{{ $approver && $approvedAt ? ' '.$approvedAt : '' }}</td></tr>
                 </table>
             </td>

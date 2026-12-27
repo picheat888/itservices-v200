@@ -148,7 +148,7 @@ class NotificationCatalogue
                 'name' => 'Stock request waiting',
                 'trigger' => 'A stock request still needs approving or fulfilling',
                 'audience' => 'Approvers while it waits for approval, whoever can issue stock once approved',
-                'message_en' => 'Waiting for approval or fulfilment',
+                'message_en' => 'Waiting for approval or fulfillment',
                 'message_th' => 'รออนุมัติหรือรอจ่ายอะไหล่',
                 'enabled' => true,
             ],

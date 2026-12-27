@@ -205,7 +205,7 @@ class StockAlertVariablesTest extends TestCase
         $service->requestResponded($request->fresh()->load('item'), 'fulfilled');
         $fulfilled = html_entity_decode(strip_tags($this->mailFor('stock.request_fulfilled')));
         // Not the approver: releasing the stock is a different act by a different person.
-        $this->assertStringContainsString('Fulfilled By: Kankanok P', $fulfilled);
+        $this->assertStringContainsString('Issued By: Kankanok P', $fulfilled);
         $this->assertStringNotContainsString('Anong Wattana', $fulfilled);
         $this->assertStringContainsString('Fulfilled Date: '.now()->format('d/m/Y'), $fulfilled);
     }
@@ -226,7 +226,7 @@ class StockAlertVariablesTest extends TestCase
         app(StockNotificationService::class)->requestResponded($request->load('item'), 'fulfilled');
 
         $text = html_entity_decode(strip_tags($this->mailFor('stock.request_fulfilled')));
-        $this->assertStringContainsString('Fulfilled By: -', $text);
+        $this->assertStringContainsString('Issued By: -', $text);
     }
 
     public function test_a_threshold_of_zero_prints_as_zero_and_not_as_a_dash(): void

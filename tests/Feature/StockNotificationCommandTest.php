@@ -176,7 +176,7 @@ class StockNotificationCommandTest extends TestCase
         $this->assertStringContainsString($pending->reference, $toBoth[0]->html);
         $this->assertStringContainsString($approved->reference, $toBoth[0]->html);
         $this->assertStringContainsString('Pending Approval', $toBoth[0]->html);
-        $this->assertStringContainsString('Awaiting Fulfilment', $toBoth[0]->html);
+        $this->assertStringContainsString('Awaiting Fulfillment', $toBoth[0]->html);
         $this->assertStringContainsString('2 still open', $toBoth[0]->subject);
 
         $this->assertSame([], $this->requestDigestsTo($owner));

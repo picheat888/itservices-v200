@@ -47,7 +47,7 @@ export const stock: Dict = {
     stock_hist_receive_date: 'วันที่รับเข้า',
     stock_hist_receive_no: 'เลขที่รับเข้า',
     stock_hist_action: 'รายการ',
-    stock_hist_issue_by: 'ผู้จ่าย',
+    stock_hist_issue_by: 'ผู้จ่ายของ',
     stock_hist_request_by: 'ผู้ขอเบิก',
     stock_hist_request_no: 'เลขที่คำขอ',
     stock_hist_ref_doc: 'เอกสารอ้างอิง',
@@ -526,7 +526,6 @@ export const stock: Dict = {
     stock_issue_col_returned: 'คืนแล้ว',
     stock_issue_col_total: 'รวม',
     stock_issue_returned_note: 'คืนแล้ว {n} ชิ้นจาก {docs} ยังคืนได้อีก {left} ชิ้น',
-    stock_issue_issued_by: 'จ่ายของโดย',
 
     // movement-drawer.tsx — คืนของและย้ายคลังตาม Lot
     stock_return_request_label: 'ใบเบิกที่ของนี้ถูกจ่ายออกไป',
@@ -619,7 +618,7 @@ export const stock: Dict = {
     stock_rq_pick_note: 'คำนวณจากสต็อกตอนเปิดหน้านี้ กดจ่ายของแล้วระบบออกใบจ่ายของ (ISS) พร้อม Lot ที่ตัดจริง แล้วพิมพ์ใบไปส่งของได้',
     stock_rq_issue_sheet: 'ใบจ่ายของ',
     stock_rq_issued_at: 'จ่ายเมื่อ',
-    stock_rq_issued_by: 'จ่ายโดย',
+    stock_rq_issued_by: 'ผู้จ่ายของ',
     stock_rq_returns_title: 'รับคืน',
     stock_rq_return_doc_no: 'เลขที่ใบคืน',
     stock_rq_returned_at: 'คืนเมื่อ',
