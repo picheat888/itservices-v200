@@ -23,3 +23,7 @@ test('the receive form marks such a serial and blocks saving', () => {
 test('the Lot QR and sticker need the right to view items', () => {
     assert.match(read('lot-card.tsx'), /const printable = offered && can\('stock\.view'\);/);
 });
+
+test('a lot number is plain text without the right to view items', () => {
+    assert.match(read('lot-link.tsx'), /if \(!can\('stock\.view'\)\) \{\s*return \(\s*<span/);
+});
