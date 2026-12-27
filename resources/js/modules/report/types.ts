@@ -43,7 +43,7 @@ export interface ReportScheduleItem extends ScheduleInput {
 
 /** A schedule as the admin's "จัดการ" dialog lists it (ManagedReportScheduleResource). */
 export interface ManagedScheduleItem extends ReportScheduleItem {
-    owner: { id: number; name: string | null; department: { name: string; name_th: string | null } | null };
+    owner: { id: number; name: string | null; name_th: string | null; department: { name: string; name_th: string | null } | null };
     /** Each recipient and whether the address belongs to an account (else an outside email). */
     recipient_list: { email: string; has_account: boolean }[];
 }
@@ -595,6 +595,7 @@ export interface AccessPerson {
     employee_id: number;
     code: string;
     name: string;
+    name_th: string | null;
     department: AccessDepartment;
     last_day: string | null;
     days: number | null;
@@ -712,7 +713,7 @@ export interface SoftwareLicenseBreakdown {
         created_at: string | null;
         days: number;
         software: { id: number; code: string | null; name: string | null };
-        requester: { name: string; code: string | null; department: AccessDepartment };
+        requester: { name: string; name_th: string | null; code: string | null; department: AccessDepartment };
         seats_left: number | null;
         gone: number;
     }[];

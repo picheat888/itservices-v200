@@ -12,6 +12,7 @@ import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { localPair } from '@/shared/lib/local-name';
 import { matchesAllWords, searchLabel } from '@/shared/lib/search-words';
 import { CARD_HEADING } from '@/shared/lib/surface';
+import { sortByName } from '@/shared/lib/table-sort';
 import { cn } from '@/shared/lib/utils';
 import type { StockCount, StockItem } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -106,11 +107,12 @@ export function CountOpenDialog({
 
     // Category label in the UI language; the English name stays the filter key
     const catTh = new Map(allItems.map((i) => [i.category ?? '—', i.category_th] as const));
+    const categoryLabel = (c: string) => localPair(c, catTh.get(c), lang) ?? c;
     const categoryOptions = [
         { value: 'all', label: t('stock_count_all_cat'), search: t('stock_count_all_cat') },
-        ...[...new Set(allItems.map((i) => i.category ?? '—'))].map((c) => ({
+        ...sortByName([...catTh.keys()], categoryLabel, lang).map((c) => ({
             value: c,
-            label: localPair(c, catTh.get(c), lang) ?? c,
+            label: categoryLabel(c),
             search: `${c} ${catTh.get(c) ?? ''}`,
         })),
     ];

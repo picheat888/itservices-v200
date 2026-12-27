@@ -164,6 +164,20 @@ class ItPendingRequestReportTest extends TestCase
         $this->assertSame(1, $this->breakdown('?type=email&assignee=none')['waiting']['total']);
     }
 
+    public function test_the_requester_is_named_and_found_in_both_languages(): void
+    {
+        $person = $this->employee('EMP-1', extra: ['first_name' => 'Siriporn', 'last_name' => 'Dee', 'first_name_th' => 'ศิริพร', 'last_name_th' => 'ดี']);
+        $hers = $this->waiting('2026-09-20 09:00:00', extra: ['employee_id' => $person->id, 'requester_name' => 'Siriporn Dee']);
+        $this->waiting('2026-09-21 09:00:00');
+
+        foreach (['ศิริพร', 'siriporn'] as $word) {
+            $rows = $this->rows('?search='.urlencode($word))['data'];
+            $this->assertSame([$hers->id], array_column($rows, 'id'), $word);
+            $this->assertSame(['name' => 'Siriporn Dee', 'name_th' => 'ศิริพร ดี'], $rows[0]['requester']);
+        }
+        $this->assertSame(['name' => 'Somchai', 'name_th' => null], $this->rows()['data'][1]['requester']);
+    }
+
     public function test_breakdown_groups_by_age_with_owners_and_by_assignee_and_type(): void
     {
         $kan = User::factory()->create(['name' => 'Kankanok']);

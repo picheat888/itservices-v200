@@ -16,6 +16,7 @@ import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
 import { refusalText } from '@/shared/lib/api-errors';
+import { localPair, nameSearch } from '@/shared/lib/local-name';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { useConfirm } from '@/shared/ui/confirm-dialog';
@@ -41,10 +42,8 @@ function useLabels() {
     return {
         report: (item: ManagedScheduleItem) => t(`rep_${reportStem(item.report_key)}_title`),
         when: (item: ManagedScheduleItem) => `${t(`rep_schedule_freq_${item.frequency}_when`)} ${hourLabel(item.send_hour)}`,
-        department: (item: ManagedScheduleItem) => {
-            const d = item.owner.department;
-            return d ? (lang === 'th' ? d.name_th || d.name : d.name) : null;
-        },
+        owner: (item: ManagedScheduleItem) => localPair(item.owner.name, item.owner.name_th, lang),
+        department: (item: ManagedScheduleItem) => localPair(item.owner.department?.name, item.owner.department?.name_th, lang),
         outside: (item: ManagedScheduleItem) => item.recipient_list.filter((r) => !r.has_account).length,
     };
 }
@@ -99,7 +98,7 @@ function ScheduleDetailPanel({ item, onClose }: { item: ManagedScheduleItem | nu
             variant: 'danger',
             title: t('rep_manage_delete_title'),
             description: t('rep_manage_delete_desc'),
-            entity: { name: title, sub: item.owner.name ?? undefined },
+            entity: { name: title, sub: labels.owner(item) ?? undefined },
             action: () => remove.mutateAsync(item.id),
             errorMessage: (e) => refusalText(e, t, REFUSAL),
         });
@@ -121,7 +120,7 @@ function ScheduleDetailPanel({ item, onClose }: { item: ManagedScheduleItem | nu
                 sub: t('rep_manage_remove_sub')
                     .replace('{kind}', t(hasAccount ? 'rep_manage_account' : 'rep_manage_outside'))
                     .replace('{report}', title)
-                    .replace('{owner}', item.owner.name ?? '-'),
+                    .replace('{owner}', labels.owner(item) ?? '-'),
             },
             action: () => removeRecipient.mutateAsync({ id: item.id, email }),
             errorMessage: (e) => refusalText(e, t, REFUSAL),
@@ -145,7 +144,7 @@ function ScheduleDetailPanel({ item, onClose }: { item: ManagedScheduleItem | nu
             <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
                 <dt className="text-muted-foreground">{t('rep_manage_col_owner')}</dt>
                 <dd className="min-w-0">
-                    {item.owner.name ?? '-'}
+                    {labels.owner(item) ?? '-'}
                     {labels.department(item) && <div className="text-muted-foreground text-xs">{labels.department(item)}</div>}
                 </dd>
                 <dt className="text-muted-foreground">{t('rep_manage_col_when')}</dt>
@@ -255,7 +254,7 @@ export function ManageSchedulesDialog({ open, onOpenChange }: { open: boolean; o
             width: '176px',
             render: (item) => (
                 <div className="min-w-0">
-                    <div className="truncate font-semibold">{item.owner.name ?? '-'}</div>
+                    <div className="truncate font-semibold">{labels.owner(item) ?? '-'}</div>
                     {labels.department(item) && <div className="text-muted-foreground truncate text-xs">{labels.department(item)}</div>}
                 </div>
             ),
@@ -344,7 +343,7 @@ export function ManageSchedulesDialog({ open, onOpenChange }: { open: boolean; o
                             rows={rows}
                             rowKey={(item) => item.id}
                             searchable={(item) =>
-                                `${item.owner.name ?? ''} ${labels.department(item) ?? ''} ${labels.report(item)} ${item.recipients.join(' ')}`
+                                `${nameSearch({ name: item.owner.name ?? '', name_th: item.owner.name_th })} ${item.owner.department ? nameSearch(item.owner.department) : ''} ${labels.report(item)} ${item.recipients.join(' ')}`
                             }
                             searchPlaceholder={t('rep_manage_search')}
                             search={{ value: query, onChange: setQuery }}

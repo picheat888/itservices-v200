@@ -213,6 +213,23 @@ class AccessResourceMembersReportTest extends TestCase
         $this->assertArrayNotHasKey('purpose', $sheet['list'][0]);
     }
 
+    public function test_members_are_named_and_ordered_in_the_readers_language(): void
+    {
+        Employee::where('code', 'EMP-B')->sole()->update(['first_name_th' => 'แก้ว', 'last_name_th' => 'ใส']);
+        Employee::where('code', 'EMP-C')->sole()->update(['first_name_th' => 'กานต์', 'last_name_th' => 'ดี']);
+        $url = '/api/reports/tabular/access.resource_members/rows?sort=employee&resource='.$this->pick('fs1');
+        $names = fn (string $lang) => array_column($this->actingAs($this->userWith())->getJson($url, ['X-Locale' => $lang])->assertOk()->json('data'), 'employee');
+
+        $this->assertSame(['EMP-B Test', 'EMP-C Test'], array_column($names('en'), 'name'));
+        $this->assertSame(['กานต์ ดี', 'แก้ว ใส'], array_column($names('th'), 'name_th'));
+
+        // The printed sheet orders by the Thai name it prints: กานต์ before แก้ว
+        $report = app(AccessResourceMembersReport::class);
+        $sheet = $report->sheet($report->resolveFilters(['resource' => $this->pick('fs1')]));
+        $this->assertSame(['กานต์ ดี', 'แก้ว ใส'], array_column($sheet['list'], 'name_th'));
+        $this->assertSame('กานต์ ดี', $sheet['owner']['name_th']);
+    }
+
     public function test_purpose_starts_hidden_but_stays_in_the_file(): void
     {
         $columns = collect($this->actingAs($this->userWith())->getJson('/api/reports/tabular/access.resource_members')->assertOk()->json('data.columns'))->keyBy('key');

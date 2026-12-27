@@ -67,7 +67,7 @@ class AssetEndpointsBehaviourTest extends TestCase
 
         $response = $this->getJson('/api/assets/linkable')->assertOk();
 
-        $this->assertSame(['id', 'asset_code', 'name', 'type', 'status', 'on_contract'], array_keys($response->json('data.0')));
+        $this->assertSame(['id', 'asset_code', 'name', 'name_th', 'type', 'status', 'on_contract'], array_keys($response->json('data.0')));
         $this->assertSame(['total', 'per_page', 'current_page', 'last_page'], array_keys($response->json('meta')));
     }
 

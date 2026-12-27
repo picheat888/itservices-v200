@@ -271,6 +271,24 @@ class AccessOverviewReportTest extends TestCase
         $this->assertCount(1, $data['care']['no_owner']);
     }
 
+    public function test_people_are_named_in_both_languages_and_the_file_prints_the_thai_name(): void
+    {
+        $leaver = Employee::where('code', 'EMP-C')->sole();
+        $leaver->update(['first_name_th' => 'ชูใจ', 'last_name_th' => 'ดี']);
+
+        $row = collect($this->rows())->firstWhere('id', $this->grants['m4']->id);
+        $this->assertSame(['name' => 'EMP-C Test', 'name_th' => 'ชูใจ ดี'], $row['employee']);
+
+        $report = app(AccessOverviewReport::class);
+        $data = $report->breakdown($this->userWith(), $report->resolveFilters([]));
+        $this->assertSame('ชูใจ ดี', $data['leavers']['people'][0]['name_th']);
+        $this->assertSame('ชูใจ ดี', $data['care']['owner_gone'][0]['owner']['name_th']);
+
+        $sections = $report->exportSections($this->userWith(), $report->resolveFilters([]));
+        $this->assertSame('ชูใจ ดี', $sections[2]['rows'][0][1]);
+        $this->assertSame('ชูใจ ดี (EMP-C)', $sections[3]['rows'][0][6]);
+    }
+
     public function test_the_file_carries_the_cards_as_sheets(): void
     {
         $report = app(AccessOverviewReport::class);

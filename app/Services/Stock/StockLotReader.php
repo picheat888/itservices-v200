@@ -36,7 +36,11 @@ class StockLotReader
     {
         $lot->loadMissing(['item.unit', 'warehouse', 'movement']);
         $entries = $lot->entries()
-            ->with('movement.request:id,reference,requester_name')
+            ->with([
+                'movement.user.employee:id,first_name_th,last_name_th',
+                'movement.request:id,reference,requester_name,user_id',
+                'movement.request.user.employee:id,first_name_th,last_name_th',
+            ])
             ->orderBy('occurred_at')
             ->orderBy('id')
             ->get();
@@ -146,7 +150,8 @@ class StockLotReader
      */
     public function trail(StockRequest $request): array
     {
-        $movements = StockMovement::where('stock_request_id', $request->id)
+        $movements = StockMovement::with('user.employee:id,first_name_th,last_name_th')
+            ->where('stock_request_id', $request->id)
             ->whereIn('type', ['issue', 'return'])
             ->orderBy('id')
             ->get();
@@ -167,6 +172,7 @@ class StockLotReader
                 'doc_no' => $first->doc_no,
                 'moved_at' => $first->moved_at?->toDateTimeString(),
                 'recorded_by' => $first->recorded_by,
+                'recorded_by_th' => $first->user?->name_th,
                 'lines' => $entriesOf($issues)->where('qty', '<', 0)->groupBy('stock_lot_id')
                     ->map(fn (Collection $group, $lotId): array => [
                         'warehouse' => $this->nameOf($group->first()->warehouse_id, $names),
@@ -185,6 +191,7 @@ class StockLotReader
                 'doc_no' => $rows->first()->doc_no,
                 'moved_at' => $rows->first()->moved_at?->toDateTimeString(),
                 'recorded_by' => $rows->first()->recorded_by,
+                'recorded_by_th' => $rows->first()->user?->name_th,
                 'lines' => $entriesOf($rows)->groupBy('stock_lot_id')
                     ->map(fn (Collection $group): array => [
                         'warehouse' => $this->nameOf($group->first()->warehouse_id, $names),
@@ -219,11 +226,15 @@ class StockLotReader
             return [];
         }
 
-        $query = StockRequest::whereKey($leftByRequest->keys()->all())
+        $query = StockRequest::with('user.employee')
+            ->whereKey($leftByRequest->keys()->all())
             ->orderByDesc('fulfilled_at')
             ->orderByDesc('id')
             ->limit(self::RETURNABLE_LIMIT);
-        SearchTerms::apply($query, $search, ['reference', 'requester_name']);
+        SearchTerms::apply($query, $search, [
+            'reference', 'requester_name',
+            SearchTerms::related('user', [SearchTerms::related('employee', SearchTerms::personName())]),
+        ]);
         $requests = $query->get();
 
         $lotIds = $requests->flatMap(fn (StockRequest $r): array => array_keys($figures[$r->id]))->unique()->values()->all();
@@ -234,6 +245,7 @@ class StockLotReader
             'id' => $r->id,
             'reference' => $r->reference,
             'requester_name' => $r->requester_name,
+            'requester_name_th' => $r->user?->name_th,
             'fulfilled_at' => $r->fulfilled_at?->toDateTimeString(),
             'left' => $leftByRequest->get($r->id),
             'lots' => collect($figures[$r->id])
@@ -319,6 +331,8 @@ class StockLotReader
             $count = $movement === null ? $counts->get((string) $entry->reference) : null;
             $type = $movement?->type ?? ($entry->qty >= 0 ? 'adjust_up' : 'adjust_down');
             $recordedBy = $movement !== null ? $movement->recorded_by : $count?->count?->committedBy?->name;
+            $recordedByTh = $movement !== null ? $movement->user?->name_th : $count?->count?->committedBy?->name_th;
+            $request = $movement?->request;
             $balance += $entry->qty;
 
             return [
@@ -327,9 +341,11 @@ class StockLotReader
                 'doc_no' => $movement?->doc_no ?? $entry->reference,
                 'type' => $type,
                 'reference' => $movement?->reference,
-                'request_reference' => $movement?->request?->reference,
-                'person' => $movement?->request?->requester_name ?? $recordedBy,
+                'request_reference' => $request?->reference,
+                'person' => $request?->requester_name ?? $recordedBy,
+                'person_th' => $request?->requester_name !== null ? $request->user?->name_th : $recordedByTh,
                 'recorded_by' => $recordedBy,
+                'recorded_by_th' => $recordedByTh,
                 'warehouse' => $this->nameOf($entry->warehouse_id, $names),
                 'from_warehouse' => $type === 'transfer' ? $this->nameOf($entry->from_warehouse_id, $names) : null,
                 'qty' => $entry->qty,
@@ -351,7 +367,7 @@ class StockLotReader
             return collect();
         }
 
-        return StockCountLine::with('count.committedBy')
+        return StockCountLine::with('count.committedBy.employee:id,first_name_th,last_name_th')
             ->where('stock_item_id', $lot->stock_item_id)
             ->whereHas('count', fn ($q) => $q->whereIn('reference', $references))
             ->get()

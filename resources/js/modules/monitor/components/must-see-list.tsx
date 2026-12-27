@@ -1,7 +1,7 @@
 // "เคสที่ต้องจัดการ": one page of overdue, near-due and waiting cases, with the page counter in the footer.
 import { cn } from '@/shared/lib/utils';
 import { Fragment, useState } from 'react';
-import { useMonitorT } from '../hooks/use-monitor-prefs';
+import { useMonitorDepartment, useMonitorT } from '../hooks/use-monitor-prefs';
 import { dotSlots, type DotLook, type PageEntry } from '../lib/monitor-rows';
 import { rowTimeWords, timeSizeClass, waitedWords } from '../lib/monitor-time';
 import type { MonitorRow } from '../types';
@@ -158,6 +158,7 @@ function PageDot({ page, look, slot, onPick }: { page: number; look: DotLook; sl
 
 function CaseRow({ row, now, isNew, motion, fill }: { row: MonitorRow; now: number; isNew: boolean; motion?: string; fill: boolean }) {
     const t = useMonitorT();
+    const departmentOf = useMonitorDepartment();
     const time = rowTimeWords(Date.parse(row.due_at), now, row.group === 'overdue', t);
     const timeInk =
         row.group === 'overdue' ? 'text-red-700 dark:text-red-400' : row.group === 'near' ? 'text-amber-800 dark:text-amber-400' : 'text-foreground';
@@ -196,7 +197,7 @@ function CaseRow({ row, now, isNew, motion, fill }: { row: MonitorRow; now: numb
                 </div>
                 <span className="text-muted-foreground block truncate text-[20px]">
                     {row.ticket_no}
-                    {row.department && <span className="ml-3">{row.department}</span>}
+                    {departmentOf(row) && <span className="ml-3">{departmentOf(row)}</span>}
                 </span>
             </div>
             <Who row={row} now={now} />

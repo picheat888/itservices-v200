@@ -42,7 +42,7 @@ import { rowDelay } from '@/shared/lib/row-in';
 import { searchLabel } from '@/shared/lib/search-words';
 import { seedRowCopy } from '@/shared/lib/seed-row';
 import { CARD_HEADING } from '@/shared/lib/surface';
-import { type TableSort } from '@/shared/lib/table-sort';
+import { sortByName, type TableSort } from '@/shared/lib/table-sort';
 import { cn, toRecordId } from '@/shared/lib/utils';
 import type { Asset, AssetStatus, AssetSummary, AssetTransferLog, AssetType } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -1022,7 +1022,7 @@ export default function AssetsPage() {
                                                 }}
                                                 options={[
                                                     { value: ALL, label: t('asset_all'), search: t('asset_all'), icon: <ToneDot tone="gray" /> },
-                                                    ...categories.map((c) => ({
+                                                    ...sortByName(categories, (c) => localName(c, lang), lang).map((c) => ({
                                                         value: c.name,
                                                         label: localName(c, lang),
                                                         search: `${c.name} ${c.name_th ?? ''}`,

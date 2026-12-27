@@ -300,6 +300,19 @@ class ContractApiTest extends TestCase
         $this->assertSame(['B-07'], array_column($this->getJson('/api/assets/linkable?search=B-07')->json('data'), 'asset_code'));
     }
 
+    public function test_the_link_picker_finds_an_asset_by_its_type_in_both_languages(): void
+    {
+        $monitor = Category::create(['name' => 'Monitor', 'name_th' => 'จอภาพ']);
+        $plain = Asset::factory()->create(['asset_code' => 'M-01', 'status' => 'ready', 'contract_id' => null, 'category_id' => $monitor->id, 'brand_id' => null, 'model_id' => null]);
+        Asset::factory()->create(['asset_code' => 'X-01', 'status' => 'ready', 'contract_id' => null]);
+        $this->actingAs($this->userWith(['contracts.edit']));
+
+        foreach (['จอภาพ', 'monitor'] as $word) {
+            $rows = $this->getJson('/api/assets/linkable?search='.urlencode($word))->assertOk()->json('data');
+            $this->assertSame([[$plain->id, 'Monitor', 'จอภาพ']], array_map(fn (array $r) => [$r['id'], $r['name'], $r['name_th']], $rows), $word);
+        }
+    }
+
     public function test_cancel_and_expire_refusals_are_codes_the_dialog_words(): void
     {
         $this->actingAs($this->super());

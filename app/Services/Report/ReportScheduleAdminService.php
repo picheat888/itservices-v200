@@ -35,7 +35,7 @@ class ReportScheduleAdminService
     }
 
     /** The owner and their department, as the list shows them. */
-    private const OWNER = ['user:id,name,employee_id', 'user.employee:id,department_id', 'user.employee.department:id,name,name_th'];
+    private const OWNER = ['user:id,name,employee_id', 'user.employee:id,department_id,first_name_th,last_name_th', 'user.employee.department:id,name,name_th'];
 
     /**
      * Sets `recipient_accounts` on each schedule: its recipients (lower-cased) that belong to an account.

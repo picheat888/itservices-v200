@@ -187,6 +187,16 @@ class SoftwareLicenseReportTest extends TestCase
         $this->assertSame('approved', $data['requests'][2]['status']);
     }
 
+    public function test_leavers_are_named_in_both_languages_and_the_file_prints_the_thai_name(): void
+    {
+        Employee::where('code', 'EMP-003')->sole()->update(['first_name_th' => 'มานี', 'last_name_th' => 'ดี']);
+
+        $this->assertSame('มานี ดี', $this->rows()[0]['employee']['name_th']);
+        $report = app(SoftwareLicenseReport::class);
+        $this->assertSame('มานี ดี', $report->breakdown($this->userWith(), $report->resolveFilters([]))['leavers'][0]['name_th']);
+        $this->assertSame('มานี ดี', $report->exportSections($this->userWith(), $report->resolveFilters([]))[1]['rows'][0][1]);
+    }
+
     public function test_the_file_carries_software_leavers_and_requests_as_sheets(): void
     {
         $report = app(SoftwareLicenseReport::class);

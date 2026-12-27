@@ -11,6 +11,7 @@ const row = (group: MonitorRow['group'], due: string, clock: MonitorRow['clock']
     subject: 'Case',
     priority: 'high',
     department: null,
+    department_th: null,
     requester: null,
     group,
     clock,

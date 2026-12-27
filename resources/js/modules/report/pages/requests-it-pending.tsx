@@ -15,6 +15,7 @@ import { TicketStatusBadge } from '../components/ticket-badges';
 import { useCanOpen } from '../hooks/use-can-open';
 
 type Row = Record<string, unknown> & { _links?: Record<string, string> };
+type LocalLabel = { name?: string; name_th?: string | null } | null;
 
 /** Columns drawn inside the type, requester and ticket cells — kept in the rows and the files. */
 const INNER = ['origin', 'requester_code', 'department', 'ticket_status'];
@@ -35,8 +36,9 @@ function TypeCell({ row }: { row: Row }) {
 /** The requester's name, with their employee code and department under it. */
 function RequesterCell({ row }: { row: Row }) {
     const lang = useUiStore((s) => s.lang);
-    const name = str(row.requester);
-    const department = row.department as { name?: string; name_th?: string | null } | null;
+    const requester = row.requester as LocalLabel;
+    const name = localPair(requester?.name, requester?.name_th, lang);
+    const department = row.department as LocalLabel;
     const sub = [str(row.requester_code), department ? localPair(department.name, department.name_th, lang) || null : null].filter((s): s is string =>
         Boolean(s),
     );

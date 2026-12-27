@@ -3,7 +3,7 @@
     $types = ['email_group' => 'Email Group', 'file_share' => 'File Share', 'social_platform' => 'Social / Internet'];
     $address = ['email_group' => 'อีเมล', 'file_share' => 'Path', 'social_platform' => 'บัญชี'];
     $levels = ['Read' => 'Read', 'Write' => 'Read/Write', 'member' => 'สมาชิก'];
-    $dept = fn ($d) => $d ? (($d['name_th'] ?? null) ?: $d['name']) : '—';
+    $name = fn ($l) => $l ? (($l['name_th'] ?? null) ?: $l['name']) : '—';
     $isFile = $sheet['type'] === 'file_share';
     $ownable = in_array($sheet['type'], ['email_group', 'file_share'], true);
     // Sign-off: the owner (where the resource has one), the reviewer and IT
@@ -62,12 +62,12 @@
     <table class="facts">
         <tr><td class="k">Resource</td><td><b>{{ $sheet['name'] }}</b> ({{ $types[$sheet['type']] }})</td></tr>
         <tr><td class="k">{{ $address[$sheet['type']] }}</td><td>{{ $sheet['detail'] ?? '—' }}</td></tr>
-        <tr><td class="k">แผนก</td><td>{{ $ownable ? $dept($sheet['department']) : 'ไม่ผูกแผนก' }}</td></tr>
+        <tr><td class="k">แผนก</td><td>{{ $ownable ? $name($sheet['department']) : 'ไม่ผูกแผนก' }}</td></tr>
         <tr><td class="k">เจ้าของ</td><td>
             @if (! $ownable)
                 — (ไม่มีเจ้าของในทะเบียนนี้ IT เป็นผู้ทบทวน)
             @elseif ($sheet['owner'])
-                <b>{{ $sheet['owner']['name'] }}</b> ({{ $sheet['owner']['code'] }}), {{ $dept($sheet['owner']['department']) }}{{ $sheet['owner_issue'] === 'gone' ? ', ลาออกแล้ว' : '' }}
+                <b>{{ $name($sheet['owner']) }}</b> ({{ $sheet['owner']['code'] }}), {{ $name($sheet['owner']['department']) }}{{ $sheet['owner_issue'] === 'gone' ? ', ลาออกแล้ว' : '' }}
             @else
                 ยังไม่มี
             @endif
@@ -84,8 +84,8 @@
         @forelse ($sheet['list'] as $i => $m)
             <tr class="{{ $m['kind'] === 'gone' ? 'gone' : '' }}">
                 <td class="r">{{ $i + 1 }}</td>
-                <td><b>{{ $m['name'] }}</b> <span class="muted">{{ $m['code'] }}</span></td>
-                <td>{{ $dept($m['department']) }}</td>
+                <td><b>{{ $name($m) }}</b> <span class="muted">{{ $m['code'] }}</span></td>
+                <td>{{ $name($m['department']) }}</td>
                 @if ($isFile)<td>{{ $levels[$m['level']] ?? $m['level'] }}</td>@endif
                 <td>{{ \App\Support\DateDisplay::date($m['granted_at'], $dateConfig) }}</td>
                 <td>{{ $m['kind'] === 'gone' ? 'ลาออก'.($m['last_day'] ? ' '.\App\Support\DateDisplay::date($m['last_day'], $dateConfig) : '') : ($m['kind'] === 'cross' ? 'ข้ามแผนก' : '') }}</td>

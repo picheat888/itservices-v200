@@ -26,6 +26,7 @@ class ManagedReportScheduleResource extends ReportScheduleResource
             'owner' => [
                 'id' => $this->user_id,
                 'name' => $this->user?->name,
+                'name_th' => $this->user?->name_th,
                 'department' => $department ? ['name' => $department->name, 'name_th' => $department->name_th] : null,
             ],
             'recipient_list' => array_map(

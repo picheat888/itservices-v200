@@ -71,7 +71,7 @@ class ReportScheduleAdminTest extends TestCase
     public function test_the_admin_sees_everyones_schedules_with_owner_and_which_recipients_have_an_account(): void
     {
         $department = Department::create(['code' => 'D-AC', 'name' => 'Accounting', 'name_th' => 'ฝ่ายบัญชี']);
-        $employee = Employee::create(['code' => 'EMP-1', 'first_name' => 'Wanna', 'last_name' => 'Sri', 'department_id' => $department->id]);
+        $employee = Employee::create(['code' => 'EMP-1', 'first_name' => 'Wanna', 'last_name' => 'Sri', 'first_name_th' => 'วรรณา', 'last_name_th' => 'ศรี', 'department_id' => $department->id]);
         $owner = $this->userWith([...$this->reportRights('assets')], ['name' => 'Wanna Sri', 'employee_id' => $employee->id]);
         $this->userWith([], ['email' => 'Finance@Inaba.test']);
         $this->schedule($owner, ['finance@inaba.test', 'auditor@partner.co.th']);
@@ -81,6 +81,7 @@ class ReportScheduleAdminTest extends TestCase
 
         $this->assertCount(2, $data);
         $row = collect($data)->firstWhere('owner.name', 'Wanna Sri');
+        $this->assertSame('วรรณา ศรี', $row['owner']['name_th']);
         $this->assertSame(['name' => 'Accounting', 'name_th' => 'ฝ่ายบัญชี'], $row['owner']['department']);
         $this->assertSame([
             ['email' => 'finance@inaba.test', 'has_account' => true],
@@ -92,7 +93,7 @@ class ReportScheduleAdminTest extends TestCase
     public function test_an_edit_answers_with_the_same_owner_and_account_details_as_the_list(): void
     {
         $department = Department::create(['code' => 'D-AC', 'name' => 'Accounting', 'name_th' => 'ฝ่ายบัญชี']);
-        $employee = Employee::create(['code' => 'EMP-1', 'first_name' => 'Wanna', 'last_name' => 'Sri', 'department_id' => $department->id]);
+        $employee = Employee::create(['code' => 'EMP-1', 'first_name' => 'Wanna', 'last_name' => 'Sri', 'first_name_th' => 'วรรณา', 'last_name_th' => 'ศรี', 'department_id' => $department->id]);
         $owner = $this->userWith([...$this->reportRights('assets')], ['name' => 'Wanna Sri', 'employee_id' => $employee->id]);
         $this->userWith([], ['email' => 'Finance@Inaba.test']);
         $schedule = $this->schedule($owner, ['finance@inaba.test', 'auditor@partner.co.th', 'extra@partner.co.th']);
@@ -103,6 +104,7 @@ class ReportScheduleAdminTest extends TestCase
             $this->deleteJson("/api/reports/schedules/{$schedule->id}/recipients?email=extra@partner.co.th"),
         ] as $response) {
             $response->assertOk()
+                ->assertJsonPath('data.owner.name_th', 'วรรณา ศรี')
                 ->assertJsonPath('data.owner.department', ['name' => 'Accounting', 'name_th' => 'ฝ่ายบัญชี'])
                 ->assertJsonPath('data.recipient_list.0', ['email' => 'finance@inaba.test', 'has_account' => true])
                 ->assertJsonPath('data.recipient_list.1', ['email' => 'auditor@partner.co.th', 'has_account' => false]);

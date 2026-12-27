@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { nextSort, parseSort, sortParam, sortRows, type TableSort } from '../../resources/js/shared/lib/table-sort.ts';
+import { nextSort, parseSort, sortByName, sortParam, sortRows, type TableSort } from '../../resources/js/shared/lib/table-sort.ts';
 
 const byName: TableSort = { key: 'name', dir: 'asc' };
 
@@ -81,4 +81,43 @@ test('the account language arriving after the page mounted is the one a list sor
         readFileSync(join(js, 'shared/hooks/use-sort-lang.ts'), 'utf8'),
         /if \(applied !== seen\) \{\s*setSeen\(applied\);\s*setLang\(useUiStore\.getState\(\)\.lang\);/,
     );
+});
+
+test('category and vendor dropdowns in Stock, Assets and Contracts follow the names on screen', () => {
+    const categories = [
+        { name: 'Accessories', name_th: 'อุปกรณ์เสริม' },
+        { name: 'Cables', name_th: 'สายสัญญาณ' },
+        { name: 'Monitors', name_th: 'จอภาพ' },
+    ];
+    const thai = sortByName(categories, (c) => c.name_th, 'th').map((c) => c.name_th);
+    assert.deepEqual(thai, ['จอภาพ', 'สายสัญญาณ', 'อุปกรณ์เสริม']);
+    const stock = join(import.meta.dirname, '../../resources/js/modules/stock');
+    const asset = join(import.meta.dirname, '../../resources/js/modules/asset');
+    assert.match(readFileSync(join(stock, 'components/stock-item-modal.tsx'), 'utf8'), /options=\{sortByName\(categories, nameOf, lang\)/);
+    assert.match(readFileSync(join(asset, 'pages/index.tsx'), 'utf8'), /\.\.\.sortByName\(categories,/);
+    const assetForm = readFileSync(join(asset, 'components/asset-form-drawer.tsx'), 'utf8');
+    const contractForm = readFileSync(join(stock, '../contract/components/contract-form-drawer.tsx'), 'utf8');
+    assert.match(contractForm, /sortByName\(vendors as Vendor\[\], /);
+    const movement = readFileSync(join(stock, 'components/movement-drawer.tsx'), 'utf8');
+    assert.match(
+        movement,
+        /sortByName\(vendors, nameOf, lang\)\.map\(\(v\) => \(\{ value: v\.name, label: nameOf\(v\), search: nameSearch\(v\) \}\)\)/,
+    );
+    for (const list of ['categories', 'vendors']) assert.match(assetForm, new RegExp(`sortByName\\(${list}, `), list);
+    assert.match(readFileSync(join(stock, 'pages/index.tsx'), 'utf8'), /sortByName\(categoriesQuery\.data/);
+    assert.match(
+        readFileSync(join(stock, 'components/count/count-open-dialog.tsx'), 'utf8'),
+        /sortByName\(\[\.\.\.catTh\.keys\(\)\], categoryLabel, lang\)/,
+    );
+});
+
+test('people and departments with two names show the one in the screen language', () => {
+    const modules = join(import.meta.dirname, '../../resources/js/modules');
+    const read = (file: string) => readFileSync(join(modules, file), 'utf8');
+    for (const file of ['access-overview-cards', 'access-members-cards', 'software-license-cards', 'manage-schedules-dialog']) {
+        assert.doesNotMatch(read(`report/components/${file}.tsx`), /\{(p|m)\.name\}|owner\.name[)}]|requester\.name,/, file);
+    }
+    assert.match(read('report/components/access-members-cards.tsx'), /sortByName\(sheet\.list, /);
+    assert.match(read('stock/components/return-request-fields.tsx'), /localPair\(r\.requester_name, r\.requester_name_th, lang\)/);
+    for (const file of ['must-see-list', 'new-case-popup']) assert.doesNotMatch(read(`monitor/components/${file}.tsx`), /row\.department\b/, file);
 });

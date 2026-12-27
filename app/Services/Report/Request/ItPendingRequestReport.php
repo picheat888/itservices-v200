@@ -81,7 +81,9 @@ class ItPendingRequestReport extends TabularReport
     private function waitingQuery(array $filters): Builder
     {
         return $this->scoped(ServiceRequest::query()->where('status', 'approved'), $filters)
-            ->when($filters['search'] ?? null, fn (Builder $q, string $search) => SearchTerms::apply($q, $search, ['reference', 'title', 'requester_name']));
+            ->when($filters['search'] ?? null, fn (Builder $q, string $search) => SearchTerms::apply($q, $search, [
+                'reference', 'title', 'requester_name', SearchTerms::related('employee', SearchTerms::personName()),
+            ]));
     }
 
     /**
@@ -105,7 +107,7 @@ class ItPendingRequestReport extends TabularReport
     public function query(User $viewer, array $filters): Builder
     {
         return $this->waitingQuery($filters)
-            ->with(['ticket:id,ticket_no,status,assignee_id', 'ticket.assignee:id,name', 'employee:id,code,department_id', 'employee.department'])
+            ->with(['ticket:id,ticket_no,status,assignee_id', 'ticket.assignee:id,name', 'employee:id,code,department_id,first_name,last_name,first_name_th,last_name_th', 'employee.department'])
             ->orderBy('approved_at')
             ->orderBy('id');
     }
@@ -130,7 +132,7 @@ class ItPendingRequestReport extends TabularReport
             ReportColumn::enum('origin', 'ที่มา', fn (ServiceRequest $r) => $r->origin, self::ORIGIN_KEYS, self::ORIGIN_TH)
                 ->labelKey('rep_c_rqi_origin')->hiddenByDefault(),
             ReportColumn::text('title', 'เรื่อง', fn (ServiceRequest $r) => $r->title)->hiddenByDefault(),
-            ReportColumn::text('requester', 'ผู้ขอ', fn (ServiceRequest $r) => $r->requester_name),
+            ReportColumn::localized('requester', 'ผู้ขอ', fn (ServiceRequest $r) => ['name' => $r->requester_name, 'name_th' => $r->employee?->name_th]),
             // Drawn under the requester's name on the page.
             ReportColumn::text('requester_code', 'รหัสพนักงานผู้ขอ', fn (ServiceRequest $r) => $r->employee?->code)->labelKey('rep_c_rqi_requester_code')->hiddenByDefault(),
             ReportColumn::localized('department', 'แผนก', fn (ServiceRequest $r) => $this->department($r))->hiddenByDefault()->withCode('รหัสแผนก', 'รหัสแผนก ใช้เชื่อมกับตารางแผนก (ชื่อเปลี่ยนได้ รหัสไม่เปลี่ยน)'),

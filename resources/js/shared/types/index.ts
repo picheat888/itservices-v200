@@ -239,6 +239,8 @@ export interface ContractLinkableAsset {
     id: number;
     asset_code: string;
     name: string;
+    /** Only when the name is the asset's type: a brand and model have one name. */
+    name_th: string | null;
     type: string;
     status: string;
     /** Already linked to the contract being edited. */
@@ -835,7 +837,7 @@ export interface StockItem {
     /** Per-warehouse balances — only present on the single-item (show) response. */
     balances?: StockBalance[];
     /** Draft stock counts holding the item: no movement on that warehouse (every one when null) until it closes. */
-    counting?: { reference: string; warehouse: string | null }[];
+    counting?: { id: number; reference: string; warehouse: string | null }[];
 }
 
 export type StockMovementType = 'receive' | 'issue' | 'return' | 'transfer' | 'adjust_up' | 'adjust_down';
@@ -881,6 +883,7 @@ export interface StockItemHistory {
         lots: { lot_no: string | null; qty: number }[];
         request_reference: string | null;
         requester: string | null;
+        requester_th: string | null;
     }[];
     lots: {
         unit_cost: number;
@@ -1048,7 +1051,9 @@ export interface LotDetail {
         reference: string | null;
         request_reference: string | null;
         person: string | null;
+        person_th: string | null;
         recorded_by: string | null;
+        recorded_by_th: string | null;
         warehouse: string;
         from_warehouse: string | null;
         qty: number;
@@ -1092,6 +1097,7 @@ export interface RequestTrail {
         doc_no: string | null;
         moved_at: string | null;
         recorded_by: string | null;
+        recorded_by_th: string | null;
         lines: {
             warehouse: string;
             lot_id: number;
@@ -1106,6 +1112,7 @@ export interface RequestTrail {
         doc_no: string | null;
         moved_at: string | null;
         recorded_by: string | null;
+        recorded_by_th: string | null;
         lines: { warehouse: string; lot_no: string | null; qty: number }[];
     }[];
     returnable: number;
@@ -1116,6 +1123,7 @@ export interface ReturnableRequest {
     id: number;
     reference: string | null;
     requester_name: string;
+    requester_name_th: string | null;
     fulfilled_at: string | null;
     left: number;
     lots: { lot_id: number; lot_no: string | null; warehouse: string; issued: number; returned: number; left: number }[];

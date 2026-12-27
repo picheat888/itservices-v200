@@ -212,13 +212,14 @@ class SoftwareLicenseReport extends TabularReport
         }
 
         // Leavers' seats first: they are the ones to take back.
-        return $query
+        $leaversFirst = $query
             ->orderByRaw(
                 "CASE WHEN employees.status = 'resigned' AND (employees.last_day IS NULL OR employees.last_day < ?) THEN 0 ELSE 1 END",
                 [today()->toDateString()],
             )
-            ->orderBy('access_memberships.resource_id')
-            ->orderBy('employees.first_name')->orderBy('employees.last_name');
+            ->orderBy('access_memberships.resource_id');
+
+        return AccessFacts::orderByHolder($leaversFirst);
     }
 
     /** @return array<string, string> */
@@ -247,7 +248,7 @@ class SoftwareLicenseReport extends TabularReport
             ReportColumn::text('publisher', 'ผู้ผลิต', fn (AccessMembership $m) => AccessFacts::detail($m->resource))->hiddenByDefault(),
             ReportColumn::enum('license_type', 'ประเภท License', fn (AccessMembership $m) => $m->resource?->getAttribute('license_type'), self::LICENSE_KEYS, self::LICENSE_TH)
                 ->hiddenByDefault(),
-            ReportColumn::text('employee', 'พนักงาน', fn (AccessMembership $m) => $m->employee?->name)
+            ReportColumn::localized('employee', 'พนักงาน', fn (AccessMembership $m) => AccessFacts::holder($m))
                 ->labelKey('rep_c_ac_employee')->linkTo('/employees', fn (AccessMembership $m) => $m->employee_id),
             ReportColumn::text('employee_code', 'รหัสพนักงาน', fn (AccessMembership $m) => $m->employee?->code)->hiddenByDefault(),
             ReportColumn::localized('department', 'แผนก', fn (AccessMembership $m) => AccessFacts::department($m->employee))->withCode('รหัสแผนก', 'รหัสแผนก ใช้เชื่อมกับตารางแผนก (ชื่อเปลี่ยนได้ รหัสไม่เปลี่ยน)'),
@@ -401,6 +402,7 @@ class SoftwareLicenseReport extends TabularReport
                 'software' => ['id' => (int) $r->software_id, 'code' => $r->software?->code, 'name' => $r->software?->name],
                 'requester' => [
                     'name' => $r->employee?->name ?? $r->requester_name,
+                    'name_th' => $r->employee?->name_th,
                     'code' => $r->employee?->code,
                     'department' => $r->employee ? AccessFacts::department($r->employee) : ($r->department_name ? ['name' => $r->department_name, 'name_th' => null] : null),
                 ],
@@ -431,7 +433,7 @@ class SoftwareLicenseReport extends TabularReport
     {
         $b = $this->breakdown($viewer, $filters);
         $usageTh = ['full' => 'เต็ม', 'available' => 'ยังเหลือ', 'unlimited' => 'ไม่จำกัด', 'over' => 'ใช้เกิน'];
-        $dept = fn (?array $d) => $d === null ? null : (($d['name_th'] ?? null) ?: $d['name']);
+        $name = fn (?array $l) => $l === null ? null : (($l['name_th'] ?? null) ?: $l['name']);
 
         return [
             [
@@ -446,14 +448,14 @@ class SoftwareLicenseReport extends TabularReport
                 'title' => 'เรียกคืนได้จากผู้ลาออก',
                 'headings' => ['รหัสพนักงาน', 'ชื่อ', 'แผนก', 'วันสุดท้าย', 'ลาออกมาแล้ว (วัน)', 'ซอฟต์แวร์ที่ยังถือ'],
                 'rows' => array_map(fn (array $p) => [
-                    $p['code'], $p['name'], $dept($p['department']), CellDate::date($p['last_day']), $p['days'], implode(', ', array_column($p['grants'], 'name')),
+                    $p['code'], $name($p), $name($p['department']), CellDate::date($p['last_day']), $p['days'], implode(', ', array_column($p['grants'], 'name')),
                 ], $b['leavers']),
             ],
             [
                 'title' => 'คำขอที่รอ License',
                 'headings' => ['เลขที่คำขอ', 'ซอฟต์แวร์', 'ผู้ขอ', 'แผนก', 'สถานะ', 'ขอเมื่อ', 'รอมาแล้ว (วัน)', 'License ที่เหลือ'],
                 'rows' => array_map(fn (array $r) => [
-                    $r['reference'], $r['software']['name'], $r['requester']['name'], $dept($r['requester']['department']),
+                    $r['reference'], $r['software']['name'], $name($r['requester']), $name($r['requester']['department']),
                     $r['status'] === 'approved' ? 'อนุมัติแล้ว รอติดตั้ง' : 'รออนุมัติ', CellDate::dateTime($r['created_at']), $r['days'], $r['seats_left'],
                 ], $b['requests']),
             ],

@@ -5,6 +5,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Employee\Employee;
 use App\Models\Permission\Role;
 use App\Models\Permission\RolePermission;
 use App\Models\Stock\StockItem;
@@ -329,6 +330,41 @@ class StockLotReadTest extends TestCase
             ->assertJsonPath('data.returnable', 4);
     }
 
+    public function test_the_lot_page_the_trail_and_the_item_history_name_people_in_thai_too(): void
+    {
+        $person = fn (string $code, string $first, string $firstTh): int => Employee::create(['code' => $code, 'first_name' => $first, 'last_name' => 'Dee', 'first_name_th' => $firstTh, 'last_name_th' => 'ดี', 'status' => 'active'])->id;
+        $this->super->update(['employee_id' => $person('EMP-K', 'Keeper', 'กานต์')]);
+        $this->actingAs($this->super->fresh());
+        $item = $this->item();
+        $lot = $this->receive($item, 'A', '2026-09-30 09:10:00', ['qty' => 9]);
+        $wanida = User::factory()->create(['employee_id' => $person('EMP-W', 'Wanida', 'วนิดา')]);
+        $request = $this->fulfilled($item, 3, ['from_warehouse' => 'A'], $wanida, 'Wanida Dee');
+        $this->returnLots($item, $request, [['lot_id' => $lot->id, 'qty' => 1]]);
+
+        $entries = $this->getJson("/api/stock-lots/{$lot->lot_no}")->assertOk()->json('data.entries');
+        $this->assertSame(['กานต์ ดี', 'วนิดา ดี', 'วนิดา ดี'], array_column($entries, 'person_th'));
+        $this->assertSame(['กานต์ ดี', 'กานต์ ดี', 'กานต์ ดี'], array_column($entries, 'recorded_by_th'));
+
+        $this->getJson("/api/stock-requests/{$request->id}/trail")->assertOk()
+            ->assertJsonPath('data.issue.recorded_by_th', 'กานต์ ดี')
+            ->assertJsonPath('data.returns.0.recorded_by_th', 'กานต์ ดี');
+        $movements = $this->getJson("/api/stock-items/{$item->id}/history")->assertOk()->json('data.movements');
+        $this->assertSame(['วนิดา ดี'], array_values(array_unique(array_filter(array_column($movements, 'requester_th')))));
+    }
+
+    public function test_a_requester_without_a_thai_name_is_not_given_the_issuers(): void
+    {
+        $keeper = Employee::create(['code' => 'EMP-K', 'first_name' => 'Keeper', 'last_name' => 'Dee', 'first_name_th' => 'กานต์', 'last_name_th' => 'ดี', 'status' => 'active']);
+        $this->super->update(['employee_id' => $keeper->id]);
+        $this->actingAs($this->super->fresh());
+        $item = $this->item();
+        $lot = $this->receive($item, 'A', '2026-09-30 09:10:00', ['qty' => 9]);
+        $this->fulfilled($item, 3, ['from_warehouse' => 'A'], User::factory()->create(), 'John Doe');
+
+        $issue = $this->getJson("/api/stock-lots/{$lot->lot_no}")->assertOk()->json('data.entries.1');
+        $this->assertSame(['John Doe', null, 'กานต์ ดี'], [$issue['person'], $issue['person_th'], $issue['recorded_by_th']]);
+    }
+
     public function test_request_trail_of_an_unfulfilled_request_has_no_issue(): void
     {
         $item = $this->item();
@@ -397,6 +433,22 @@ class StockLotReadTest extends TestCase
         // Newest fulfilled first
         $all = $this->getJson("/api/stock-requests/returnable?stock_item_id={$item->id}")->assertOk()->json('data');
         $this->assertSame([$wanida->id, $anan->id], array_column($all, 'id'));
+    }
+
+    public function test_returnable_names_and_finds_the_requester_in_both_languages(): void
+    {
+        $item = $this->item();
+        $this->receive($item, 'A', '2026-09-30 09:10:00', ['qty' => 20]);
+        $employee = Employee::create(['code' => 'EMP-W', 'first_name' => 'Wanida', 'last_name' => 'Sri', 'first_name_th' => 'วนิดา', 'last_name_th' => 'ศรี', 'status' => 'active']);
+        $wanida = $this->fulfilled($item, 1, ['from_warehouse' => 'A'], User::factory()->create(['employee_id' => $employee->id]), 'Wanida Sri');
+        $this->fulfilled($item, 1, ['from_warehouse' => 'A'], name: 'Anan P');
+
+        foreach (['วนิดา', 'wanida'] as $word) {
+            $rows = $this->getJson("/api/stock-requests/returnable?stock_item_id={$item->id}&search=".urlencode($word))->assertOk()->json('data');
+            $this->assertSame([[$wanida->id, 'Wanida Sri', 'วนิดา ศรี']], array_map(fn (array $r) => [$r['id'], $r['requester_name'], $r['requester_name_th']], $rows), $word);
+        }
+        $all = $this->getJson("/api/stock-requests/returnable?stock_item_id={$item->id}")->assertOk()->json('data');
+        $this->assertSame([null, 'วนิดา ศรี'], array_column($all, 'requester_name_th'));
     }
 
     public function test_returnable_filters_by_request_id(): void

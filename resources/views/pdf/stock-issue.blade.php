@@ -88,7 +88,7 @@
                 <tr>
                     <td class="c"><span class="box"></span></td>
                     <td>{{ $lot['warehouse'] }}</td>
-                    <td><b>{{ $lot['lot_no'] }}</b>@if ($lot['emptied']) <span class="muted">หยิบหมด Lot</span>@endif</td>
+                    <td><b>{{ $lot['lot_no'] }}</b></td>
                     <td>{{ $lot['received'] }}</td>
                     <td class="r"><b>{{ $number($lot['qty']) }}</b></td>
                 </tr>

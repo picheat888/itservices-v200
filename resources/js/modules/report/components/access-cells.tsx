@@ -25,7 +25,8 @@ function None() {
 export function EmployeeCell({ row }: { row: AccessRow }) {
     const canOpen = useCanOpen();
     const href = row._links?.employee;
-    const name = str(row.employee);
+    const lang = useUiStore((s) => s.lang);
+    const name = isLabel(row.employee) ? localPair(row.employee.name, row.employee.name_th, lang) : null;
     if (!name) return <None />;
     return (
         <div className="min-w-0">

@@ -23,6 +23,7 @@ import { localName } from '@/shared/lib/local-name';
 import { toMoneyText } from '@/shared/lib/money';
 import { reasonWords } from '@/shared/lib/reason-words';
 import { searchLabel } from '@/shared/lib/search-words';
+import { sortByName } from '@/shared/lib/table-sort';
 import { cn, focusFirstError } from '@/shared/lib/utils';
 import { type AssetStatus, type BillingCycle, type Contract, type ContractAttachment, type ContractType, type Vendor } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -201,7 +202,7 @@ export function ContractFormDrawer({
 
     const vendorOptions = useMemo(() => {
         // Value is the vendor id; only the label follows the language
-        return (vendors as Vendor[]).map((v) => ({
+        return sortByName(vendors as Vendor[], (v) => localName(v, lang), lang).map((v) => ({
             value: String(v.id),
             label: localName(v, lang),
             search: `${v.name} ${v.name_th ?? ''}`,
@@ -866,7 +867,7 @@ export function ContractFormDrawer({
                                                                             {checked && <Check className="h-3 w-3" />}
                                                                         </span>
                                                                         <span className="text-xs">{a.asset_code}</span>
-                                                                        <span className="min-w-0 flex-1 truncate text-sm">{a.name}</span>
+                                                                        <span className="min-w-0 flex-1 truncate text-sm">{localName(a, lang)}</span>
                                                                         {locked && (
                                                                             <span className="text-muted-foreground shrink-0 text-xs">
                                                                                 {t('contract_link_asset_on_contract')}

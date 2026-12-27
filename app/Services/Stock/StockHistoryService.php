@@ -36,7 +36,8 @@ class StockHistoryService
             'unit',
             'balances.warehouse',
             'movements.user.employee:id,first_name_th,last_name_th',
-            'movements.request:id,reference,requester_name',
+            'movements.request:id,reference,requester_name,user_id',
+            'movements.request.user.employee:id,first_name_th,last_name_th',
             'movements.lotEntries' => fn ($q) => $q->orderBy('id'),
             'movements.lotEntries.lot:id,lot_no',
             'lots' => fn ($q) => $q->latest('received_at'),
@@ -91,6 +92,7 @@ class StockHistoryService
                 ])->values(),
                 'request_reference' => $m->request?->reference,
                 'requester' => $m->request?->requester_name,
+                'requester_th' => $m->request?->user?->name_th,
             ])->values(),
             'lots' => $stockItem->lots->map(fn ($l) => [
                 'unit_cost' => $l->unit_cost,

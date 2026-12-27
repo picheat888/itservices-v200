@@ -7,11 +7,13 @@ import { SearchableSelect, type SearchOption } from '@/shared/components/searcha
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { localPair, nameSearch } from '@/shared/lib/local-name';
 import { digitsOnly } from '@/shared/lib/number';
 import { TABLE_HEAD } from '@/shared/lib/surface';
 import { cn, focusField } from '@/shared/lib/utils';
 import type { ReturnableRequest } from '@/shared/types';
 import { Input } from '@/shared/ui/input';
+import { useUiStore } from '@/stores/ui';
 import { Check } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useReturnableRequests } from '../hooks/use-stock';
@@ -98,6 +100,7 @@ function RequestPicker({
     note?: string;
 }) {
     const t = useT();
+    const lang = useUiStore((s) => s.lang);
     const fmt = useDateFormat();
     const fmtN = useNumberFormat();
     const [query, setQuery] = useState('');
@@ -106,10 +109,10 @@ function RequestPicker({
 
     const toOption = (r: ReturnableRequest): SearchOption => ({
         value: String(r.id),
-        label: [r.reference ?? `#${r.id}`, r.requester_name].join(' '),
+        label: [r.reference ?? `#${r.id}`, localPair(r.requester_name, r.requester_name_th, lang)].join(' '),
         hint: r.fulfilled_at ? fmt.date(r.fulfilled_at) : undefined,
         sub: t('stock_return_option_left').replace('{n}', fmtN(r.left)),
-        search: `${r.reference ?? ''} ${r.requester_name}`,
+        search: `${r.reference ?? ''} ${nameSearch({ name: r.requester_name, name_th: r.requester_name_th })}`,
     });
     const requests = list.data ?? [];
     // Nothing of this item can come back at all

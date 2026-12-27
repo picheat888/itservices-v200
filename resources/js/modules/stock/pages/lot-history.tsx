@@ -6,6 +6,7 @@ import { LoadFailedPanel } from '@/shared/components/load-failed';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
+import { useLocalPair } from '@/shared/hooks/use-local-name';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { httpStatus } from '@/shared/lib/http-errors';
 import { TABLE_HEAD } from '@/shared/lib/surface';
@@ -157,6 +158,7 @@ function reasonText(reason: string, t: Translate): string {
 }
 
 function EntryTable({ entries, t }: { entries: Entry[]; t: Translate }) {
+    const pairOf = useLocalPair();
     const fmtN = useNumberFormat();
     const { date, time } = useDateFormat();
     const signed = (n: number) => (n > 0 ? `+${fmtN(n)}` : n < 0 ? `−${fmtN(Math.abs(n))}` : '0');
@@ -216,10 +218,13 @@ function EntryTable({ entries, t }: { entries: Entry[]; t: Translate }) {
                                 {e.request_reference ?? '—'}
                             </td>
                             <td className="px-3 py-2">
-                                {e.person ?? e.recorded_by ?? '—'}
-                                {e.recorded_by && e.person && (
+                                {pairOf(e.person, e.person_th) ?? '—'}
+                                {e.request_reference && e.recorded_by && (
                                     <div className="text-muted-foreground text-xs">
-                                        {t(e.type === 'return' ? 'stock_lot_returned_by' : 'stock_lot_issued_by').replace('{name}', e.recorded_by)}
+                                        {t(e.type === 'return' ? 'stock_lot_returned_by' : 'stock_lot_issued_by').replace(
+                                            '{name}',
+                                            pairOf(e.recorded_by, e.recorded_by_th) ?? '',
+                                        )}
                                     </div>
                                 )}
                             </td>

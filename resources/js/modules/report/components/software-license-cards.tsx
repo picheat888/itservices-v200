@@ -345,10 +345,10 @@ function LeaversCard({
                                             to={`/employees?view=${p.employee_id}`}
                                             className="text-brand focus-visible:ring-brand rounded-sm font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none"
                                         >
-                                            {p.name}
+                                            {localName(p, lang)}
                                         </Link>
                                     ) : (
-                                        <span className="font-medium">{p.name}</span>
+                                        <span className="font-medium">{localName(p, lang)}</span>
                                     )}
                                     <span className="text-muted-foreground ml-2 text-xs">{p.code}</span>
                                 </>
@@ -418,7 +418,7 @@ function RequestsCard({
                     </StatusBadge>
                 }
                 sub={[
-                    r.requester.name,
+                    localName(r.requester, lang),
                     dept,
                     r.created_at ? t('rep_sl_asked_on').replace('{date}', shortDate(r.created_at, lang)) : null,
                     r.seats_left === null ? null : r.seats_left <= 0 ? (

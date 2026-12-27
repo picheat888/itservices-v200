@@ -49,3 +49,7 @@ export function sortRows<T>(rows: T[], sort: TableSort | null, values: SortValue
         return sign * words.compare(String(a), String(b));
     });
 }
+
+/** Dropdown entries in the order of the names on screen. */
+export const sortByName = <T>(items: T[], nameOf: (item: T) => string, lang: Lang): T[] =>
+    sortRows(items, { key: 'name', dir: 'asc' }, { name: nameOf }, lang);

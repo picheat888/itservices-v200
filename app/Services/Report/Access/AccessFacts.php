@@ -8,6 +8,7 @@ use App\Models\Access\FileShare;
 use App\Models\Access\SocialPlatform;
 use App\Models\Access\Software;
 use App\Models\Employee\Employee;
+use App\Support\ListSort;
 use App\Support\SearchTerms;
 use Carbon\CarbonInterface;
 use Closure;
@@ -117,6 +118,24 @@ final class AccessFacts
         return $department ? ['name' => $department->name, 'name_th' => $department->name_th, 'code' => $department->code] : null;
     }
 
+    /**
+     * The holder of a grant, for the reports' localized employee column.
+     *
+     * @return array{name: string, name_th: ?string}|null
+     */
+    public static function holder(AccessMembership $membership): ?array
+    {
+        $employee = $membership->employee;
+
+        return $employee ? ['name' => $employee->name, 'name_th' => $employee->name_th] : null;
+    }
+
+    /** Orders grants (with `employees` joined) by the holder's name in the reader's language. */
+    public static function orderByHolder(Builder $query): Builder
+    {
+        return $query->orderByRaw(ListSort::text(ListSort::employeeName()));
+    }
+
     /** Whole days since a leaver's last day; null when none was recorded. */
     public static function daysOut(Employee $employee): ?int
     {
@@ -149,7 +168,7 @@ final class AccessFacts
     /**
      * A person as the cards list them.
      *
-     * @return array{employee_id: int, code: string, name: string, department: array{name: string, name_th: ?string}|null, last_day: ?string, days: ?int}
+     * @return array{employee_id: int, code: string, name: string, name_th: ?string, department: array{name: string, name_th: ?string}|null, last_day: ?string, days: ?int}
      */
     public static function person(Employee $employee): array
     {
@@ -157,6 +176,7 @@ final class AccessFacts
             'employee_id' => (int) $employee->id,
             'code' => (string) $employee->code,
             'name' => $employee->name,
+            'name_th' => $employee->name_th,
             'department' => self::department($employee),
             'last_day' => $employee->last_day?->toDateString(),
             'days' => $employee->hasLeft() ? self::daysOut($employee) : null,

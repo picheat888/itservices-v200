@@ -15,6 +15,7 @@ import { fieldError, serverMessage } from '@/shared/lib/api-errors';
 import { modelsForBrand } from '@/shared/lib/brand-models';
 import { localName, localPair, nameSearch } from '@/shared/lib/local-name';
 import { toMoneyText } from '@/shared/lib/money';
+import { sortByName } from '@/shared/lib/table-sort';
 import { cn } from '@/shared/lib/utils';
 import type { Asset, AssetSource } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -144,7 +145,12 @@ export function AssetFormDrawer({
     const warehouseOptions = useMemo(() => warehouses.map((w) => ({ value: String(w.id), label: w.name, search: w.name })), [warehouses]);
     const brandOptions = useMemo(() => brands.map((b) => ({ value: String(b.id), label: b.name, search: b.name })), [brands]);
     const vendorOptions = useMemo(
-        () => vendors.map((v) => ({ value: String(v.id), label: localName(v, lang), search: nameSearch(v) })),
+        () =>
+            sortByName(vendors, (v) => localName(v, lang), lang).map((v) => ({
+                value: String(v.id),
+                label: localName(v, lang),
+                search: nameSearch(v),
+            })),
         [vendors, lang],
     );
     const [form, setForm] = useState<FormState>(EMPTY);
@@ -229,7 +235,7 @@ export function AssetFormDrawer({
     // Asset type, brand and model are all picked from the shared Master Data lists.
     const typeOptions = useMemo(
         () =>
-            categories.map((c) => ({
+            sortByName(categories, (c) => localName(c, lang), lang).map((c) => ({
                 value: String(c.id),
                 label: localName(c, lang),
                 search: `${c.name} ${c.name_th ?? ''}`,

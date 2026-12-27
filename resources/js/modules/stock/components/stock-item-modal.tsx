@@ -14,6 +14,7 @@ import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { modelsForBrand } from '@/shared/lib/brand-models';
 import { nameSearch } from '@/shared/lib/local-name';
 import { digitsOnly } from '@/shared/lib/number';
+import { sortByName } from '@/shared/lib/table-sort';
 import type { StockItem } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
 import { useConfirmEdit } from '@/shared/ui/confirm-dialog';
@@ -21,6 +22,7 @@ import { Dialog, DialogBody, DialogFooterBar, FormDialogContent } from '@/shared
 import { Input } from '@/shared/ui/input';
 import { Switch } from '@/shared/ui/switch';
 import { useToastStore } from '@/stores/toast';
+import { useUiStore } from '@/stores/ui';
 import { Package } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { StockItemPayload } from '../api/stockApi';
@@ -82,6 +84,7 @@ export function StockItemModal({
 }) {
     const t = useT();
     const nameOf = useLocalName();
+    const lang = useUiStore((s) => s.lang);
     const confirmEdit = useConfirmEdit();
     const { create, update } = useStockItemMutations();
     const categoriesQuery = useCategories();
@@ -231,7 +234,11 @@ export function StockItemModal({
                                 refresh={refreshCategories}
                                 flagRemoved
                                 onChange={(v) => set('category_id', v ? Number(v) : null)}
-                                options={categories.map((c) => ({ value: String(c.id), label: nameOf(c), search: nameSearch(c) }))}
+                                options={sortByName(categories, nameOf, lang).map((c) => ({
+                                    value: String(c.id),
+                                    label: nameOf(c),
+                                    search: nameSearch(c),
+                                }))}
                             />
                         </Field>
                         <Field label={t('stock_unit')}>

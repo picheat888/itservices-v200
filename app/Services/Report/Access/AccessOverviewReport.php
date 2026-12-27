@@ -84,12 +84,13 @@ class AccessOverviewReport extends TabularReport
         }
 
         // Grants a leaver still holds first: they are the ones to act on.
-        return $query
+        $leaversFirst = $query
             ->orderByRaw(
                 "CASE WHEN access_memberships.revoked_at IS NULL AND employees.status = 'resigned' AND (employees.last_day IS NULL OR employees.last_day < ?) THEN 0 ELSE 1 END",
                 [today()->toDateString()],
-            )
-            ->orderBy('employees.first_name')->orderBy('employees.last_name')
+            );
+
+        return AccessFacts::orderByHolder($leaversFirst)
             ->orderBy('access_memberships.resource_type')->orderBy('access_memberships.id');
     }
 
@@ -113,7 +114,7 @@ class AccessOverviewReport extends TabularReport
     public function columns(): array
     {
         return [
-            ReportColumn::text('employee', 'พนักงาน', fn (AccessMembership $m) => $m->employee?->name)
+            ReportColumn::localized('employee', 'พนักงาน', fn (AccessMembership $m) => AccessFacts::holder($m))
                 ->labelKey('rep_c_ac_employee')->linkTo('/employees', fn (AccessMembership $m) => $m->employee_id),
             // Drawn under the name, the resource and the status on the page.
             ReportColumn::text('employee_code', 'รหัสพนักงาน', fn (AccessMembership $m) => $m->employee?->code)->hiddenByDefault(),
@@ -447,7 +448,7 @@ class AccessOverviewReport extends TabularReport
         $types = array_map(fn (string $t) => AccessFacts::TYPE_TH[$t], AccessFacts::TYPES);
         $resourceRow = fn (array $r, string $why) => [
             $why, AccessFacts::TYPE_TH[$r['type']], $r['code'], $r['name'], $r['detail'], $name($r['department'], '—'),
-            isset($r['owner']) ? "{$r['owner']['name']} ({$r['owner']['code']})" : null,
+            isset($r['owner']) ? "{$name($r['owner'], '—')} ({$r['owner']['code']})" : null,
         ];
 
         return [
@@ -471,7 +472,7 @@ class AccessOverviewReport extends TabularReport
                 'note' => 'ตามสถานะตอนนี้ ไม่ขึ้นกับช่วงวันที่',
                 'headings' => ['รหัสพนักงาน', 'ชื่อ', 'แผนก', 'วันสุดท้าย', 'ลาออกมาแล้ว (วัน)', 'จำนวนสิทธิ์', 'สิทธิ์ที่ยังถือ'],
                 'rows' => array_map(fn (array $p) => [
-                    $p['code'], $p['name'], $name($p['department'], '—'), CellDate::date($p['last_day']), $p['days'], count($p['grants']),
+                    $p['code'], $name($p, '—'), $name($p['department'], '—'), CellDate::date($p['last_day']), $p['days'], count($p['grants']),
                     implode(', ', array_map(fn (array $g) => "{$g['name']} ({$g['code']})", $p['grants'])),
                 ], $b['leavers']['people']),
             ],

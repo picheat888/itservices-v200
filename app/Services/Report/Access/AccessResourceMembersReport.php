@@ -236,7 +236,7 @@ class AccessResourceMembersReport extends TabularReport
             ->when($state === 'revoked', fn (Builder $q) => $q->whereNotNull('access_memberships.revoked_at'))
             ->when($state === 'cross', fn (Builder $q) => $q->whereIn('access_memberships.id', $this->crossIds($filters)));
 
-        $byName = fn (Builder $q) => $q->orderBy('employees.first_name')->orderBy('employees.last_name');
+        $byName = AccessFacts::orderByHolder(...);
 
         return match ($filters['sort'] ?? 'resource') {
             'employee' => $byName($query)->orderBy('access_memberships.resource_type')->orderBy('access_memberships.resource_id'),
@@ -303,7 +303,7 @@ class AccessResourceMembersReport extends TabularReport
                 ->labelKey('rep_c_ac_resource_department')->hiddenByDefault(),
             ReportColumn::text('owner', 'เจ้าของ', fn (AccessMembership $m) => $this->ownerLabel($m))->labelKey('rep_c_ar_owner')->sheetOnly(),
             ReportColumn::text('owner_code', 'รหัสพนักงานเจ้าของ', fn (AccessMembership $m) => $this->owner($m)?->code)->sheetOnly()->describe('รหัสพนักงานเจ้าของ Resource ใช้เชื่อมกับตารางพนักงาน (ว่าง = ยังไม่มีเจ้าของ)'),
-            ReportColumn::text('employee', 'พนักงาน', fn (AccessMembership $m) => $m->employee?->name)
+            ReportColumn::localized('employee', 'พนักงาน', fn (AccessMembership $m) => AccessFacts::holder($m))
                 ->labelKey('rep_c_ac_employee')->linkTo('/employees', fn (AccessMembership $m) => $m->employee_id),
             ReportColumn::text('employee_code', 'รหัสพนักงาน', fn (AccessMembership $m) => $m->employee?->code)->hiddenByDefault(),
             ReportColumn::localized('department', 'แผนก', fn (AccessMembership $m) => AccessFacts::department($m->employee))->withCode('รหัสแผนก', 'รหัสแผนก ใช้เชื่อมกับตารางแผนก (ชื่อเปลี่ยนได้ รหัสไม่เปลี่ยน)'),
@@ -329,7 +329,7 @@ class AccessResourceMembersReport extends TabularReport
     {
         $owner = $this->owner($m);
 
-        return $owner ? "{$owner->name} ({$owner->code})" : null;
+        return $owner ? ($owner->name_th ?: $owner->name)." ({$owner->code})" : null;
     }
 
     private function status(AccessMembership $m): string
@@ -428,7 +428,8 @@ class AccessResourceMembersReport extends TabularReport
                 'granted_at' => $m->granted_at?->format('Y-m-d'),
                 'kind' => $this->kindOf($m, $resource, $type),
             ])
-            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+            // As printed: the Thai name first, a leading vowel read after its consonant
+            ->sortBy(fn (array $p) => preg_replace('/([เแโใไ])(.)/u', '$2$1', $p['name_th'] ?: $p['name']), SORT_NATURAL | SORT_FLAG_CASE)
             ->values()
             ->all();
 
@@ -455,7 +456,7 @@ class AccessResourceMembersReport extends TabularReport
                 'headings' => ['ประเภท', 'รหัส', 'ชื่อ', 'อีเมล / Path / URL', 'แผนก', 'เจ้าของ', 'สมาชิก', 'ในแผนก', 'ข้ามแผนก', 'ผู้ลาออก', 'Read', 'Read/Write', 'ขนาด'],
                 'rows' => $resources->map(fn (array $r) => [
                     AccessFacts::TYPE_TH[$r['type']], $r['code'], $r['name'], $r['detail'], $name($r['department']),
-                    $r['owner'] ? "{$r['owner']['name']} ({$r['owner']['code']})" : ($r['owner_issue'] === 'none' ? 'ไม่มีเจ้าของ' : null),
+                    $r['owner'] ? "{$name($r['owner'])} ({$r['owner']['code']})" : ($r['owner_issue'] === 'none' ? 'ไม่มีเจ้าของ' : null),
                     $r['members'], $r['mix']['in_dept'], $r['mix']['cross'], $r['mix']['gone'],
                     $r['type'] === 'file_share' ? $r['read'] : null, $r['type'] === 'file_share' ? $r['write'] : null, $size($r['size']),
                 ])->all(),

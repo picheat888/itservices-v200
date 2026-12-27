@@ -24,6 +24,7 @@
         return implode(', ', $out) ?: '—';
     };
     $by = fn (array $m) => ($m['recorded_by_th'] ?? null) ?: ($m['recorded_by'] ?? '—');
+    $requester = fn (array $m) => ($m['requester_th'] ?? null) ?: ($m['requester'] ?? $m['to_label'] ?? '—');
     $titles = [
         'summary' => 'Stock summary', 'issue' => 'Issue history', 'receive' => 'Receive history',
         'return' => 'Return history', 'adjust' => 'Counting & adjust', 'transfer' => 'Transfer history',
@@ -210,14 +211,14 @@
                     @php $firstLot = $m['lots'][0]['lot_no'] ?? null; @endphp
                     @switch($view)
                         @case('issue')
-                            <td>{{ $m['from_label'] ?? '—' }}</td><td>{{ $by($m) }}</td><td>{{ $m['to_label'] ?? '—' }}</td><td class="nw">{{ $m['reference'] ?? '—' }}</td>
+                            <td>{{ $m['from_label'] ?? '—' }}</td><td>{{ $by($m) }}</td><td>{{ $requester($m) }}</td><td class="nw">{{ $m['reference'] ?? '—' }}</td>
                             @break
                         @case('receive')
                             <td>{{ $m['from_label'] ?? '—' }}</td><td class="nw">{{ $m['reference'] ?? '—' }}</td><td>{{ $m['to_label'] ?? '—' }}</td><td class="r">{{ isset($m['unit_cost']) ? $money($m['unit_cost']) : '—' }}</td>
                             <td class="lots">{{ $firstLot ?? '—' }}</td><td class="r">{{ $firstLot !== null && isset($lotsByNo[$firstLot]) ? $n($lotsByNo[$firstLot]['qty_remaining']) : '—' }}</td>
                             @break
                         @case('return')
-                            <td>{{ $m['to_label'] ?? '—' }}</td><td>{{ $by($m) }}</td><td class="nw">{{ $m['request_reference'] ?? '—' }}</td><td>{{ $m['requester'] ?? '—' }}</td>
+                            <td>{{ $m['to_label'] ?? '—' }}</td><td>{{ $by($m) }}</td><td class="nw">{{ $m['request_reference'] ?? '—' }}</td><td>{{ $m['request_reference'] ? $requester($m) : '—' }}</td>
                             <td class="lots">{!! $lotLines($m) !!}</td>
                             @break
                         @case('adjust')

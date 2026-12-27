@@ -118,7 +118,7 @@ class MonitorBoardServiceTest extends TestCase
         $this->assertSame($ticket->ticket_no, $row['ticket_no']);
         $this->assertSame('Printer jam', $row['subject']);
         $this->assertSame('high', $row['priority']);
-        $this->assertSame('บัญชี', $row['department']);
+        $this->assertSame(['Accounting', 'บัญชี'], [$row['department'], $row['department_th']]);
         $this->assertSame('วรรณา ท.', $row['requester']);
         $this->assertSame(TicketSla::forTicket($ticket->fresh())['response_due_at'], $row['due_at']);
     }

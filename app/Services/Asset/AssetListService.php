@@ -119,7 +119,7 @@ class AssetListService
             'asset_code',
             SearchTerms::related('brand', ['name']),
             SearchTerms::related('model', ['name']),
-            SearchTerms::related('category', ['name']),
+            SearchTerms::related('category', ['name', 'name_th']),
         ]);
         if ($contractId) {
             $query->orderByRaw('CASE WHEN contract_id = ? THEN 0 ELSE 1 END', [$contractId]);
@@ -128,14 +128,20 @@ class AssetListService
 
         return [
             'page' => $page,
-            'rows' => collect($page->items())->map(fn (Asset $a) => [
-                'id' => $a->id,
-                'asset_code' => $a->asset_code,
-                'name' => trim(($a->brand?->name ?? '').' '.($a->model?->name ?? '')) ?: $a->category?->name,
-                'type' => $a->category?->name,
-                'status' => $a->status->value,
-                'on_contract' => $contractId !== null && (int) $a->contract_id === $contractId,
-            ])->all(),
+            'rows' => collect($page->items())->map(function (Asset $a) use ($contractId): array {
+                $model = trim(($a->brand?->name ?? '').' '.($a->model?->name ?? ''));
+
+                return [
+                    'id' => $a->id,
+                    'asset_code' => $a->asset_code,
+                    // An asset with no brand or model is named by its type
+                    'name' => $model ?: $a->category?->name,
+                    'name_th' => $model ? null : $a->category?->name_th,
+                    'type' => $a->category?->name,
+                    'status' => $a->status->value,
+                    'on_contract' => $contractId !== null && (int) $a->contract_id === $contractId,
+                ];
+            })->all(),
         ];
     }
 

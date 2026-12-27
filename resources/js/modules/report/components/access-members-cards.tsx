@@ -6,6 +6,7 @@ import { StatusBadge } from '@/shared/components/status-badge';
 import { localName } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { TABLE_HEAD } from '@/shared/lib/surface';
+import { sortByName } from '@/shared/lib/table-sort';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
@@ -355,7 +356,7 @@ function OwnerCell({ r }: { r: Resource }) {
     if (!r.owner) return <StatusBadge tone="amber">{t('rep_ar_owner_none')}</StatusBadge>;
     return (
         <div className="min-w-0">
-            <div className="max-w-[12rem] truncate">{r.owner.name}</div>
+            <div className="max-w-[12rem] truncate">{localName(r.owner, lang)}</div>
             <div className="text-muted-foreground text-xs">
                 {r.owner.code}
                 {r.owner_issue === 'gone' && (
@@ -525,7 +526,7 @@ function OwnerWords({ sheet }: { sheet: Sheet }) {
     return (
         <span className="inline-flex flex-wrap items-center gap-x-1.5">
             {sheet.type === 'email_group' ? t('rep_ar_owner_approver') : t('rep_c_ar_owner')}
-            <b className="text-foreground font-semibold">{sheet.owner.name}</b>
+            <b className="text-foreground font-semibold">{localName(sheet.owner, lang)}</b>
             <span>{sheet.owner.code}</span>
             {localName(sheet.owner.department, lang)}
             {sheet.owner_issue === 'gone' && <StatusBadge tone="red">{t('rep_ar_owner_left')}</StatusBadge>}
@@ -623,7 +624,7 @@ function SheetPaper({ sheet }: { sheet: Sheet }) {
                     {!ownable
                         ? t('rep_ar_sheet_no_owner')
                         : sheet.owner
-                          ? `${sheet.owner.name} (${sheet.owner.code}), ${localName(sheet.owner.department, lang) ?? '—'}${sheet.owner_issue === 'gone' ? `, ${t('rep_ar_owner_left')}` : ''}`
+                          ? `${localName(sheet.owner, lang)} (${sheet.owner.code}), ${localName(sheet.owner.department, lang) ?? '—'}${sheet.owner_issue === 'gone' ? `, ${t('rep_ar_owner_left')}` : ''}`
                           : t('rep_ar_owner_none')}
                 </dd>
             </dl>
@@ -642,11 +643,11 @@ function SheetPaper({ sheet }: { sheet: Sheet }) {
                     </tr>
                 </thead>
                 <tbody>
-                    {sheet.list.map((m, i) => (
+                    {sortByName(sheet.list, (m) => localName(m, lang), lang).map((m, i) => (
                         <tr key={m.employee_id} className={cn(m.kind === 'gone' && 'bg-red-50')}>
                             <td className={cn(cell, 'text-right')}>{i + 1}</td>
                             <td className={cell}>
-                                <b>{m.name}</b> <span className="text-[11.5px] text-slate-500">{m.code}</span>
+                                <b>{localName(m, lang)}</b> <span className="text-[11.5px] text-slate-500">{m.code}</span>
                             </td>
                             <td className={cell}>{localName(m.department, lang) ?? '—'}</td>
                             {isFile && <td className={cell}>{t(`rep_ac_level_${m.level.toLowerCase()}`)}</td>}

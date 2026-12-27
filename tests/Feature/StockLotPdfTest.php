@@ -4,6 +4,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Employee\Employee;
 use App\Models\Permission\Role;
 use App\Models\Permission\RolePermission;
 use App\Models\Stock\StockItem;
@@ -113,6 +114,34 @@ class StockLotPdfTest extends TestCase
         $this->assertStringContainsString('src="data:image/svg+xml;base64,', $html);
     }
 
+    public function test_the_issue_sheet_and_the_item_history_print_thai_names(): void
+    {
+        $person = fn (string $code, string $firstTh): int => Employee::create(['code' => $code, 'first_name' => $code, 'last_name' => 'Dee', 'first_name_th' => $firstTh, 'last_name_th' => 'ดี', 'status' => 'active'])->id;
+        $this->super->update(['employee_id' => $person('EMP-K', 'กานต์')]);
+        $this->actingAs($this->super->fresh());
+        $request = $this->fulfilledAcrossTwoLots();
+        $requester = User::factory()->create(['employee_id' => $person('EMP-W', 'วนิดา')]);
+        $approver = User::factory()->create(['employee_id' => $person('EMP-A', 'อนันต์')]);
+        $request->update(['user_id' => $requester->id, 'approver_id' => $approver->id]);
+        $lotId = StockLot::where('stock_item_id', $request->stock_item_id)->latest('id')->value('id');
+        $this->postJson('/api/stock-movements', [
+            'type' => 'return', 'stock_item_id' => $request->stock_item_id, 'stock_request_id' => $request->id, 'lots' => [['lot_id' => $lotId, 'qty' => 1]],
+        ])->assertCreated();
+
+        $sheets = $this->capturePdfView('pdf.stock-issue');
+        $this->get("/pdf/stock-requests/{$request->id}/issue")->assertOk()->streamedContent();
+        $sheet = $sheets[0];
+        $this->assertSame(['วนิดา ดี', 'กานต์ ดี', 'อนันต์ ดี', 'กานต์ ดี'], [$sheet['receiver'], $sheet['issuedBy'], $sheet['approver'], $sheet['printer']]);
+
+        $pages = $this->capturePdfView('pdf.stock-history');
+        foreach (['issue', 'return'] as $view) {
+            $this->get("/pdf/stock-items/{$request->stock_item_id}/history?v={$view}")->assertOk()->streamedContent();
+            $html = view('pdf.stock-history', $pages[count($pages) - 1])->render();
+            $this->assertStringContainsString('<td>วนิดา ดี</td>', $html, $view);
+            $this->assertStringNotContainsString('Somchai K', $html, $view);
+        }
+    }
+
     public function test_lot_labels_default_to_one_copy_and_cap_at_99(): void
     {
         $lot = $this->receive($this->item('SKU-0000231'), '2026-10-28 09:30:00', ['qty' => 10]);
@@ -171,7 +200,6 @@ class StockLotPdfTest extends TestCase
         $this->assertStringContainsString('จ่ายจาก Lot', $html);
         $this->assertStringContainsString('LOT-20260812-0003', $html);
         $this->assertStringContainsString('LOT-20260930-0001', $html);
-        $this->assertSame(1, substr_count($html, 'หยิบหมด Lot'));
         $this->assertSame(2, substr_count($html, 'class="box"'));
         $this->assertStringContainsString('ผู้รับของ (Somchai K)', $html);
         $this->assertStringContainsString('ผู้จ่ายของ (Picheat S)', $html);

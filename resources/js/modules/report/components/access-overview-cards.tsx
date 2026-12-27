@@ -674,7 +674,7 @@ function LeaversCard({
                         render={(p) => (
                             <GroupRow
                                 key={p.employee_id}
-                                head={<PersonHead id={p.employee_id} name={p.name} code={p.code} />}
+                                head={<PersonHead id={p.employee_id} name={localName(p, lang)} code={p.code} />}
                                 side={<DaysOut days={p.days} />}
                                 sub={[
                                     localName(p.department, lang),
@@ -706,7 +706,10 @@ function LeaversCard({
                                 key={`${r.type}-${r.id}`}
                                 head={<ResourceHead r={r} />}
                                 side={<DaysOut days={r.owner.days} />}
-                                sub={[t('rep_ac_owner_named').replace('{name}', `${r.owner.name} (${r.owner.code})`), t('rep_ac_find_owner')]}
+                                sub={[
+                                    t('rep_ac_owner_named').replace('{name}', `${localName(r.owner, lang)} (${r.owner.code})`),
+                                    t('rep_ac_find_owner'),
+                                ]}
                             />
                         )}
                     />
@@ -759,7 +762,7 @@ function CareCard({
                                 r,
                                 r.owner
                                     ? t('rep_ac_care_owner_left')
-                                          .replace('{name}', r.owner.name)
+                                          .replace('{name}', localName(r.owner, lang))
                                           .replace('{date}', r.owner.last_day ? shortDate(r.owner.last_day, lang) : '—')
                                     : null,
                             )

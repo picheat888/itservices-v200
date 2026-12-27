@@ -16,6 +16,7 @@ export interface MonitorRow {
     subject: string;
     priority: 'critical' | 'high' | 'medium' | 'low' | null;
     department: string | null;
+    department_th: string | null;
     requester: string | null;
     group: MonitorGroup;
     clock: 'response' | 'resolve';
