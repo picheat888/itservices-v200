@@ -68,13 +68,14 @@ export function PositionModal({
     const canSave = !!title.trim() && isDirty && !saving && !saved;
 
     // Warn before flipping the special flag (both when adding and editing).
-    const toggleSpecial = (next: boolean) =>
-        confirm({
+    const toggleSpecial = async (next: boolean) => {
+        const agreed = await confirm({
             variant: 'warn',
             title: t(next ? 'pos_allow_special_title_on' : 'pos_allow_special_title_off'),
             description: next ? t('pos_allow_special_confirm_on') : t('pos_allow_special_confirm_off'),
-            action: () => setForm((f) => ({ ...f, allowSpecial: next })),
         });
+        if (agreed) setForm((f) => ({ ...f, allowSpecial: next }));
+    };
 
     const submit = async (e: FormEvent) => {
         e.preventDefault();
