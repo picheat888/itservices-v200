@@ -122,7 +122,7 @@ class ReportExportService
             'report.file' => e((string) $export->file_name),
             'report.rows' => number_format((int) $export->rows_count),
             'report.expires' => DateDisplay::date($export->expires_at, null, 'en'),
-        ], $this->downloadUrl($export), 'Download file', $user->name);
+        ], $this->downloadUrl($export), $user->name);
     }
 
     /**

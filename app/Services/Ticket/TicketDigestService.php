@@ -73,7 +73,7 @@ class TicketDigestService
                 'digest.working_table' => $this->workingTable($working),
                 // Both lists together — waiting to be taken plus still being worked on — for the subject line.
                 'digest.total' => number_format($open->count() + $working->count()),
-            ], rtrim((string) config('app.url'), '/').'/tickets?tab=all', 'Open the case list', $user->name);
+            ], rtrim((string) config('app.url'), '/').'/tickets?tab=all', $user->name);
 
             $sent['recipients']++;
             $sent['tickets'] += $mine->count();

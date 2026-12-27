@@ -82,7 +82,7 @@ class StockNotificationService
         };
         $this->emailEach($recipients, $templateKey, $this->itemVars($item) + [
             'stock.qty' => number_format((float) $item->current_stock),
-        ], $this->stockUrl('items'), 'View stock items');
+        ], $this->stockUrl('items'));
 
         $log->last_alerted_on = $today;
         $log->save();
@@ -125,12 +125,12 @@ class StockNotificationService
      * @param  Collection<int, User>  $recipients
      * @param  array<string, mixed>  $vars
      */
-    private function emailEach(Collection $recipients, string $templateKey, array $vars, ?string $actionUrl = null, ?string $actionLabel = null): void
+    private function emailEach(Collection $recipients, string $templateKey, array $vars, string $actionUrl): void
     {
         foreach ($recipients as $recipient) {
             $this->email->sendTemplate($templateKey, $recipient->email, $vars + [
                 'user.first_name' => e(explode(' ', (string) $recipient->name)[0] ?: 'there'),
-            ], $actionUrl, $actionLabel, $recipient->name);
+            ], $actionUrl, $recipient->name);
         }
     }
 
@@ -147,7 +147,7 @@ class StockNotificationService
         if ($recipients->isNotEmpty()) {
             Notification::send($recipients, new StockRequestNotification($request, 'created'));
         }
-        $this->emailEach($recipients, 'stock.request_created', $this->requestVars($request), $this->stockUrl('requests'), 'Review requests');
+        $this->emailEach($recipients, 'stock.request_created', $this->requestVars($request), $this->stockUrl('requests'));
     }
 
     /**
@@ -168,7 +168,7 @@ class StockNotificationService
 
         $this->email->sendTemplate("stock.request_{$outcome}", $owner->email, $this->requestVars($request) + [
             'user.first_name' => e(explode(' ', (string) $owner->name)[0] ?: 'there'),
-        ], $this->stockUrl('requests'), 'View my request', $owner->name);
+        ], $this->stockUrl('requests'), $owner->name);
     }
 
     /** Bell + email everyone who can issue stock that an approved request is ready, except the approver. */
@@ -291,7 +291,7 @@ class StockNotificationService
                 'count' => number_format($alertItems->count()),
                 'stock.summary_table' => $this->buildAlertSummary($alertItems),
                 'stock.items_table' => $this->buildAlertRows($alertItems),
-            ], $this->stockUrl('items'), 'View stock items');
+            ], $this->stockUrl('items'));
         }
 
         $waiting = StockRequest::whereNotIn('status', ['fulfilled', 'rejected', 'cancelled'])->with(['item', 'user.employee'])->get();
@@ -327,7 +327,7 @@ class StockNotificationService
                 'count' => number_format($theirs->count()),
                 'stock.request_summary_table' => $this->buildRequestSummary($theirs, $stages),
                 'stock.requests_table' => $this->buildRequestRows($theirs),
-            ], $this->stockUrl('requests'), 'Review requests');
+            ], $this->stockUrl('requests'));
         }
     }
 

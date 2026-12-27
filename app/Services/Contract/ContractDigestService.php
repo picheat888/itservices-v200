@@ -56,7 +56,7 @@ class ContractDigestService
                 'digest.expiring_table' => $this->table($expiring),
                 'digest.overdue_count' => number_format($overdue->count()),
                 'digest.overdue_table' => $this->table($overdue),
-            ], rtrim((string) config('app.url'), '/').'/contracts', 'Open the contract list', $recipient->name);
+            ], rtrim((string) config('app.url'), '/').'/contracts', $recipient->name);
         }
 
         return [

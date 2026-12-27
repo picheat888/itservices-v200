@@ -136,7 +136,7 @@ class EmailTemplateService
             $html,
             $template->key,
             rtrim((string) config('app.url'), '/').'/',
-            'Open in portal',
+            EmailTemplates::actionLabelFor($template->key),
             $draft['name'] ?? $template->name,
             isTest: true,
         );
@@ -157,7 +157,7 @@ class EmailTemplateService
             'eyebrow' => $data['name'] ?? null,
             'width' => EmailTemplates::widthFor($data['key'] ?? null),
             'actionUrl' => rtrim((string) config('app.url'), '/').'/',
-            'actionLabel' => 'Open in portal',
+            'actionLabel' => EmailTemplates::actionLabelFor($data['key'] ?? null),
             'brand' => AppSetting::get('brand_name') ?: config('app.name', 'IT Service Desk'),
             'logoData' => $this->mail->brandLogoDataUri(),
             'preview' => true,

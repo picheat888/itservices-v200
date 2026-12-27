@@ -177,7 +177,7 @@ class ContractExpiryAlertService
                 'contract.code' => e((string) $contract->code),
                 'contract.end_date' => DateDisplay::emailDate($contract->end_date),
                 'contract.details' => e(filled($contract->details) ? $contract->details : '-'),
-            ], $extraVars), url("/contracts?view={$contract->id}"), 'Open the contract', $recipient->name);
+            ], $extraVars), url("/contracts?view={$contract->id}"), $recipient->name);
         }
     }
 

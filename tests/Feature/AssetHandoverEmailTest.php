@@ -106,7 +106,7 @@ class AssetHandoverEmailTest extends TestCase
         $this->assertStringContainsString('PC042', $mail['html']);
         $this->assertStringContainsString('IT-042', $mail['html']);
         $this->assertStringNotContainsString('{{', $mail['html']);
-        $this->assertSame('Accept the hand-over', $mail['label']);
+        $this->assertSame('View details', $mail['label']);
         $this->assertStringEndsWith('/?dialog=profile&section=assets', $mail['url']);
     }
 

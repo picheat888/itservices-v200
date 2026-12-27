@@ -459,7 +459,7 @@ class EmployeeService
             $emailService->sendTemplate('employee.account_needed', $recipient->email, [
                 'user.first_name' => e(explode(' ', (string) $recipient->name)[0] ?: 'there'),
                 ...$vars,
-            ], url("/employees?tab=directory&view={$employee->id}"), 'Open the employee', $recipient->name);
+            ], url("/employees?tab=directory&view={$employee->id}"), $recipient->name);
         }
     }
 
@@ -507,7 +507,7 @@ class EmployeeService
                 'employee.last_working' => DateDisplay::emailDate($employee->last_day),
                 'access.count' => number_format((int) $outstanding['total']),
                 'access.table' => $table,
-            ], url('/access'), 'Open the Access Directory', $recipient->name);
+            ], url('/access'), $recipient->name);
         }
     }
 
@@ -557,7 +557,7 @@ class EmployeeService
             $emailService->sendTemplate('employee.offboarding', $recipient->email, [
                 'user.first_name' => e(strtok((string) $recipient->name, ' ') ?: 'there'),
                 ...$vars,
-            ], url('/employees'), 'Open the employee list', $recipient->name);
+            ], url('/employees'), $recipient->name);
         }
     }
 }

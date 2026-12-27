@@ -571,7 +571,7 @@ class RequestNotificationService
             }
         }
 
-        $this->email->sendTemplate($templateKey, $recipient->email, $vars, $this->requestUrl($request), 'View request', $recipient->name);
+        $this->email->sendTemplate($templateKey, $recipient->email, $vars, $this->requestUrl($request), $recipient->name);
     }
 
     /**
@@ -631,7 +631,7 @@ class RequestNotificationService
             'user.first_name' => e(explode(' ', (string) $recipient->name)[0] ?: 'there'),
             'digest.count' => number_format($items->count()),
             'digest.table' => $this->digestTable($items),
-        ], rtrim((string) config('app.url'), '/').'/requests?tab=approvals', 'Open my approvals', $recipient->name);
+        ], rtrim((string) config('app.url'), '/').'/requests?tab=approvals', $recipient->name);
     }
 
     /**

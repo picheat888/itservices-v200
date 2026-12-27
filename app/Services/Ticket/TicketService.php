@@ -66,7 +66,6 @@ class TicketService
             $this->ownerEmail($ticket),
             $this->ownerVars($ticket),
             $this->ownerUrl($ticket),
-            'Open the ticket',
             $ticket->requester?->name,
         );
 
@@ -167,7 +166,7 @@ class TicketService
             'actor.name' => e((string) ($assignedBy?->name ?? '-')),
             'reference.id' => (string) $ticket->ticket_no,
             ...$this->staffVars($ticket),
-        ], $this->staffUrl($ticket), 'Open the case', $staff->name);
+        ], $this->staffUrl($ticket), $staff->name);
         // Tell the owner their case is now in someone's hands, as take() does
         $this->ownerUser($ticket)?->notify(new TicketOwnerNotification($ticket->fresh(), 'taken', $staff->name));
         $this->emailOwner($ticket, 'ticket.owner_taken', ['ticket.assignee' => e((string) $staff->name)]);
@@ -212,7 +211,7 @@ class TicketService
             'ticket.subject' => e((string) $ticket->subject),
             'from.name' => e($fromName ?? '—'),
             'reference.id' => $ticket->ticket_no,
-        ], $this->staffUrl($ticket), 'Open the case', $staff->name);
+        ], $this->staffUrl($ticket), $staff->name);
         // Tell the owner who is responsible now; its own template names both ends of the handover
         $this->ownerUser($ticket)?->notify(new TicketOwnerNotification($ticket->fresh(), 'forwarded', $staff->name));
         $this->emailOwner($ticket, 'ticket.owner_forwarded', [
@@ -341,7 +340,6 @@ class TicketService
             $this->ownerEmail($ticket),
             $this->ownerVars($ticket),
             $this->ownerUrl($ticket),
-            'Open the ticket',
             $ticket->requester?->name,
         );
     }
@@ -419,7 +417,6 @@ class TicketService
                 ['user.first_name' => e(strtok((string) $taker->name, ' '))] + $this->staffVars($ticket),
                 // ?tab=all too, so closing the drawer leaves the reader on the list, not the dashboard
                 $this->staffUrl($ticket),
-                'Open the case',
                 $taker->name,
             );
         }
@@ -477,7 +474,6 @@ class TicketService
             $this->ownerEmail($ticket),
             $extraVars + $this->ownerVars($ticket),
             $this->ownerUrl($ticket),
-            'Open the ticket',
             $ticket->requester?->name,
         );
     }

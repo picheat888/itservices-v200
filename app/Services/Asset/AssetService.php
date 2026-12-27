@@ -156,7 +156,7 @@ class AssetService
      * @param  iterable<User>  $recipients
      * @param  array<string, string>  $vars
      */
-    private function emailEach(iterable $recipients, string $templateKey, array $vars, string $path, string $actionLabel): void
+    private function emailEach(iterable $recipients, string $templateKey, array $vars, string $path): void
     {
         foreach ($recipients as $recipient) {
             $this->email->sendTemplate(
@@ -164,7 +164,6 @@ class AssetService
                 $recipient->email,
                 $vars + ['user.first_name' => e(strtok((string) $recipient->name, ' ') ?: 'there')],
                 url('/').$path,
-                $actionLabel,
                 $recipient->name,
             );
         }
@@ -396,7 +395,7 @@ class AssetService
             $user->notify(new AssetAssignedNotification($asset, $from));
             $this->emailEach([$user], 'asset.assigned', $this->assetVars($asset) + [
                 'asset.from' => e((string) ($fromLabel ?: $from ?: '-')),
-            ], '/?dialog=profile&section=assets', 'Accept the hand-over');
+            ], '/?dialog=profile&section=assets');
         }
     }
 
@@ -412,7 +411,7 @@ class AssetService
             $user->notify(new AssetsAssignedNotification($assets));
             // A single hand-over's mail switched off silences the bulk one too
             if ($this->templateOn('asset.assigned')) {
-                $this->emailEach([$user], 'asset.assigned_many', $this->manyVars($assets), '/?dialog=profile&section=assets', 'Accept the hand-over');
+                $this->emailEach([$user], 'asset.assigned_many', $this->manyVars($assets), '/?dialog=profile&section=assets');
             }
         }
     }
@@ -433,7 +432,7 @@ class AssetService
         if ($user) {
             $user->notify(new AssetRecalledNotification($asset, $subtype));
             // One template for both subtypes — see asset.recalled in EmailTemplates.
-            $this->emailEach([$user], 'asset.recalled', $this->assetVars($asset), '/?dialog=profile&section=assets', 'Open My Profile');
+            $this->emailEach([$user], 'asset.recalled', $this->assetVars($asset), '/?dialog=profile&section=assets');
         }
     }
 
@@ -451,7 +450,7 @@ class AssetService
             $subtype = $notices->contains('subtype', 'taken_back') ? 'taken_back' : 'cancelled';
             $user->notify(new AssetsRecalledNotification($assets, $subtype));
             if ($this->templateOn('asset.recalled')) {
-                $this->emailEach([$user], 'asset.recalled_many', $this->manyVars($assets), '/?dialog=profile&section=assets', 'Open My Profile');
+                $this->emailEach([$user], 'asset.recalled_many', $this->manyVars($assets), '/?dialog=profile&section=assets');
             }
         }
     }
@@ -548,7 +547,7 @@ class AssetService
             Notification::send($recipients, new AssetReturnRequestedNotification($asset, $holder));
             $this->emailEach($recipients, 'asset.return_requested', $this->assetVars($asset) + [
                 'asset.holder' => e((string) ($holderLabel ?: '-')),
-            ], '/assets', 'Receive it back');
+            ], '/assets');
         }
 
         return $asset->fresh();
@@ -596,7 +595,7 @@ class AssetService
                 'asset.count' => number_format($assets->count()),
                 'asset.table' => $this->assetTable($assets),
                 'reference.id' => (string) $employee->code,
-            ], '/assets', 'Open the assets list');
+            ], '/assets');
         }
 
         return $assets->count();

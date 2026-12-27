@@ -115,11 +115,11 @@
                                             <!--[if mso]>
                                             <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="{{ $actionUrl }}" style="height:44px;v-text-anchor:middle;width:260px;" arcsize="23%" stroke="f" fillcolor="#2563eb">
                                             <w:anchorlock/>
-                                            <center style="color:#ffffff;font-family:'Segoe UI',Arial,sans-serif;font-size:14px;font-weight:bold;">{{ $actionLabel ?? 'Open in portal' }} &rarr;</center>
+                                            <center style="color:#ffffff;font-family:'Segoe UI',Arial,sans-serif;font-size:14px;font-weight:bold;">{{ $actionLabel ?? \App\Support\EmailTemplates::DEFAULT_ACTION_LABEL }} &rarr;</center>
                                             </v:roundrect>
                                             <![endif]-->
                                             <!--[if !mso]><!-->
-                                            <a href="{{ $isPreview ? '#' : $actionUrl }}" style="display:inline-block;background-color:#2563eb;color:#ffffff;font-family:'Segoe UI',Arial,sans-serif;font-size:14.5px;font-weight:bold;line-height:1;padding:14px 26px;border-radius:10px;{{ $isPreview ? 'pointer-events:none;cursor:default;' : '' }}">{{ $actionLabel ?? 'Open in portal' }} &nbsp;&rarr;</a>
+                                            <a href="{{ $isPreview ? '#' : $actionUrl }}" style="display:inline-block;background-color:#2563eb;color:#ffffff;font-family:'Segoe UI',Arial,sans-serif;font-size:14.5px;font-weight:bold;line-height:1;padding:14px 26px;border-radius:10px;{{ $isPreview ? 'pointer-events:none;cursor:default;' : '' }}">{{ $actionLabel ?? \App\Support\EmailTemplates::DEFAULT_ACTION_LABEL }} &nbsp;&rarr;</a>
                                             <!--<![endif]-->
                                             <div style="font-family:'Segoe UI',Arial,sans-serif;font-size:12px;color:#94a3b8;padding-top:13px;">🔒 @if ($isPreview) Sample only - in a real email this opens the portal (sign in required). @else You'll be asked to <span style="color:#64748b;font-weight:bold;">sign in</span> to view this in the portal. @endif</div>
                                         </td>

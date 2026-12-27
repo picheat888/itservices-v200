@@ -54,7 +54,7 @@ class EmailDeliveryLogTest extends TestCase
         Queue::fake();
         $this->template();
 
-        $this->service()->sendTemplate('test.template', null, ['user.first_name' => 'Manee'], null, null, 'Manee Jaidee');
+        $this->service()->sendTemplate('test.template', null, ['user.first_name' => 'Manee'], null, 'Manee Jaidee');
 
         $log = EmailLog::where('status', 'skipped')->firstOrFail();
         $this->assertSame('test.template', $log->template_key);
@@ -70,7 +70,7 @@ class EmailDeliveryLogTest extends TestCase
         Queue::fake();
         $this->template();
 
-        $this->service()->sendTemplate('test.template', 'manee@example.com', [], null, null, 'Manee Jaidee');
+        $this->service()->sendTemplate('test.template', 'manee@example.com', [], null, 'Manee Jaidee');
 
         $this->assertSame(0, EmailLog::where('status', 'skipped')->count());
         Queue::assertPushed(SendTemplatedEmail::class, fn (SendTemplatedEmail $job) => $job->toEmail === 'manee@example.com'
@@ -83,7 +83,7 @@ class EmailDeliveryLogTest extends TestCase
         Queue::fake();
         $this->template('test.template', enabled: false);
 
-        $this->service()->sendTemplate('test.template', null, [], null, null, 'Manee Jaidee');
+        $this->service()->sendTemplate('test.template', null, [], null, 'Manee Jaidee');
 
         $this->assertSame(0, EmailLog::count());
     }
@@ -186,7 +186,7 @@ class EmailDeliveryLogTest extends TestCase
         Queue::fake();
         $this->template();
 
-        $this->service()->sendTemplate('test.template', null, ['user.first_name' => 'Manee'], null, null, 'Manee Jaidee');
+        $this->service()->sendTemplate('test.template', null, ['user.first_name' => 'Manee'], null, 'Manee Jaidee');
 
         $log = EmailLog::where('status', 'skipped')->firstOrFail();
         $this->assertSame('<p>Body</p>', $log->body_html);

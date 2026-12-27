@@ -123,7 +123,6 @@ class EmailNotificationService
         ?string $toEmail,
         array $vars = [],
         ?string $actionUrl = null,
-        ?string $actionLabel = null,
         ?string $recipientName = null,
     ): void {
         $template = EmailTemplate::where('key', $key)->where('enabled', true)->first();
@@ -132,6 +131,7 @@ class EmailNotificationService
             return;
         }
 
+        $actionLabel = filled($actionUrl) ? EmailTemplates::actionLabelFor($key) : null;
         $vars += $this->globalVars();
         // Subject is plain text: undo the HTML escaping callers apply to vars meant for the body.
         $subject = html_entity_decode($this->render($template->subject, $vars), ENT_QUOTES | ENT_HTML5, 'UTF-8');
@@ -278,7 +278,7 @@ class EmailNotificationService
     /** @return array{url?: string, label?: string} the button the mail carried; [] when it had none */
     private function actionRecord(?string $actionUrl, ?string $actionLabel): array
     {
-        return filled($actionUrl) ? ['url' => $actionUrl, 'label' => $actionLabel ?: 'Open in portal'] : [];
+        return filled($actionUrl) ? ['url' => $actionUrl, 'label' => $actionLabel ?: EmailTemplates::DEFAULT_ACTION_LABEL] : [];
     }
 
     /**

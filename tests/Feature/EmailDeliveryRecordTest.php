@@ -136,7 +136,7 @@ class EmailDeliveryRecordTest extends TestCase
 
         $admin = $this->admin();
         $this->assertStringContainsString('Download file', $this->actingAs($admin)->getJson("/api/email-logs/{$withButton->id}")->json('data.preview_html'));
-        $this->assertStringNotContainsString('Open in portal', $this->actingAs($admin)->getJson("/api/email-logs/{$without->id}")->json('data.preview_html'));
+        $this->assertStringNotContainsString('View details', $this->actingAs($admin)->getJson("/api/email-logs/{$without->id}")->json('data.preview_html'));
     }
 
     public function test_an_older_row_without_a_recorded_button_shows_none_and_says_so(): void
@@ -146,7 +146,7 @@ class EmailDeliveryRecordTest extends TestCase
 
         $data = $this->actingAs($this->admin())->getJson("/api/email-logs/{$log->id}")->json('data');
 
-        $this->assertStringNotContainsString('Open in portal', $data['preview_html']);
+        $this->assertStringNotContainsString('View details', $data['preview_html']);
         $this->assertFalse($data['action_recorded']);
     }
 

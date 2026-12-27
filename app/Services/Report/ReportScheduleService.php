@@ -12,6 +12,7 @@ use App\Services\Email\EmailNotificationService;
 use App\Services\Report\Tabular\ReportFilter;
 use App\Services\Report\Tabular\TabularReportExporter;
 use App\Support\DateDisplay;
+use App\Support\EmailTemplates;
 use App\Support\Refusal;
 use App\Support\ReportCatalogue;
 use Carbon\CarbonImmutable;
@@ -198,7 +199,7 @@ class ReportScheduleService
                     $rendered['html'],
                     'report.scheduled',
                     actionUrl: $hasAccount ? $link : null,
-                    actionLabel: $hasAccount ? 'Download file' : null,
+                    actionLabel: $hasAccount ? EmailTemplates::actionLabelFor('report.scheduled') : null,
                     eyebrow: $rendered['eyebrow'],
                     attachmentPath: $tooLarge ? null : $export->file_path,
                     attachmentName: $tooLarge ? null : $export->file_name,

@@ -18,7 +18,7 @@ class EmailTemplates
     /**
      * Every standard template in display order.
      *
-     * @return list<array{key:string,name:string,subject:string,body_html:string,enabled:bool,cadence:string,width?:int}>
+     * @return list<array{key:string,action_label?:string,name:string,subject:string,body_html:string,enabled:bool,cadence:string,width?:int}>
      */
     public static function all(): array
     {
@@ -796,6 +796,7 @@ This report summarizes all items that currently require attention:</p>
                 // Recipients can be any address — people with no account here — so the mail
                 // greets nobody by name and names the colleague who set it up instead.
                 'key' => 'report.scheduled',
+                'action_label' => 'Download file',
                 'name' => 'Scheduled report (รายงานตามเวลาที่ตั้งไว้)',
                 'subject' => '{{report.name}} - {{report.period}}',
                 'body_html' => '<p>Hello,</p>
@@ -813,6 +814,7 @@ This report summarizes all items that currently require attention:</p>
             [
                 // A file the reader exported from the Report Center is ready (ReportExportService::build()).
                 'key' => 'report.export_ready',
+                'action_label' => 'Download file',
                 'name' => 'Report file ready (ไฟล์รายงานพร้อมดาวน์โหลด)',
                 'subject' => '{{report.name}} - your {{report.format}} file is ready',
                 'body_html' => '<p>Hi {{user.first_name}},</p>
@@ -852,6 +854,15 @@ This report summarizes all items that currently require attention:</p>
     public static function has(string $key): bool
     {
         return self::find($key) !== null;
+    }
+
+    /** The button every template gets unless its own definition names another. */
+    public const DEFAULT_ACTION_LABEL = 'View details';
+
+    /** The button wording of a template: the real send, the preview and the test send all read it here. */
+    public static function actionLabelFor(?string $key): string
+    {
+        return self::find((string) $key)['action_label'] ?? self::DEFAULT_ACTION_LABEL;
     }
 
     /** The layout width every template gets unless its own definition asks for more. */

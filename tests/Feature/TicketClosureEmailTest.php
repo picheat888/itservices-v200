@@ -140,7 +140,7 @@ class TicketClosureEmailTest extends TestCase
         // that actually left had nothing to click.
         $mail = $this->closureMail();
         $this->assertSame(url("/tickets?tab=my&view={$ticket->id}"), $mail['url']);
-        $this->assertSame('Open the ticket', $mail['label']);
+        $this->assertSame('View details', $mail['label']);
         // tab=my, not tab=all: a requester has no All tab, and landing on one that is not
         // theirs drops them on whatever the page shows first.
         $this->assertStringNotContainsString('tab=all', $mail['url']);

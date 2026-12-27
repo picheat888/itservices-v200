@@ -51,15 +51,15 @@ class EmailSampleVars
             'stock.fulfilled_date' => DateDisplay::emailDate('2026-08-20'),
             'stock.request_summary_table' => EmailTable::render(
                 StockNotificationService::REQUEST_SUMMARY_HEADERS,
-                [['Pending Approval', '2'], ['Awaiting Completion', '1']],
+                [[StockNotificationService::REQUEST_STATUS_LABELS['pending'], '2'], [StockNotificationService::REQUEST_STATUS_LABELS['approved'], '1']],
                 [1],
                 StockNotificationService::REQUEST_SUMMARY_WIDTHS,
             ),
             'stock.requests_table' => EmailTable::render(
                 StockNotificationService::REQUEST_HEADERS,
                 [
-                    ['REQ-2026-0001', 'Piches Srisuk', DateDisplay::emailDate('2026-08-18'), 'USB-C Docking Station ×2', 'Pending Approval'],
-                    ['REQ-2026-0004', 'Manee Jaidee', DateDisplay::emailDate('2026-08-24'), 'Wireless mouse ×1', 'Awaiting Completion'],
+                    ['REQ-2026-0001', 'Piches Srisuk', DateDisplay::emailDate('2026-08-18'), 'USB-C Docking Station ×2', StockNotificationService::REQUEST_STATUS_LABELS['pending']],
+                    ['REQ-2026-0004', 'Manee Jaidee', DateDisplay::emailDate('2026-08-24'), 'Wireless mouse ×1', StockNotificationService::REQUEST_STATUS_LABELS['approved']],
                 ],
                 [],
                 StockNotificationService::REQUEST_WIDTHS,

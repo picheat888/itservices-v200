@@ -8,6 +8,7 @@ use Tests\TestCase;
 /**
  * Every system email is supposed to end in a button that opens the thing it is about.
  *
+ * The wording comes from EmailTemplates::actionLabelFor(); the URL comes from the sender.
  * The preview on the Email screen draws one unconditionally, so a template whose sender
  * passes no actionUrl looks finished on the page while the message that leaves has nothing
  * to click. Five ticket mails, both contract alerts and the new-employee mail shipped that
@@ -66,7 +67,7 @@ class EmailActionButtonTest extends TestCase
             $this->assertTrue(
                 $call['url'],
                 "A sendTemplate() call in {$call['file']} passes no action URL, so its mail arrives with no button "
-                ."— while the preview draws one anyway. Pass a url() and a label.\n\n".trim($call['args'])
+                ."— while the preview draws one anyway. Pass a url().\n\n".trim($call['args'])
             );
         }
     }

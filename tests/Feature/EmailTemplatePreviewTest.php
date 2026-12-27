@@ -2,13 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendTemplatedEmail;
 use App\Models\Email\EmailTemplate;
 use App\Models\Permission\Role;
 use App\Models\Settings\MailSetting;
 use App\Models\User;
+use App\Services\Email\EmailNotificationService;
 use App\Support\EmailTemplates;
 use Database\Seeders\EmailTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 /** The in-app preview must render through the real branded email layout. */
@@ -48,7 +51,7 @@ class EmailTemplatePreviewTest extends TestCase
 
         // Branded wrapper + eyebrow + CTA are present.
         $this->assertStringContainsString('Preview Sample Digest', $html); // eyebrow (template name)
-        $this->assertStringContainsString('Open in portal', $html);             // Quick link CTA
+        $this->assertStringContainsString('View details', $html);             // Quick link CTA
         $this->assertStringContainsString('sign in', $html);                    // login note
 
         // Placeholders are substituted (no literal {{...}} leaks into the preview).
@@ -113,6 +116,29 @@ class EmailTemplatePreviewTest extends TestCase
         }
     }
 
+    /** The preview and the queued mail carry the same button, for every standard template. */
+    public function test_the_preview_button_reads_like_the_one_in_the_sent_mail(): void
+    {
+        Queue::fake();
+        Role::create(['key' => 'super', 'name' => 'Administrator Template', 'is_system' => true]);
+        $admin = User::factory()->create(['role' => 'super']);
+        $this->seed(EmailTemplateSeeder::class);
+
+        foreach (EmailTemplates::all() as $template) {
+            $label = str_starts_with($template['key'], 'report.') ? 'Download file' : 'View details';
+            $html = $this->actingAs($admin)->post('/api/email-templates/render-preview', [
+                'key' => $template['key'], 'name' => $template['name'], 'subject' => 'S', 'body_html' => '<p>Body</p>',
+            ])->assertOk()->getContent();
+            $this->assertStringContainsString("{$label} &nbsp;&rarr;</a>", $html, $template['key']);
+
+            app(EmailNotificationService::class)->sendTemplate($template['key'], 'manee@example.com', [], 'https://desk.example/x');
+            Queue::assertPushed(
+                SendTemplatedEmail::class,
+                fn (SendTemplatedEmail $job) => $job->templateKey === $template['key'] && $job->actionLabel === $label,
+            );
+        }
+    }
+
     public function test_render_preview_renders_unsaved_draft_content(): void
     {
         Role::create(['key' => 'super', 'name' => 'Administrator Template', 'is_system' => true]);
@@ -128,7 +154,7 @@ class EmailTemplatePreviewTest extends TestCase
         $html = $res->getContent();
 
         $this->assertStringContainsString('Draft Eyebrow', $html);  // eyebrow from unsaved name
-        $this->assertStringContainsString('Open in portal', $html); // CTA present
+        $this->assertStringContainsString('View details', $html); // CTA present
         $this->assertStringNotContainsString('{{stock.items_table}}', $html); // placeholders filled
     }
 
