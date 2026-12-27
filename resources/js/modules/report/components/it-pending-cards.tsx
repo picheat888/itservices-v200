@@ -1,5 +1,5 @@
-// "คำขอที่รอ IT ส่งมอบ" cards (pages/requests-it-pending.tsx): data time, how long requests wait with bucket
-// popovers, who holds them by owner or type (the "แยกตาม" switch), and new joiners against their start day.
+// "คำขอที่รอ IT ส่งมอบ" cards (pages/requests-it-pending.tsx): data time, how long requests wait with a note
+// per age group, who holds them by owner or type (the "แยกตาม" switch), and new joiners against their start day.
 import { useT } from '@/lang';
 import { InfoPopover } from '@/shared/components/info-popover';
 import { StatusBadge } from '@/shared/components/status-badge';
@@ -26,34 +26,10 @@ import { ErrorCard, errorMessageFor } from './tabular-report-view';
 type Patch = (next: TabularFilters) => void;
 
 /** The shared age groups, worst first, in the approvals page's tones. */
-const BANDS: { key: RequestAgeBand; label: string; tone: ChartSeries['tone']; top: string; tint: string; hover: string; ink: string }[] = [
-    {
-        key: 'over_7',
-        label: 'rep_age_over_7',
-        tone: 'soft-red',
-        top: 'border-t-red-400',
-        tint: 'bg-red-500/[0.07] dark:bg-red-500/10',
-        hover: 'hover:ring-red-400/70 data-[state=open]:ring-red-400/70',
-        ink: 'text-red-700 dark:text-red-300',
-    },
-    {
-        key: 'days_4_7',
-        label: 'rep_age_days_4_7',
-        tone: 'soft-amber',
-        top: 'border-t-amber-400',
-        tint: 'bg-amber-500/[0.07] dark:bg-amber-500/10',
-        hover: 'hover:ring-amber-400/70 data-[state=open]:ring-amber-400/70',
-        ink: 'text-amber-700 dark:text-amber-300',
-    },
-    {
-        key: 'upto_3',
-        label: 'rep_age_upto_3',
-        tone: 'gray',
-        top: 'border-t-slate-400 dark:border-t-slate-500',
-        tint: 'bg-slate-500/[0.07] dark:bg-slate-500/10',
-        hover: 'hover:ring-slate-400/70 data-[state=open]:ring-slate-400/70',
-        ink: 'text-slate-700 dark:text-slate-300',
-    },
+const BANDS: { key: RequestAgeBand; label: string; tone: ChartSeries['tone'] }[] = [
+    { key: 'over_7', label: 'rep_age_over_7', tone: 'soft-red' },
+    { key: 'days_4_7', label: 'rep_age_days_4_7', tone: 'soft-amber' },
+    { key: 'upto_3', label: 'rep_age_upto_3', tone: 'gray' },
 ];
 const SERIES: ChartSeries[] = BANDS.map((b) => ({ key: b.key, label_key: b.label, tone: b.tone }));
 
@@ -162,7 +138,7 @@ function AgeCard({ data, cardRef, heldHeight }: { data: ItPendingBreakdown; card
 
     return (
         <Card ref={cardRef} className="flex flex-col overflow-clip xl:sticky xl:top-4" style={heldHeight ? { minHeight: heldHeight } : undefined}>
-            <CardTitle title={t('rep_rqi_age_title')} info={t('rep_rqi_age_note')} sub={<BandLegend />} />
+            <CardTitle title={t('rep_rqi_age_title')} info={t('rep_rqi_age_note')} />
             <div className="divide-border grid flex-1 divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0 xl:auto-rows-fr xl:grid-cols-1 xl:divide-x-0 xl:divide-y">
                 <section aria-labelledby="rqi-age-now" className={SECTION}>
                     <h3 id="rqi-age-now" className="flex flex-wrap items-baseline gap-x-2.5 text-sm font-semibold">
@@ -174,9 +150,9 @@ function AgeCard({ data, cardRef, heldHeight }: { data: ItPendingBreakdown; card
                             </span>
                         )}
                     </h3>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className={BAND_ROWS}>
                         {BANDS.map((b) => (
-                            <WaitingBucket key={b.key} band={b} figures={waiting.bands[b.key]} />
+                            <WaitingRow key={b.key} band={b} figures={waiting.bands[b.key]} whole={waiting.total} />
                         ))}
                     </div>
                 </section>
@@ -191,9 +167,11 @@ function AgeCard({ data, cardRef, heldHeight }: { data: ItPendingBreakdown; card
                                 t('rep_rqi_range').replace('{from}', f.date(delivered.from)).replace('{to}', f.date(delivered.to))}
                         </p>
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className={BAND_ROWS}>
                         {BANDS.map((b) => (
-                            <Bucket key={b.key} band={b} count={delivered.bands[b.key]} />
+                            <div key={b.key} className={BAND_ROW}>
+                                <BandLine band={b} count={delivered.bands[b.key]} whole={delivered.total} />
+                            </div>
                         ))}
                     </div>
                 </section>
@@ -202,34 +180,55 @@ function AgeCard({ data, cardRef, heldHeight }: { data: ItPendingBreakdown; card
     );
 }
 
-const SECTION = 'flex flex-col justify-center gap-2 px-5 py-3.5';
+const SECTION = 'flex flex-col gap-1.5 px-5 pt-3.5 pb-2.5';
 
-const BUCKET = 'relative flex w-full min-w-0 flex-col items-center gap-0.5 rounded-lg border-t-[3px] px-2 pt-2 pb-2.5 text-center';
+// The three rows share whatever height the card has
+const BAND_ROWS = '-mx-2 flex flex-1 flex-col justify-evenly';
+const BAND_ROW = 'grid min-h-9 w-full xl:min-h-7 grid-cols-[6.5rem_minmax(0,1fr)_2.5rem] items-center gap-3 rounded-md px-2 text-left text-sm';
 
-function BucketFace({ band, count }: { band: (typeof BANDS)[number]; count: number }) {
+/** One age group: its name, its share of the section's requests, its count. */
+function BandLine({ band, count, whole, hasNote }: { band: (typeof BANDS)[number]; count: number; whole: number; hasNote?: boolean }) {
     const t = useT();
     const f = useFormat();
     return (
         <>
-            <b className={cn('text-xl leading-tight font-bold', count === 0 ? 'text-muted-foreground font-medium' : band.ink)}>{f.number(count)}</b>
-            <span className="text-muted-foreground max-w-full truncate text-xs">{t(band.label)}</span>
+            <span className="truncate">
+                {t(band.label)}
+                {hasNote && (
+                    <span aria-hidden className="text-muted-foreground ml-1 text-xs">
+                        ⓘ
+                    </span>
+                )}
+            </span>
+            <span className="dark:bg-muted h-3 overflow-hidden rounded-full bg-slate-200">
+                {count > 0 && (
+                    <span className={cn('block h-full min-w-1 rounded-full', FILL[band.tone])} style={{ width: `${(count / whole) * 100}%` }} />
+                )}
+            </span>
+            <b className={cn('text-right tabular-nums', count === 0 ? 'text-muted-foreground font-medium' : 'font-semibold')}>{f.number(count)}</b>
         </>
     );
 }
 
-function Bucket({ band, count }: { band: (typeof BANDS)[number]; count: number }) {
-    return (
-        <div className={cn(BUCKET, band.top, band.tint)}>
-            <BucketFace band={band} count={count} />
-        </div>
-    );
-}
-
 /** A waiting group with requests opens who has them: nobody yet, no ticket, someone. */
-function WaitingBucket({ band, figures }: { band: (typeof BANDS)[number]; figures: ItPendingBreakdown['waiting']['bands'][RequestAgeBand] }) {
+function WaitingRow({
+    band,
+    figures,
+    whole,
+}: {
+    band: (typeof BANDS)[number];
+    figures: ItPendingBreakdown['waiting']['bands'][RequestAgeBand];
+    whole: number;
+}) {
     const t = useT();
     const f = useFormat();
-    if (figures.total === 0) return <Bucket band={band} count={0} />;
+    if (figures.total === 0) {
+        return (
+            <div className={BAND_ROW}>
+                <BandLine band={band} count={0} whole={whole} />
+            </div>
+        );
+    }
     const heading = t('rep_rqi_bucket_head').replace('{band}', t(band.label)).replace('{n}', f.number(figures.total));
     const rows: [string, number][] = [
         ['rep_rqi_unassigned', figures.unassigned],
@@ -240,7 +239,7 @@ function WaitingBucket({ band, figures }: { band: (typeof BANDS)[number]; figure
     return (
         <InfoPopover
             label={t('rep_rqi_bucket_label').replace('{band}', t(band.label)).replace('{n}', f.number(figures.total))}
-            className={cn(BUCKET, band.top, band.tint, band.hover, 'press cursor-pointer ring-1 ring-transparent transition-shadow')}
+            className={cn(BAND_ROW, 'hover:bg-accent data-[state=open]:bg-accent cursor-pointer transition-colors')}
             content={
                 <div className="min-w-44">
                     <div className="mb-1 font-semibold">{heading}</div>
@@ -253,10 +252,7 @@ function WaitingBucket({ band, figures }: { band: (typeof BANDS)[number]; figure
                 </div>
             }
         >
-            <BucketFace band={band} count={figures.total} />
-            <span aria-hidden className="text-muted-foreground absolute top-1 right-2 text-xs leading-none">
-                ⓘ
-            </span>
+            <BandLine band={band} count={figures.total} whole={whole} hasNote />
         </InfoPopover>
     );
 }
