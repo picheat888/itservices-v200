@@ -41,7 +41,7 @@ class RequestListService
         $canComplete = $this->canComplete($viewer);
 
         // Actionable first, newest within each group; approver.user and ticket.assignee avoid a query per row
-        $query = $this->visibleTo($viewer)(ServiceRequest::with([...self::approvalsWithParent(), 'approvals.approver.user', 'approvals.actedBy.employee', 'ticket.assignee.employee', 'employee.position', 'employee.department']));
+        $query = $this->visibleTo($viewer)(ServiceRequest::with([...self::approvalsWithParent(), 'approvals.approver.user', 'approvals.approver.position', 'approvals.approver.department', 'approvals.actedBy.employee', 'ticket.assignee.employee', 'employee.position', 'employee.department']));
         // Every order ends on the id so server-side pages never repeat or drop a row
         match ($filters['sort']) {
             'activity' => $query->orderByDesc('last_activity_at')->latest('id'),

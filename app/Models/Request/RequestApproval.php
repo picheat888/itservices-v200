@@ -53,6 +53,12 @@ class RequestApproval extends Model
         ];
     }
 
+    /** The approver signs in place of a position nobody in the reporting line holds. */
+    public function standsIn(): bool
+    {
+        return $this->status !== ApprovalStatus::Skipped && $this->skip_reason === ApprovalSkipReason::NoMatchingPosition;
+    }
+
     /**
      * True when this step is open to a group rather than to one named person: a department
      * step configured by position. The first eligible person to act takes it, and acting

@@ -1409,6 +1409,10 @@ export interface RequestApproval {
     approver_employee_id: number | null;
     approver_name: string | null;
     approver_name_th?: string | null;
+    approver_position?: string | null;
+    /** The named approver's own department, on the single-request endpoint. */
+    approver_own_department?: string | null;
+    approver_own_department_th?: string | null;
     /** Set only while a department step is still open to a group rather than to one person. */
     approver_department?: string | null;
     approver_department_th?: string | null;
@@ -1423,6 +1427,8 @@ export interface RequestApproval {
     /** What a person wrote on the step — never a system explanation. */
     note: string | null;
     skip_reason: ApprovalSkipReason | null;
+    /** The approver signs in place of a position nobody in the reporting line holds. */
+    stands_in: boolean;
     acted_by_name: string | null;
     acted_by_name_th?: string | null;
     became_current_at: string | null;
@@ -1491,7 +1497,14 @@ export interface ServiceRequest {
     ticket?: { id: number; ticket_no: string; status: string | null; assignee: string | null; assignee_th?: string | null } | null;
     approvals?: RequestApproval[];
     /** Compact chain summary for table rows (WorkflowMini). */
-    progress: { total: number; done: number; current_label: string | null; current_approver: string | null; current_approver_th?: string | null };
+    progress: {
+        total: number;
+        done: number;
+        current_label: string | null;
+        current_approver: string | null;
+        current_approver_th?: string | null;
+        current_approver_position?: string | null;
+    };
     can_approve: boolean;
     can_cancel: boolean;
     can_complete: boolean;

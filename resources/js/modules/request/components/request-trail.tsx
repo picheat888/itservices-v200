@@ -1,11 +1,12 @@
 import { useT } from '@/lang';
+import { StatusBadge } from '@/shared/components/status-badge';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { localName, localPair } from '@/shared/lib/local-name';
-import { REQUEST_SKIP_REASON_LABEL } from '@/shared/lib/request-meta';
+import { REQUEST_SKIP_REASON_LABEL, REQUEST_STATUS_META } from '@/shared/lib/request-meta';
 import { cn } from '@/shared/lib/utils';
 import type { ApprovalBlock, ApprovalSkipReason, RequestApproval, ServiceRequest } from '@/shared/types';
 import { useUiStore } from '@/stores/ui';
-import { Ban, Bell, Check, Flag, KeyRound, SkipForward, UserX, X } from 'lucide-react';
+import { Ban, Bell, Check, Flag, KeyRound, SkipForward, UserRound, UsersRound, UserX, X } from 'lucide-react';
 import { blockedNoteKey } from '../lib/approval-block';
 
 /** `cancelled` = withdrawn by the requester, or the IT step closed without delivery (muted, not the red of a refusal). */
@@ -24,6 +25,17 @@ interface TrailItem {
     blockedNote?: string | null;
     /** Why the engine skipped the step, if it did — also written in the reader's language. */
     skipReason?: ApprovalSkipReason | null;
+    /** Who holds the step: a person, the alternates, or a department's positions. */
+    holder?: string | null;
+    /** The step is still open to several people rather than one. */
+    heldByGroup?: boolean;
+    /** The named approver's own position and department. */
+    holderPosition?: string | null;
+    holderDepartment?: string | null;
+    /** The step waits for its approver now, shown with the request's own pending badge. */
+    awaitingApproval?: boolean;
+    /** The approver signs in place of a position nobody in the line holds. */
+    standsIn?: boolean;
 }
 
 /** "QC Dept.: Asst. Manager / Manager" — who is holding a step that names no one person. */
@@ -36,6 +48,14 @@ function departmentTitle(row: RequestApproval, lang: string): string {
 /** The alternates holding a step, on one line (whichever signs first closes it). */
 function candidatesTitle(row: RequestApproval, lang: string): string {
     return (row.approver_candidates ?? []).map((name, i) => localPair(name, row.approver_candidates_th?.[i], lang)).join(', ');
+}
+
+/** Who holds a step: the named approver, else the alternates or the department it is open to. */
+function holderOf(row: RequestApproval, lang: 'en' | 'th'): string | null {
+    if (row.approver_name) return localPair(row.approver_name, row.approver_name_th, lang);
+    if ((row.approver_candidates ?? []).length > 0) return candidatesTitle(row, lang);
+
+    return row.approver_department ? departmentTitle(row, lang) : null;
 }
 
 /** Vertical approval trail: submitted, each approval step, then the IT step or the rejection notice. */
@@ -61,7 +81,7 @@ export function RequestTrail({ request }: { request: ServiceRequest }) {
             case 'rejected':
                 return t('req_trail_rejected');
             case 'current':
-                return t('req_trail_waiting');
+                return ''; // Shown as a badge
             case 'skipped':
                 return t('req_trail_skipped');
             default:
@@ -71,7 +91,7 @@ export function RequestTrail({ request }: { request: ServiceRequest }) {
 
     /** The IT step in its own words; once a ticket exists, the ticket's state. */
     const completionMeta = (row: RequestApproval): string => {
-        if (row.status === 'waiting') return t('req_trail_after_approvals');
+        if (row.status === 'waiting') return t('req_trail_queued');
         if (row.status === 'approved') {
             const done = row.acted_by_name
                 ? t('req_trail_completed_by').replace('{name}', localPair(row.acted_by_name, row.acted_by_name_th, lang) ?? '')
@@ -127,15 +147,7 @@ export function RequestTrail({ request }: { request: ServiceRequest }) {
                 ) : (
                     <span className="text-[11px] leading-none font-bold [text-box:trim-both_cap_alphabetic]">{row.position}</span>
                 ),
-            // An untaken group step names its people, or its department and positions
-            title: isCompletion
-                ? t('req_trail_completion')
-                : (localPair(row.approver_name, row.approver_name_th, lang) ??
-                  ((row.approver_candidates ?? []).length > 0
-                      ? candidatesTitle(row, lang)
-                      : row.approver_department
-                        ? departmentTitle(row, lang)
-                        : row.label)),
+            title: isCompletion ? t('req_trail_completion') : row.label,
             // A skip reason shows in the amber note instead
             meta: isCompletion ? completionMeta(row) : row.status === 'skipped' && row.skip_reason ? '' : stepMeta(row),
             // Decided or closed steps say when; open, queued and skipped steps have no time.
@@ -144,6 +156,12 @@ export function RequestTrail({ request }: { request: ServiceRequest }) {
             blocked: row.blocked,
             blockedNote: blockedNoteKey(row),
             skipReason: row.skip_reason,
+            holder: isCompletion ? null : holderOf(row, lang),
+            heldByGroup: !row.approver_name,
+            holderPosition: row.approver_name ? row.approver_position : null,
+            holderDepartment: row.approver_name ? localPair(row.approver_own_department, row.approver_own_department_th, lang) : null,
+            awaitingApproval: !isCompletion && row.status === 'current',
+            standsIn: row.stands_in,
         });
     }
 
@@ -203,12 +221,34 @@ export function RequestTrail({ request }: { request: ServiceRequest }) {
                         >
                             {item.title}
                         </div>
+                        {item.holder && (
+                            <div className="mt-1 flex items-start gap-1.5 text-sm leading-snug">
+                                {item.heldByGroup ? (
+                                    <UsersRound className="text-muted-foreground mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                ) : (
+                                    <UserRound className="text-muted-foreground mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                )}
+                                <span className="min-w-0">{item.holder}</span>
+                            </div>
+                        )}
+                        {(item.holderPosition || item.holderDepartment) && (
+                            <div className="text-muted-foreground mt-0.5 flex flex-wrap gap-x-3 text-xs leading-snug">
+                                {item.holderPosition && <span>{item.holderPosition}</span>}
+                                {item.holderDepartment && <span>{item.holderDepartment}</span>}
+                            </div>
+                        )}
+                        {item.awaitingApproval && (
+                            <StatusBadge tone={REQUEST_STATUS_META.pending.tone} className="mt-1.5">
+                                {t(REQUEST_STATUS_META.pending.labelKey)}
+                            </StatusBadge>
+                        )}
                         {(item.meta || item.metaTime) && (
                             <div className="text-muted-foreground mt-0.5 flex flex-wrap gap-x-3 text-xs leading-snug">
                                 {item.meta && <span>{item.meta}</span>}
                                 {item.metaTime && <span>{item.metaTime}</span>}
                             </div>
                         )}
+                        {item.standsIn && <div className="text-muted-foreground mt-1 text-xs leading-snug">{t('req_trail_stands_in')}</div>}
                         {item.skipReason && (
                             <div className="mt-1.5 flex items-center gap-1.5 rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-xs leading-relaxed text-amber-700 dark:text-amber-400">
                                 <SkipForward className="h-3.5 w-3.5 shrink-0" />

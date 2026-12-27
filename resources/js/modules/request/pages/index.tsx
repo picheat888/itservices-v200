@@ -336,7 +336,10 @@ export default function RequestsPage() {
                             text={localPair(r.progress.current_approver, r.progress.current_approver_th, lang) ?? r.progress.current_label}
                             className="text-sm"
                         />
-                        {r.progress.current_approver && <TruncText text={r.progress.current_label} className="text-muted-foreground text-xs" />}
+                        {/* The approver's own position; the step name would read as theirs */}
+                        {r.progress.current_approver && (
+                            <TruncText text={r.progress.current_approver_position ?? ''} className="text-muted-foreground text-xs" />
+                        )}
                     </div>
                 ) : (
                     <span className="text-muted-foreground">—</span>

@@ -18,6 +18,8 @@ class RequestApprovalResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $department = $this->relationLoaded('approver') && $this->approver?->relationLoaded('department') ? $this->approver->department : null;
+
         return [
             'id' => $this->id,
             'position' => $this->position,
@@ -28,6 +30,9 @@ class RequestApprovalResource extends JsonResource
             'approver_employee_id' => $this->approver_employee_id,
             'approver_name' => $this->approver_name,
             'approver_name_th' => $this->relationLoaded('approver') ? $this->approver?->name_th : null,
+            'approver_position' => $this->relationLoaded('approver') && $this->approver?->relationLoaded('position') ? $this->approver->position?->title : null,
+            'approver_own_department' => $department?->name,
+            'approver_own_department_th' => $department?->name_th,
             // A department step open to a group has no name to show: the reader is told
             // which department is holding it, and at which positions, so "waiting on" says
             // something rather than sitting blank.
@@ -58,7 +63,8 @@ class RequestApprovalResource extends JsonResource
             // Why the engine skipped this step, as a code the SPA writes out in the
             // reader's language (`req_skip_*`). Snapshotted: it stays true whatever
             // the org chart does afterwards.
-            'skip_reason' => $this->skip_reason?->value,
+            'skip_reason' => $this->standsIn() ? null : $this->skip_reason?->value,
+            'stands_in' => $this->standsIn(),
             // Live, never snapshotted: why nobody can act on this open step ('left' | 'vacant' | 'no_account'), null when somebody can
             'blocked' => $this->blockedReason(),
             'acted_by_name' => $this->acted_by_name,

@@ -270,7 +270,7 @@ class RequestListQueryCountTest extends TestCase
             'last_activity_at' => now(),
         ]);
         $boss = $this->person('Boss');
-        $boss->update(['first_name_th' => 'หัวหน้า']);
+        $boss->update(['first_name_th' => 'หัวหน้า', 'position_id' => $this->positionId('Vice President')]);
         $this->row($request, 1, [
             'actor_type' => 'chain', 'label' => 'Direct manager', 'approver_employee_id' => $boss->id,
             'approver_name' => $boss->name, 'status' => ApprovalStatus::Current->value,
@@ -281,6 +281,10 @@ class RequestListQueryCountTest extends TestCase
         $this->assertSame('Supervisor', $row['requester']['position']);
         $this->assertSame($boss->name, $row['progress']['current_approver']);
         $this->assertSame('Direct manager', $row['progress']['current_label']);
+        $this->assertSame('Vice President', $row['progress']['current_approver_position']);
+        $this->getJson("/api/service-requests/{$request->id}")
+            ->assertJsonPath('data.approvals.0.approver_position', 'Vice President')
+            ->assertJsonPath('data.approvals.0.approver_own_department_th', 'ควบคุมคุณภาพ');
         $this->assertSame('ผู้ขอ ทดสอบ', $row['requester']['name_th']);
         $this->assertSame('ควบคุมคุณภาพ', $row['requester']['department_th']);
         $this->assertSame('หัวหน้า', $row['progress']['current_approver_th']);

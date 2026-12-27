@@ -108,6 +108,7 @@ class ServiceRequestResource extends JsonResource
                 'current_label' => $current?->label,
                 'current_approver' => $current?->approver_name,
                 'current_approver_th' => $current !== null && $current->relationLoaded('approver') ? $current->approver?->name_th : null,
+                'current_approver_position' => $current !== null && $current->relationLoaded('approver') && $current->approver?->relationLoaded('position') ? $current->approver->position?->title : null,
             ],
             'can_approve' => $canApprove,
             'can_cancel' => $viewer !== null && $this->status === RequestStatus::Pending

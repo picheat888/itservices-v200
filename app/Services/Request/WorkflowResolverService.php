@@ -411,7 +411,8 @@ class WorkflowResolverService
      * Safety net: a request must not settle itself. When the line has people in it
      * but no rung found a holder — an org chart whose titles do not line up with the
      * workflow — the highest person in the line signs the last chain rung instead of
-     * every approval being skipped and the request finalising unapproved.
+     * every approval being skipped and the request finalising unapproved. The row keeps
+     * its skip reason: open with a reason means the approver stands in (RequestApproval::standsIn).
      *
      * @param  Collection<int, array<string, mixed>>  $rows
      * @param  Collection<int, Employee>  $chain
@@ -436,7 +437,7 @@ class WorkflowResolverService
                 'approver_employee_id' => $top->id,
                 'approver_name' => $top->name,
                 'status' => ApprovalStatus::Waiting->value,
-                'skip_reason' => null,
+                'skip_reason' => ApprovalSkipReason::NoMatchingPosition->value,
             ]
             : $row);
     }

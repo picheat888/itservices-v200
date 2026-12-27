@@ -26,7 +26,7 @@ class RequestController extends Controller
      *
      * @var list<string>
      */
-    private const DETAIL_RELATIONS = ['approvals.approver.user', 'approvals.actedBy.employee', 'ticket.assignee.employee', 'submittedBy.employee', 'workflow', 'employee.position', 'employee.department', 'attachments'];
+    private const DETAIL_RELATIONS = ['approvals.approver.user', 'approvals.approver.position', 'approvals.approver.department', 'approvals.actedBy.employee', 'ticket.assignee.employee', 'submittedBy.employee', 'workflow', 'employee.position', 'employee.department', 'attachments'];
 
     public function __construct(private readonly RequestService $service) {}
 

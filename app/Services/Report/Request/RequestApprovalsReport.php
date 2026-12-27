@@ -224,7 +224,7 @@ class RequestApprovalsReport extends TabularReport
             ReportColumn::number('days', 'ใช้เวลา (วัน)', fn (RequestApproval $s) => ApprovalFacts::days($s))->labelKey('rep_c_rqa_days'),
             ReportColumn::enum('status', 'สถานะ', fn (RequestApproval $s) => $s->status->value === 'waiting' ? 'withdrawn' : $s->status->value, self::ROW_STATUS_KEYS, self::ROW_STATUS_TH),
             ReportColumn::text('note', 'หมายเหตุ', fn (RequestApproval $s) => $s->note)->labelKey('rep_c_rqa_note'),
-            ReportColumn::enum('skip_reason', 'เหตุผลที่ข้าม', fn (RequestApproval $s) => $s->skip_reason?->value, self::SKIP_KEYS, self::SKIP_TH)
+            ReportColumn::enum('skip_reason', 'เหตุผลที่ข้าม', fn (RequestApproval $s) => $notSkipped($s) ? null : $s->skip_reason?->value, self::SKIP_KEYS, self::SKIP_TH)
                 ->labelKey('rep_c_rqa_skip_reason')->hiddenByDefault(),
             ReportColumn::enum('request_status', 'สถานะคำขอ', fn (RequestApproval $s) => $s->request?->status, self::STATUS_KEYS, self::STATUS_TH)->sheetOnly(),
         ];

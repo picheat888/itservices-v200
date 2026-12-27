@@ -9,6 +9,7 @@ use App\Enums\Request\RequestType;
 use App\Models\Access\FileShare;
 use App\Models\Employee\Employee;
 use App\Models\Employee\Position;
+use App\Models\Request\RequestApproval;
 use App\Models\User;
 use App\Models\Workflow\Workflow;
 use App\Services\Request\WorkflowResolverService;
@@ -188,6 +189,10 @@ class RequestResolutionTest extends TestCase
         // No Supervisor and no Manager above them — but a request must not approve
         // itself, so the highest person in the line carries it.
         $this->assertSame([$soloBoss->id], $rows->pluck('approver_employee_id')->filter()->values()->all());
+
+        // The row says it is a stand-in; a skipped row and an ordinary approver do not
+        $standsIn = fn (array $row) => (new RequestApproval($row))->standsIn();
+        $this->assertSame([false, true, false], $rows->map($standsIn)->all());
     }
 
     public function test_the_seeded_route_reaches_the_supervisor_the_manager_and_the_vp(): void
