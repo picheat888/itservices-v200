@@ -178,7 +178,7 @@ export interface TicketOverviewSummary {
     }[];
     options: {
         departments: { id: number; name: string; name_th: string | null }[];
-        assignees: { id: number; name: string }[];
+        assignees: { id: number; name: string; name_th?: string | null }[];
         categories: string[];
     };
 }
@@ -868,6 +868,7 @@ export interface ContractClosedRow {
     unpaid: number;
     reason: string | null;
     by: string | null;
+    by_th: string | null;
 }
 
 /** Where a hardware contract's linked assets came from: any rented unit makes it a rental. */
@@ -1078,12 +1079,13 @@ export interface RequestStuckStep {
     type: string;
     label: string;
     position: number;
-    approver: { name: string; code: string | null; kind: 'person' | 'group_step' | 'unlinked_account' };
+    approver: { name: string; name_th: string | null; code: string | null; kind: 'person' | 'group_step' | 'unlinked_account' };
     /** Why nobody can approve it; null for an ordinary wait. */
     reason: 'left' | 'vacant' | 'no_account' | null;
     /** "Y-m-d", the approver's last day when they have left. */
     approver_left_on: string | null;
     requester: string;
+    requester_th: string | null;
     became_current_at: string;
     days: number;
     age_band: RequestAgeBand;
@@ -1103,6 +1105,7 @@ export interface RequestApproverStats {
 export interface RequestApproverRow extends RequestApproverStats {
     key: string;
     name: string;
+    name_th: string | null;
     code: string | null;
     department: ChartLabel | null;
     kind: 'person' | 'group_step' | 'unlinked_account';
@@ -1124,6 +1127,7 @@ export interface RequestEnding {
     stop_position: number | null;
     /** The rejecting approver, the canceller, or IT's closer; null when not recorded. */
     decided_by: string | null;
+    decided_by_th: string | null;
     /** The note or cancel reason; null when not recorded. */
     reason: string | null;
     at: string;
@@ -1135,9 +1139,9 @@ export interface RequestSkipReasonRow {
     requests: number;
     labels: Record<string, number>;
     unapproved_requests: number;
-    top_requesters: { name: string; count: number }[];
+    top_requesters: { name: string; name_th: string | null; count: number }[];
     ownerless_resources: { name: string; code: string | null }[];
-    managerless_requesters: { name: string; code: string | null }[];
+    managerless_requesters: { name: string; name_th: string | null; code: string | null }[];
     resources: { name: string; code: string | null }[];
     departments: { department: ChartLabel | null; positions: string[] }[];
 }
@@ -1205,7 +1209,9 @@ export interface ItPendingJoiner {
         late_days: number;
         has_ticket: boolean;
         assignee: string | null;
+        assignee_th: string | null;
         current_approver: string | null;
+        current_approver_th: string | null;
     }[];
 }
 

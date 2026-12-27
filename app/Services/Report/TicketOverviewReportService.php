@@ -7,6 +7,7 @@ use App\Enums\Ticket\TicketStatus;
 use App\Models\Employee\Department;
 use App\Models\Ticket\Ticket;
 use App\Models\User;
+use App\Services\Report\Tabular\Options;
 use App\Support\Permissions;
 use App\Support\TicketSla;
 use Carbon\CarbonImmutable;
@@ -482,7 +483,7 @@ class TicketOverviewReportService
      * Categories are limited to the viewer's ticket levels so the filter never offers
      * a category the population itself can never contain.
      *
-     * @return array{departments: list<array{id: int, name: string, name_th: ?string}>, assignees: list<array{id: int, name: string}>, categories: list<string>}
+     * @return array{departments: list<array{id: int, name: string, name_th: ?string}>, assignees: list<array{id: int, name: string, name_th: ?string}>, categories: list<string>}
      */
     private function options(User $viewer): array
     {
@@ -490,7 +491,10 @@ class TicketOverviewReportService
 
         return [
             'departments' => Department::query()->orderBy('name')->get(['id', 'name', 'name_th'])->toArray(),
-            'assignees' => User::query()->whereIn('id', $assigneeIds)->orderBy('name')->get(['id', 'name'])->toArray(),
+            'assignees' => array_map(
+                fn (array $o) => ['id' => $o['value'], 'name' => $o['label'], 'name_th' => $o['label_th']],
+                Options::users($assigneeIds),
+            ),
             'categories' => Permissions::ticketLevelsFor($viewer),
         ];
     }

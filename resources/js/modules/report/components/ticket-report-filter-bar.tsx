@@ -11,7 +11,8 @@
 import { useT } from '@/lang';
 import { SearchableSelect } from '@/shared/components/searchable-select';
 import { ToneDot } from '@/shared/components/status-badge';
-import { localName } from '@/shared/lib/local-name';
+import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { localName, nameSearch } from '@/shared/lib/local-name';
 import { cn } from '@/shared/lib/utils';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { DateRangeInput } from '@/shared/ui/date-range-input';
@@ -23,7 +24,6 @@ import type { TicketOverviewSummary, TicketReportFilters } from '../types';
 import { ClearFiltersBadge, FILTER_ACTIVE, FilterField, FilterRow, useWithAllOption } from './filter-row';
 import { FILTER_SELECT_ALL as ALL } from './filter-select';
 import { categoryKey, priorityKey } from './ticket-labels';
-import { useNumberFormat } from '@/shared/hooks/use-number-format';
 
 const PRIORITIES = [
     { value: 'critical', tone: 'red' },
@@ -149,7 +149,9 @@ export function TicketReportFilterBar({
                         active={!!filters.assignee_id}
                         value={filters.assignee_id ? String(filters.assignee_id) : ALL}
                         onChange={(v) => onChange({ assignee_id: v === ALL ? null : Number(v) })}
-                        options={withAll((options?.assignees ?? []).map((a) => ({ value: String(a.id), label: a.name, search: a.name })))}
+                        options={withAll(
+                            (options?.assignees ?? []).map((a) => ({ value: String(a.id), label: localName(a, lang), search: nameSearch(a) })),
+                        )}
                     />
                 </div>
             </FilterField>

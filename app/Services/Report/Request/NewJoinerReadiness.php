@@ -49,7 +49,7 @@ final class NewJoinerReadiness
             ->get();
 
         $requests = ServiceRequest::query()
-            ->with(['ticket.assignee:id,name', 'approvals' => fn (HasMany $q) => $q->where('status', ApprovalStatus::Current->value)])
+            ->with(['ticket.assignee:id,name,employee_id', 'ticket.assignee.employee:id,first_name_th,last_name_th', 'approvals' => fn (HasMany $q) => $q->where('status', ApprovalStatus::Current->value)->with('approver:id,first_name_th,last_name_th')])
             ->where('origin', RequestOrigin::Onboarding->value)
             ->whereIn('employee_id', $joiners->pluck('id'))
             ->orderBy('id')
@@ -140,7 +140,9 @@ final class NewJoinerReadiness
                 'late_days' => $r->completed_at ? max(0, self::wholeDays($start, $r->completed_at)) : 0,
                 'has_ticket' => $r->ticket_id !== null,
                 'assignee' => $r->ticket?->assignee?->name,
+                'assignee_th' => $r->ticket?->assignee?->name_th,
                 'current_approver' => $this->currentApprover($r),
+                'current_approver_th' => $r->approvals->first()?->approver?->name_th,
             ])->values()->all(),
         ];
     }

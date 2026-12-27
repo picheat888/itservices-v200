@@ -91,17 +91,37 @@ class RequestApprovalsReport extends TabularReport
     /**
      * Everybody a step has reached: people first, then department steps and accounts with no employee.
      *
-     * @return list<array{value: string, label: string, label_th: null}>
+     * @return list<array{value: string, label: string, label_th: ?string}>
      */
     private function approverOptions(): array
     {
-        return $this->approverOptions ??= RequestApproval::query()->where('kind', 'approval')->whereNotNull('became_current_at')
+        return $this->approverOptions ??= $this->loadApproverOptions();
+    }
+
+    /** @return list<array{value: string, label: string, label_th: ?string}> */
+    private function loadApproverOptions(): array
+    {
+        // The first and last account and employee behind each name tell whether it stands for one person
+        $entries = RequestApproval::query()->where('kind', 'approval')->whereNotNull('became_current_at')
             ->selectRaw('COALESCE(acted_by_name, approver_name, label) as approver_key')
             ->selectRaw('MAX(CASE WHEN approver_employee_id IS NOT NULL OR acted_by_user_id IS NOT NULL THEN 1 ELSE 0 END) as named')
+            ->selectRaw('MIN(acted_by_user_id) as first_user, MAX(acted_by_user_id) as last_user')
+            ->selectRaw('MIN(CASE WHEN acted_by_name IS NULL THEN approver_employee_id END) as first_employee')
+            ->selectRaw('MAX(CASE WHEN acted_by_name IS NULL THEN approver_employee_id END) as last_employee')
             ->groupByRaw('COALESCE(acted_by_name, approver_name, label)')
-            ->get()
+            ->get();
+        $users = User::query()->with('employee:id,first_name_th,last_name_th')
+            ->whereIn('id', $entries->pluck('first_user')->merge($entries->pluck('last_user'))->filter()->unique())->get(['id', 'employee_id'])->keyBy('id');
+        $employees = Employee::query()
+            ->whereIn('id', $entries->pluck('first_employee')->merge($entries->pluck('last_employee'))->filter()->unique())->get(['id', 'first_name_th', 'last_name_th'])->keyBy('id');
+        $thaiName = fn ($r): ?string => ApprovalFacts::sharedThaiName(
+            collect([$users->get($r->first_user), $users->get($r->last_user), $employees->get($r->first_employee), $employees->get($r->last_employee)])
+                ->filter()->map(fn (User|Employee $person): ?string => $person->name_th),
+        );
+
+        return $entries
             ->sortBy([fn ($a, $b) => (int) $b->named <=> (int) $a->named, fn ($a, $b) => strcmp($a->approver_key, $b->approver_key)])
-            ->map(fn ($r) => ['value' => (string) $r->approver_key, 'label' => (string) $r->approver_key, 'label_th' => null])->values()->all();
+            ->map(fn ($r) => ['value' => (string) $r->approver_key, 'label' => (string) $r->approver_key, 'label_th' => $thaiName($r)])->values()->all();
     }
 
     /**
@@ -176,7 +196,7 @@ class RequestApprovalsReport extends TabularReport
         return [
             ReportColumn::text('request_no', 'เลขที่คำขอ', fn (RequestApproval $s) => $s->request?->reference)
                 ->linkTo('/requests', fn (RequestApproval $s) => $s->service_request_id),
-            ReportColumn::text('requester', 'ผู้ขอ', fn (RequestApproval $s) => $s->request?->requester_name),
+            ReportColumn::localized('requester', 'ผู้ขอ', fn (RequestApproval $s) => ['name' => $s->request?->requester_name, 'name_th' => $s->request?->employee?->name_th]),
             ReportColumn::text('requester_code', 'รหัสพนักงานผู้ขอ', fn (RequestApproval $s) => $s->request?->employee?->code)->sheetOnly()
                 ->describe('รหัสพนักงานของผู้ขอ ใช้เชื่อมกับตารางพนักงาน'),
             ReportColumn::localized('department', 'แผนกผู้ขอ', fn (RequestApproval $s) => $this->requesterDepartment($s->request))
@@ -185,7 +205,7 @@ class RequestApprovalsReport extends TabularReport
             ReportColumn::enum('request_type', 'ประเภทคำขอ', fn (RequestApproval $s) => $s->request?->type, self::typeKeys(), self::typeTh()),
             ReportColumn::text('step', 'ชื่อขั้น', fn (RequestApproval $s) => $s->label)->labelKey('rep_c_rqa_step'),
             ReportColumn::number('position', 'ลำดับขั้น', fn (RequestApproval $s) => $s->position)->labelKey('rep_c_rqa_position')->hiddenByDefault(),
-            ReportColumn::text('approver', 'ผู้อนุมัติ', fn (RequestApproval $s) => $notSkipped($s) ? ApprovalFacts::key($s) : null),
+            ReportColumn::localized('approver', 'ผู้อนุมัติ', fn (RequestApproval $s) => $notSkipped($s) ? array_intersect_key(ApprovalFacts::person($s), ['name' => true, 'name_th' => true]) : null),
             // Drawn under the approver's name on the page.
             ReportColumn::text('approver_code', 'รหัสพนักงานผู้อนุมัติ', fn (RequestApproval $s) => $notSkipped($s) ? ApprovalFacts::person($s)['code'] : null)
                 ->labelKey('rep_c_rqa_approver_code')->hiddenByDefault(),
@@ -358,10 +378,11 @@ class RequestApprovalsReport extends TabularReport
                 'type' => $step->request->type->value,
                 'label' => $step->label,
                 'position' => $step->position,
-                'approver' => ['name' => $person['name'], 'code' => $person['code'], 'kind' => $person['kind']],
+                'approver' => ['name' => $person['name'], 'name_th' => $person['name_th'], 'code' => $person['code'], 'kind' => $person['kind']],
                 'reason' => $reason,
                 'approver_left_on' => $reason === 'left' ? $step->approver?->last_day?->format('Y-m-d') : null,
                 'requester' => $step->request->requester_name,
+                'requester_th' => $step->request->employee?->name_th,
                 'became_current_at' => $step->became_current_at->format('Y-m-d H:i'),
                 'days' => $days,
                 'age_band' => self::ageBand($days),
@@ -400,20 +421,23 @@ class RequestApprovalsReport extends TabularReport
         // The people the steps name, read once
         $approverIds = array_values(array_unique(array_filter(array_column($reached, 'approver_employee_id'))));
         $userIds = array_values(array_unique(array_filter(array_column($reached, 'acted_by_user_id'))));
-        $approvers = Employee::query()->select(['id', 'code', 'first_name', 'last_name', 'status', 'last_day', 'department_id'])
+        $approvers = Employee::query()->select(['id', 'code', 'first_name', 'last_name', 'first_name_th', 'last_name_th', 'status', 'last_day', 'department_id'])
             ->with(['department:id,code,name,name_th', 'user:id,employee_id'])->whereIn('id', $approverIds)->get()->keyBy('id');
         $actors = User::query()->select(['id', 'employee_id'])
-            ->with(['employee:id,code,department_id', 'employee.department:id,code,name,name_th'])->whereIn('id', $userIds)->get()->keyBy('id');
+            ->with(['employee:id,code,first_name_th,last_name_th,department_id', 'employee.department:id,code,name,name_th'])->whereIn('id', $userIds)->get()->keyBy('id');
         $employeeOf = fn (array $r): ?Employee => $r['acted_by_user_id'] !== null ? $actors->get($r['acted_by_user_id'])?->employee : $approvers->get($r['approver_employee_id']);
-        $personOf = fn (array $r): array => ApprovalFacts::personOf($employeeOf($r), $r['acted_by_user_id'] !== null || $r['acted_by_name'] !== null, $r['key']);
+        $personOf = fn (array $r): array => ApprovalFacts::personOf($employeeOf($r), $r['acted_by_user_id'], $r['acted_by_name'], $r['key']);
 
         $byKey = [];
+        $peopleByKey = [];
         foreach ($reached as $row) {
             $byKey[$row['key']][] = $row;
+            $who = $row['acted_by_name'] === null ? 'employee '.$row['approver_employee_id'] : 'user '.$row['acted_by_user_id'];
+            $peopleByKey[$row['key']][$who] = $row;
         }
 
         $rows = collect($byKey)
-            ->map(function (array $set, string|int $key) use ($summarise, $departments, $personOf, $approvers) {
+            ->map(function (array $set, string|int $key) use ($summarise, $departments, $personOf, $approvers, $peopleByKey) {
                 $named = null;
                 foreach ($set as $candidate) {
                     if ($personOf($candidate)['kind'] === 'person') {
@@ -429,6 +453,7 @@ class RequestApprovalsReport extends TabularReport
                 return [
                     'key' => (string) $key,
                     'name' => $person['name'],
+                    'name_th' => ApprovalFacts::sharedThaiName(array_map(fn (array $r) => $personOf($r)['name_th'], $peopleByKey[$key])),
                     'code' => $person['code'],
                     'department' => $person['kind'] === 'group_step' ? ($group ? ['name' => $group->name, 'name_th' => $group->name_th] : null) : $person['department'],
                     'kind' => $person['kind'],
@@ -451,7 +476,7 @@ class RequestApprovalsReport extends TabularReport
     /**
      * Ended requests newest first, and the counts the outcome segments show.
      *
-     * @param  list<array{request: ServiceRequest, outcome: string, step: RequestApproval, by: ?string, reason: ?string, at: Carbon}>  $endings
+     * @param  list<array{request: ServiceRequest, outcome: string, step: RequestApproval, by: ?string, by_th: ?string, reason: ?string, at: Carbon}>  $endings
      * @return array{counts: array<string, int>, rows: list<array<string, mixed>>}
      */
     private function endings(array $endings): array
@@ -465,6 +490,7 @@ class RequestApprovalsReport extends TabularReport
             'stop_label' => $e['outcome'] === 'not_delivered' ? null : $e['step']->label,
             'stop_position' => $e['outcome'] === 'not_delivered' ? null : $e['step']->position,
             'decided_by' => $e['by'],
+            'decided_by_th' => $e['by_th'],
             'reason' => filled($e['reason']) ? trim((string) $e['reason']) : null,
             'at' => $e['at']->format('Y-m-d H:i'),
         ], $endings);
@@ -516,14 +542,18 @@ class RequestApprovalsReport extends TabularReport
                 'requests' => count($requestIds),
                 'labels' => $set->countBy('label')->sortDesc()->all(),
                 'unapproved_requests' => $unapproved($requestIds),
-                'top_requesters' => $set->countBy(fn (RequestApproval $s) => (string) $s->request->requester_name)
-                    ->map(fn (int $n, string $name) => ['name' => $name, 'count' => $n])
+                'top_requesters' => $set->groupBy(fn (RequestApproval $s) => (string) $s->request->requester_name)
+                    ->map(fn (Collection $own, string $name) => [
+                        'name' => $name,
+                        'name_th' => ApprovalFacts::sharedThaiName($own->map(fn (RequestApproval $s) => $s->request->employee?->name_th)),
+                        'count' => $own->count(),
+                    ])
                     ->sortBy([fn ($a, $b) => $b['count'] <=> $a['count'], fn ($a, $b) => strcmp($a['name'], $b['name'])])
                     ->take(3)->values()->all(),
                 'ownerless_resources' => $reason === 'no_resource_owner' ? $names($resources->filter(fn (array $x) => $x['owner_employee_id'] === null)) : [],
                 'managerless_requesters' => $reason === 'no_manager'
                     ? $this->requesters($own)->filter(fn ($e) => $e !== null && $e->status?->value === 'active' && $e->manager_id === null)
-                        ->unique('id')->map(fn ($e) => ['name' => $e->name, 'code' => $e->code])->values()->all()
+                        ->unique('id')->map(fn ($e) => ['name' => $e->name, 'name_th' => $e->name_th, 'code' => $e->code])->values()->all()
                     : [],
                 'resources' => $reason === 'requester_is_owner' ? $names($resources) : [],
                 'departments' => $reason === 'no_department_approver'
@@ -552,7 +582,7 @@ class RequestApprovalsReport extends TabularReport
     private function requesters(Collection $requests): Collection
     {
         $employees = Employee::query()->whereIn('id', $requests->pluck('employee_id')->filter()->unique()->values())
-            ->get(['id', 'code', 'first_name', 'last_name', 'status', 'manager_id'])->keyBy('id');
+            ->get(['id', 'code', 'first_name', 'last_name', 'first_name_th', 'last_name_th', 'status', 'manager_id'])->keyBy('id');
 
         return $requests->map(fn (ServiceRequest $r) => $employees->get($r->employee_id));
     }
@@ -569,12 +599,12 @@ class RequestApprovalsReport extends TabularReport
     {
         $b = $this->breakdown($viewer, $filters);
         $type = fn (string $t) => self::typeTh()[$t] ?? $t;
-        $dept = fn (?array $d) => $d === null ? null : (($d['name_th'] ?? null) ?: $d['name']);
+        $nameOf = fn (?array $d) => $d === null ? null : (($d['name_th'] ?? null) ?: $d['name']);
         $why = ['left' => 'ผู้อนุมัติลาออกแล้ว', 'vacant' => 'ไม่มีคนในตำแหน่ง', 'no_account' => 'ผู้อนุมัติยังไม่มีบัญชี', 'over7' => 'รอเกิน 7 วัน', 'upto7' => 'รอไม่เกิน 7 วัน'];
         $stuck = [];
         foreach ($b['stuck'] as $group => $rows) {
             foreach ($rows as $r) {
-                $stuck[] = [$why[$r['reason'] ?? $group], $r['reference'], $type($r['type']), $r['label'], $r['approver']['name'], $r['approver']['code'], $r['requester'], CellDate::dateTime($r['became_current_at']), $r['days'], self::AGE_BAND_TH[$r['age_band']]];
+                $stuck[] = [$why[$r['reason'] ?? $group], $r['reference'], $type($r['type']), $r['label'], $nameOf($r['approver']), $r['approver']['code'], $r['requester_th'] ?: $r['requester'], CellDate::dateTime($r['became_current_at']), $r['days'], self::AGE_BAND_TH[$r['age_band']]];
             }
         }
 
@@ -589,14 +619,14 @@ class RequestApprovalsReport extends TabularReport
                 'title' => 'ผู้อนุมัติ',
                 'headings' => ['ผู้อนุมัติ', 'รหัส', 'แผนก', 'ขั้นที่ถึงคิว', 'อนุมัติ', 'ไม่อนุมัติ', 'รออนุมัติ', 'เฉลี่ย (วัน)', 'นานสุด (วัน)', 'ค้างนานสุด (วัน)'],
                 'rows' => array_map(fn (array $r) => [
-                    $r['name'], $r['code'], $dept($r['department']), $r['steps'], $r['approved'], $r['rejected'], $r['waiting'], $r['avg_days'], $r['max_days'], $r['oldest_waiting_days'],
+                    $nameOf($r), $r['code'], $nameOf($r['department']), $r['steps'], $r['approved'], $r['rejected'], $r['waiting'], $r['avg_days'], $r['max_days'], $r['oldest_waiting_days'],
                 ], $b['approvers']['rows']),
             ],
             [
                 'title' => 'คำขอที่ไม่อนุมัติและยกเลิก',
                 'headings' => ['เลขที่คำขอ', 'ประเภทคำขอ', 'ผลการพิจารณา', 'ขั้นที่หยุด', 'ผู้ไม่อนุมัติหรือผู้ยกเลิก', 'เหตุผล', 'วันที่'],
                 'rows' => array_map(fn (array $r) => [
-                    $r['reference'], $type($r['type']), self::OUTCOME_TH[$r['outcome']], $r['stop_label'] ?? 'ทีม IT', $r['decided_by'],
+                    $r['reference'], $type($r['type']), self::OUTCOME_TH[$r['outcome']], $r['stop_label'] ?? 'ทีม IT', $r['decided_by_th'] ?: $r['decided_by'],
                     $r['reason'] ?? 'ไม่ได้บันทึกเหตุผล', CellDate::dateTime($r['at']),
                 ], $b['endings']['rows']),
             ],

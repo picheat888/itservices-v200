@@ -2,7 +2,7 @@
 import { useT } from '@/lang';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { countText } from '@/shared/lib/count-key';
-import { localName } from '@/shared/lib/local-name';
+import { localName, localPair } from '@/shared/lib/local-name';
 import { REQUEST_ONBOARDING_BADGE, REQUEST_ONBOARDING_ROW, REQUEST_STATUS_META } from '@/shared/lib/request-meta';
 import type { ServiceRequestStatus } from '@/shared/types';
 import { useUiStore } from '@/stores/ui';
@@ -29,11 +29,12 @@ function TypeCell({ row }: { row: Row }) {
 /** Name on top; employee code and department muted under it. */
 function RequesterCell({ row }: { row: Row }) {
     const lang = useUiStore((s) => s.lang);
+    const requester = row.requester as { name: string; name_th: string | null } | null;
     const department = row.department as { name: string; name_th: string | null } | null;
     return (
         <span className="block min-w-0">
             <span translate="no" className="block max-w-56 truncate font-medium">
-                {row.requester as string}
+                {localPair(requester?.name, requester?.name_th, lang)}
             </span>
             <span className="text-muted-foreground flex gap-2.5 text-xs whitespace-nowrap">
                 {row.employee_code ? <span>{row.employee_code as string}</span> : null}

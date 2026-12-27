@@ -56,14 +56,14 @@ class TicketOverviewRowsSheet implements FromCollection, ShouldAutoSize, WithCol
         return [
             $ticket->ticket_no,
             $ticket->subject,
-            // The file is Thai throughout, so the requester's Thai name leads when the record has one.
+            // Thai names lead when the record has one
             $ticket->requester?->name_th ?: $ticket->requester?->name,
             $department?->name_th ?: $department?->name,
             TicketLabels::category($ticket->category?->value),
             TicketLabels::priority($ticket->priority?->value),
             TicketLabels::status($ticket->status?->value),
             TicketLabels::source($ticket->source?->value),
-            $ticket->assignee?->name,
+            $ticket->assignee?->name_th ?: $ticket->assignee?->name,
             CellDate::dateTime($ticket->created_at)?->excelValue(),
             CellDate::dateTime($ticket->resolved_at)?->excelValue(),
             TicketMetrics::resolveHours($ticket),

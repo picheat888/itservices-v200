@@ -107,7 +107,7 @@ class ItPendingRequestReport extends TabularReport
     public function query(User $viewer, array $filters): Builder
     {
         return $this->waitingQuery($filters)
-            ->with(['ticket:id,ticket_no,status,assignee_id', 'ticket.assignee:id,name', 'employee:id,code,department_id,first_name,last_name,first_name_th,last_name_th', 'employee.department'])
+            ->with(['ticket:id,ticket_no,status,assignee_id', 'ticket.assignee:id,name,employee_id', 'ticket.assignee.employee:id,first_name_th,last_name_th', 'employee:id,code,department_id,first_name,last_name,first_name_th,last_name_th', 'employee.department'])
             ->orderBy('approved_at')
             ->orderBy('id');
     }
@@ -144,7 +144,7 @@ class ItPendingRequestReport extends TabularReport
             ReportColumn::text('ticket_no', 'Ticket', fn (ServiceRequest $r) => $r->ticket?->ticket_no)->labelKey('rep_c_rqi_ticket')
                 ->linkTo('/tickets', fn (ServiceRequest $r) => $r->ticket?->id),
             ReportColumn::enum('ticket_status', 'สถานะ Ticket', fn (ServiceRequest $r) => $r->ticket?->status, self::TICKET_STATUS_KEYS, self::ticketStatusTh()),
-            ReportColumn::text('assignee', 'ผู้รับผิดชอบ', fn (ServiceRequest $r) => $r->ticket?->assignee?->name),
+            ReportColumn::person('assignee', 'ผู้รับผิดชอบ', fn (ServiceRequest $r) => $r->ticket?->assignee),
         ];
     }
 
@@ -376,7 +376,7 @@ class ItPendingRequestReport extends TabularReport
         $ownerName = fn (array $line) => match ($line['key']) {
             self::NONE => 'ยังไม่มีผู้รับผิดชอบ',
             self::NO_TICKET => 'ยังไม่มี Ticket',
-            default => $line['name'],
+            default => $line['name_th'] ?: $line['name'],
         };
         $typeTh = self::typeTh();
 
@@ -423,7 +423,7 @@ class ItPendingRequestReport extends TabularReport
             return $request['completed_on'] ? "{$request['reference']} {$status} ".DateDisplay::date($request['completed_on']) : "{$request['reference']} {$status}";
         };
         $line = fn (array $row, string $result) => [
-            $row['code'], $row['name'], $row['department'] ? ($row['department']['name_th'] ?: $row['department']['name']) : null,
+            $row['code'], $row['name_th'] ?: $row['name'], $row['department'] ? ($row['department']['name_th'] ?: $row['department']['name']) : null,
             CellDate::date($row['joined_at']), $result, ...array_map(fn (string $t) => $cell($row, $t), $readiness['types']),
         ];
 
@@ -450,8 +450,7 @@ class ItPendingRequestReport extends TabularReport
         return [
             ['value' => self::NONE, 'label_key' => 'rep_rqi_unassigned'],
             ['value' => self::NO_TICKET, 'label_key' => 'rep_rqi_opt_no_ticket'],
-            ...User::query()->whereIn('id', $ids)->orderBy('name')->get(['id', 'name'])
-                ->map(fn (User $u) => ['value' => $u->id, 'label' => $u->name, 'label_th' => null])->all(),
+            ...Options::users($ids),
         ];
     }
 

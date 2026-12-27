@@ -113,7 +113,7 @@ class ItPendingRequestReportTest extends TestCase
         $this->assertEquals(15, $row['waiting_days']);
         $this->assertSame($oldest->ticket->ticket_no, $row['ticket_no']);
         $this->assertSame('in_progress', $row['ticket_status']);
-        $this->assertSame('Kankanok', $row['assignee']);
+        $this->assertSame('Kankanok', $row['assignee']['name']);
         $this->assertArrayNotHasKey('age_band', $row);
         $this->assertNull($body['data'][1]['ticket_no']);
     }

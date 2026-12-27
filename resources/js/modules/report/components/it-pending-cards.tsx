@@ -621,13 +621,16 @@ function RequestState({ joiner, request, left }: { joiner: ItPendingJoiner; requ
         detail = !request.has_ticket ? (
             t('rep_rqi_opt_no_ticket')
         ) : request.assignee ? (
-            request.assignee
+            localPair(request.assignee, request.assignee_th, f.lang)
         ) : (
             <span className={UNOWNED}>{t('rep_rqi_unassigned')}</span>
         );
     } else {
         pill = <StatusBadge tone="gray">{t(`req_status_${request.status}`)}</StatusBadge>;
-        detail = request.status === 'pending' && request.current_approver ? t('rep_rqi_rq_at').replace('{name}', request.current_approver) : null;
+        detail =
+            request.status === 'pending' && request.current_approver
+                ? t('rep_rqi_rq_at').replace('{name}', localName({ name: request.current_approver, name_th: request.current_approver_th }, f.lang))
+                : null;
     }
 
     return (

@@ -120,7 +120,7 @@ class TicketBacklogReport extends TabularReport
             ReportColumn::dateTime('due_at', 'วันที่ครบกำหนด SLA (ในสถานะปัจจุบัน)', fn (Ticket $t) => TicketMetrics::activeDue($t)),
             ReportColumn::enum('priority', 'ความสำคัญ', fn (Ticket $t) => $t->priority, self::priorityKeys(), self::priorityTh()),
             ReportColumn::enum('ticket_status', 'สถานะ', fn (Ticket $t) => $t->status, self::statusKeys(), self::statusTh()),
-            ReportColumn::text('assignee', 'ผู้รับผิดชอบ', fn (Ticket $t) => $t->assignee?->name),
+            ReportColumn::person('assignee', 'ผู้รับผิดชอบ', fn (Ticket $t) => $t->assignee),
             ReportColumn::enum('source', 'ที่มา', fn (Ticket $t) => $t->source, self::SOURCE_KEYS, ['manual' => TicketLabels::source('manual'), 'auto_request' => TicketLabels::source('auto_request')]),
             ReportColumn::enum('category', 'หมวด', fn (Ticket $t) => $t->category, self::categoryKeys(), self::categoryTh()),
             ReportColumn::localized('requester', 'ผู้แจ้ง', fn (Ticket $t) => $t->requester ? ['name' => $t->requester->name, 'name_th' => $t->requester->name_th, 'code' => $t->requester->code] : null)
@@ -345,8 +345,7 @@ class TicketBacklogReport extends TabularReport
 
         return [
             ['value' => 'none', 'label_key' => 'rep_opt_unassigned'],
-            ...User::query()->whereIn('id', $ids)->orderBy('name')->get(['id', 'name'])
-                ->map(fn (User $u) => ['value' => $u->id, 'label' => $u->name, 'label_th' => null])->all(),
+            ...Options::users($ids),
         ];
     }
 }

@@ -203,7 +203,7 @@ class SoftwareLicenseReport extends TabularReport
     {
         $revoked = ($filters['state'] ?? 'active') === 'revoked';
         $query = AccessFacts::withResource($this->memberships($filters))
-            ->with(['employee.department', 'grantedBy:id,name', 'revokedBy:id,name'])
+            ->with(['employee.department', 'grantedBy:id,name,employee_id', 'grantedBy.employee:id,first_name_th,last_name_th', 'revokedBy:id,name,employee_id', 'revokedBy.employee:id,first_name_th,last_name_th'])
             ->when(! $revoked, fn (Builder $q) => $q->whereNull('access_memberships.revoked_at'))
             ->when($revoked, fn (Builder $q) => $q->whereNotNull('access_memberships.revoked_at'));
 
@@ -254,7 +254,7 @@ class SoftwareLicenseReport extends TabularReport
             ReportColumn::localized('department', 'แผนก', fn (AccessMembership $m) => AccessFacts::department($m->employee))->withCode('รหัสแผนก', 'รหัสแผนก ใช้เชื่อมกับตารางแผนก (ชื่อเปลี่ยนได้ รหัสไม่เปลี่ยน)'),
             ReportColumn::text('purpose', 'วัตถุประสงค์', fn (AccessMembership $m) => $m->purpose)->labelKey('rep_c_ac_purpose')->hiddenByDefault(),
             ReportColumn::dateTime('granted_at', 'วันที่ให้', fn (AccessMembership $m) => $m->granted_at)->labelKey('rep_c_ac_granted_at'),
-            ReportColumn::text('granted_by', 'ผู้ให้', fn (AccessMembership $m) => $m->grantedBy?->name)->labelKey('rep_c_ac_granted_by'),
+            ReportColumn::person('granted_by', 'ผู้ให้', fn (AccessMembership $m) => $m->grantedBy)->labelKey('rep_c_ac_granted_by'),
             ReportColumn::enum('status', 'สถานะ', fn (AccessMembership $m) => match (true) {
                 $m->revoked_at !== null => 'revoked',
                 (bool) $m->employee?->hasLeft() => 'left',
@@ -263,7 +263,7 @@ class SoftwareLicenseReport extends TabularReport
             ReportColumn::number('left_days', 'ลาออกมาแล้ว (วัน)', fn (AccessMembership $m) => $m->employee?->hasLeft() ? AccessFacts::daysOut($m->employee) : null)
                 ->labelKey('rep_c_ac_left_days')->hiddenByDefault(),
             ReportColumn::dateTime('revoked_at', 'วันที่ถอน', fn (AccessMembership $m) => $m->revoked_at)->labelKey('rep_c_ac_revoked_at')->hiddenByDefault(),
-            ReportColumn::text('revoked_by', 'ผู้ถอน', fn (AccessMembership $m) => $m->revokedBy?->name)->labelKey('rep_c_ac_revoked_by')->hiddenByDefault(),
+            ReportColumn::person('revoked_by', 'ผู้ถอน', fn (AccessMembership $m) => $m->revokedBy)->labelKey('rep_c_ac_revoked_by')->hiddenByDefault(),
         ];
     }
 

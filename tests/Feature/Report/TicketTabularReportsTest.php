@@ -112,7 +112,7 @@ class TicketTabularReportsTest extends TestCase
         $this->assertEqualsWithDelta(-120.0, $t2['hours_left'], 0.01);
         $this->assertSame('resolve', $t2['due_kind']);
         $this->assertSame('in_progress', $t2['ticket_status']);
-        $this->assertSame('Kankanok', $t2['assignee']);
+        $this->assertSame('Kankanok', $t2['assignee']['name']);
         // Waiting to be taken: it runs against its response deadline.
         $this->assertSame('2026-09-26 10:00', $t5['due_at']);
         $this->assertSame('2026-09-13 10:00', $t5['opened_at']);

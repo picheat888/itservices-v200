@@ -108,7 +108,7 @@ class AssetWriteoffReport extends TabularReport
     public function query(User $viewer, array $filters): Builder
     {
         return $this->filtered($filters)
-            ->with(['category:id,name,name_th', 'brand:id,name', 'model:id,name', 'warehouse:id,name', 'contract:id,code', 'writeoffReason:id,name', 'writtenOffBy:id,name'])
+            ->with(['category:id,name,name_th', 'brand:id,name', 'model:id,name', 'warehouse:id,name', 'contract:id,code', 'writeoffReason:id,name', 'writtenOffBy:id,name,employee_id', 'writtenOffBy.employee:id,first_name_th,last_name_th'])
             ->orderByDesc('assets.written_off_at')
             ->orderBy('assets.asset_code');
     }
@@ -143,7 +143,7 @@ class AssetWriteoffReport extends TabularReport
             ReportColumn::enum('outcome', 'ประเภทการออก', fn (Asset $a) => self::outcome($a), self::OUTCOME_KEYS, self::OUTCOME_TH),
             ReportColumn::text('reason', 'เหตุผล', fn (Asset $a) => $a->writeoffReason?->name),
             ReportColumn::text('reason_note', 'หมายเหตุ', fn (Asset $a) => $a->last_reason)->hiddenByDefault(),
-            ReportColumn::text('written_off_by', 'ผู้ตัดจำหน่าย', fn (Asset $a) => $a->writtenOffBy?->name)->hiddenByDefault(),
+            ReportColumn::person('written_off_by', 'ผู้ตัดจำหน่าย', fn (Asset $a) => $a->writtenOffBy)->hiddenByDefault(),
             ReportColumn::text('serial', 'Serial', fn (Asset $a) => $a->serial)->hiddenByDefault(),
             ReportColumn::text('warehouse', 'คลัง', fn (Asset $a) => $a->warehouse?->name)->hiddenByDefault()->withCode('รหัสคลัง', 'เลข ID ของคลังในระบบ ไม่ซ้ำกันและไม่เปลี่ยนแม้มีการแก้ชื่อ ใช้เชื่อมตารางคลังใน Power BI', fn (Asset $a) => $a->warehouse_id),
             ReportColumn::date('purchase_date', 'วันที่ซื้อ', fn (Asset $a) => $a->purchase_date)->hiddenByDefault(),

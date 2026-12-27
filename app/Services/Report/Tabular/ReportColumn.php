@@ -2,6 +2,8 @@
 
 namespace App\Services\Report\Tabular;
 
+use App\Models\Employee\Employee;
+use App\Models\User;
 use App\Support\DateDisplay;
 use Carbon\CarbonInterface;
 use Closure;
@@ -140,6 +142,21 @@ final class ReportColumn
     public static function localized(string $key, string $heading, Closure $resolve): self
     {
         return new self($key, $heading, 'localized', $resolve);
+    }
+
+    /**
+     * A person's name in both languages; the resolver returns the user or employee, or null for nobody.
+     * A user's Thai name comes from their employee, so the query loads that relation too.
+     *
+     * @param  Closure(Model): (User|Employee|null)  $resolve
+     */
+    public static function person(string $key, string $heading, Closure $resolve): self
+    {
+        return self::localized($key, $heading, function (Model $row) use ($resolve) {
+            $person = $resolve($row);
+
+            return $person ? ['name' => $person->name, 'name_th' => $person->name_th] : null;
+        });
     }
 
     public static function number(string $key, string $heading, Closure $resolve, int $decimals = 0): self

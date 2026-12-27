@@ -4,7 +4,7 @@ import { EmptyState } from '@/shared/components/empty-state';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { countText } from '@/shared/lib/count-key';
-import { localPair } from '@/shared/lib/local-name';
+import { localName, localPair } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { REQUEST_SKIP_REASON_LABEL, REQUEST_TYPE_META } from '@/shared/lib/request-meta';
 import { TABLE_HEAD } from '@/shared/lib/surface';
@@ -118,7 +118,7 @@ function StuckColumn({
     const fmtN = useNumberFormat();
     const lang = useUiStore((s) => s.lang);
     const { folds, shown } = fold(rows, STUCK_SHOWN, open, 0);
-    const leavers = [...new Map(rows.filter((r) => r.reason === 'left').map((r) => [r.approver.name, r.approver_left_on])).entries()];
+    const leavers = [...new Map(rows.filter((r) => r.reason === 'left').map((r) => [localName(r.approver, lang), r.approver_left_on])).entries()];
     const hint =
         group === 'left' && leavers.length > 0
             ? leavers.map(([name, on]) =>
@@ -173,7 +173,7 @@ function StuckColumn({
                                 </span>
                                 <span className="text-muted-foreground flex min-w-0 flex-col text-xs">
                                     <span className="truncate">
-                                        {t('rep_rqa_waits_on').replace('{name}', r.approver.name)}
+                                        {t('rep_rqa_waits_on').replace('{name}', localName(r.approver, lang))}
                                         {/* Which way nobody is left: resigned, or nobody holds the position */}
                                         {r.reason === 'left' && (
                                             <span className="ml-2 font-semibold text-red-700 dark:text-red-300">{t('rep_rqa_flag_left')}</span>
@@ -190,7 +190,9 @@ function StuckColumn({
                                     >
                                         {t('rep_rqa_step_n').replace('{label}', r.label).replace('{n}', fmtN(r.position))}
                                     </span>
-                                    <span className="truncate">{t('rep_rqa_requester').replace('{name}', r.requester)}</span>
+                                    <span className="truncate">
+                                        {t('rep_rqa_requester').replace('{name}', localName({ name: r.requester, name_th: r.requester_th }, lang))}
+                                    </span>
                                 </span>
                             </li>
                         ))}
@@ -255,12 +257,13 @@ function ApproverCell({ row }: { row: RequestApproverRow }) {
     const t = useT();
     const lang = useUiStore((s) => s.lang);
     const department = labelOf(row.department, lang);
+    const name = localName(row, lang);
 
     if (row.apart) {
         return (
             <span className="flex min-w-0 flex-col">
-                <span className="truncate font-semibold text-amber-700 dark:text-amber-300" title={row.name}>
-                    {row.name}
+                <span className="truncate font-semibold text-amber-700 dark:text-amber-300" title={name}>
+                    {name}
                 </span>
                 <span className="text-muted-foreground flex flex-wrap gap-x-2 text-xs font-normal">
                     <span>{t(row.kind === 'group_step' ? 'rep_rqa_appr_group_step' : 'rep_rqa_appr_unlinked')}</span>
@@ -272,8 +275,8 @@ function ApproverCell({ row }: { row: RequestApproverRow }) {
 
     return (
         <span className="flex min-w-0 flex-col">
-            <span className="max-w-[14rem] truncate font-medium" title={row.name}>
-                {row.name}
+            <span className="max-w-[14rem] truncate font-medium" title={name}>
+                {name}
             </span>
             <span className="text-muted-foreground flex flex-wrap gap-x-2 text-xs font-normal">
                 {row.code && <span translate="no">{row.code}</span>}
@@ -444,6 +447,7 @@ const ENDS_SHOWN = 5;
 function EndingRow({ e }: { e: RequestEnding }) {
     const t = useT();
     const lang = useUiStore((s) => s.lang);
+    const decidedBy = localPair(e.decided_by, e.decided_by_th, lang);
     const pill =
         e.outcome === 'rejected'
             ? t('rep_rqa_pill_rejected').replace('{step}', e.stop_label ?? '')
@@ -462,7 +466,7 @@ function EndingRow({ e }: { e: RequestEnding }) {
             <p className="mt-1 text-sm [overflow-wrap:anywhere]">
                 {e.reason ? (
                     <>
-                        {e.decided_by && <span className="text-muted-foreground">{e.decided_by}: </span>}“{e.reason}”
+                        {decidedBy && <span className="text-muted-foreground">{decidedBy}: </span>}“{e.reason}”
                     </>
                 ) : (
                     <span className="text-muted-foreground">{t(e.outcome === 'withdrawn' ? 'rep_rqa_end_no_reason' : 'rep_rqa_end_no_note')}</span>
@@ -562,7 +566,8 @@ const LABEL_TONES: ChartTone[] = ['blue', 'gray', 'violet', 'green', 'orange'];
 
 /** "สิ่งที่ควรดู": a fixed sentence per reason with the names the backend found. */
 function skipTodo(t: (key: string) => string, lang: Lang, s: RequestSkipReasonRow): { tone: TodoTone; text: string }[] {
-    const names = (list: { name: string; code: string | null }[]) => list.map((x) => (x.code ? `${x.name} (${x.code})` : x.name)).join(', ');
+    const names = (list: { name: string; name_th?: string | null; code: string | null }[]) =>
+        list.map((x) => (x.code ? `${localName(x, lang)} (${x.code})` : localName(x, lang))).join(', ');
     if (s.steps === 0) return [{ tone: 'muted', text: t('rep_rqa_todo_none') }];
     switch (s.reason) {
         case 'no_matching_position':
@@ -570,7 +575,10 @@ function skipTodo(t: (key: string) => string, lang: Lang, s: RequestSkipReasonRo
                 { tone: 'ok', text: t('rep_rqa_todo_normal') },
                 {
                     tone: 'muted',
-                    text: t('rep_rqa_todo_top').replace('{list}', s.top_requesters.map((r) => `${r.name} ${count(r.count, lang)}`).join(', ')),
+                    text: t('rep_rqa_todo_top').replace(
+                        '{list}',
+                        s.top_requesters.map((r) => `${localName(r, lang)} ${count(r.count, lang)}`).join(', '),
+                    ),
                 },
             ];
         case 'no_resource_owner':
@@ -715,7 +723,7 @@ export const APPROVAL_INNER_COLUMNS = ['position', 'approver_code', 'approver_de
 function ApproverRowCell({ row }: { row: Record<string, unknown> }) {
     const t = useT();
     const lang = useUiStore((s) => s.lang);
-    const name = str(row.approver);
+    const name = labelOf((row.approver as ChartLabel | null) ?? null, lang);
     if (!name) return <span className="text-muted-foreground">—</span>;
     const kind = str(row.approver_kind);
     const flag = str(row.approver_flag);

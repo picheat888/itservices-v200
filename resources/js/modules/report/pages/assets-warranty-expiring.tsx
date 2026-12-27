@@ -6,6 +6,7 @@ import { TabularReportView } from '../components/tabular-report-view';
 import { WarrantyCards, WarrantyStateSegments } from '../components/warranty-cards';
 
 type Row = Record<string, unknown>;
+type Label = { name?: string; name_th?: string | null } | null;
 
 const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : null);
 
@@ -24,11 +25,12 @@ function ModelCell({ row }: { row: Row }) {
 /** The holder's name, with their employee code and department under it, as on the transfer report. */
 function HolderCell({ row }: { row: Row }) {
     const lang = useUiStore((s) => s.lang);
-    const holder = str(row.holder);
+    const held = row.holder as Label;
+    const holder = localPair(held?.name, held?.name_th, lang);
     if (!holder || holder === '—') return <span className="text-muted-foreground">—</span>;
     // "Name (CODE)" for an employee; a shared-use label has no code
     const [, name = holder, code = null] = holder.match(/^(.*) \(([^()]+)\)$/) ?? [];
-    const department = row.department as { name?: string; name_th?: string | null } | null;
+    const department = row.department as Label;
     const sub = [code, department ? localPair(department.name, department.name_th, lang) : null].filter((s): s is string => Boolean(s));
 
     return (

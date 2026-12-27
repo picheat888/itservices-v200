@@ -47,7 +47,7 @@ class AssetOverviewRegisteredColumnsTest extends TestCase
         $rows = collect($this->actingAs($this->viewer())->getJson('/api/reports/tabular/assets.overview/rows')->assertOk()->json('data'))->keyBy('id');
 
         $this->assertSame('2026-09-25', $rows[$byHand->id]['registered_at']);
-        $this->assertSame('Anong Register', $rows[$byHand->id]['registered_by']);
+        $this->assertSame('Anong Register', $rows[$byHand->id]['registered_by']['name']);
         $this->assertSame('2026-09-24', $rows[$imported->id]['registered_at']);
         $this->assertNull($rows[$imported->id]['registered_by']);
     }

@@ -116,7 +116,8 @@ class RequestOverviewReport extends TabularReport
 
         return $this->scoped($filters)
             ->with(['employee.department', 'requestOption', 'software', 'fileShare', 'emailGroup', 'socialPlatform',
-                'approvals' => fn ($q) => $q->where('kind', 'completion')])
+                'submittedBy:id,employee_id', 'submittedBy.employee:id,first_name_th,last_name_th', 'cancelledBy:id,employee_id', 'cancelledBy.employee:id,first_name_th,last_name_th',
+                'approvals' => fn ($q) => $q->where('kind', 'completion')->with(['actedBy:id,employee_id', 'actedBy.employee:id,first_name_th,last_name_th'])])
             ->whereBetween('created_at', [$from, $to])
             ->when($filters['search'] ?? null, fn (Builder $q, string $search) => SearchTerms::apply($q, $search, [
                 'reference', 'requester_name',
@@ -149,7 +150,7 @@ class RequestOverviewReport extends TabularReport
             ReportColumn::enum('request_type', 'ประเภทคำขอ', fn (ServiceRequest $r) => $r->type, self::typeKeys(), self::typeTh()),
             // Drawn as a badge in the type cell on the page.
             ReportColumn::enum('origin', 'ที่มา', fn (ServiceRequest $r) => $r->origin, self::ORIGIN_KEYS, self::ORIGIN_TH)->hiddenByDefault(),
-            ReportColumn::text('requester', 'ผู้ขอ', fn (ServiceRequest $r) => $r->requester_name),
+            ReportColumn::localized('requester', 'ผู้ขอ', fn (ServiceRequest $r) => ['name' => $r->requester_name, 'name_th' => $r->employee?->name_th]),
             // Drawn under the name on the page.
             ReportColumn::text('employee_code', 'รหัสพนักงานผู้ขอ', fn (ServiceRequest $r) => $r->employee?->code)->hiddenByDefault(),
             ReportColumn::localized('department', 'แผนก', fn (ServiceRequest $r) => self::department($r))->hiddenByDefault()->withCode('รหัสแผนก', 'รหัสแผนก ใช้เชื่อมกับตารางแผนก (ชื่อเปลี่ยนได้ รหัสไม่เปลี่ยน)'),
@@ -164,10 +165,10 @@ class RequestOverviewReport extends TabularReport
             ReportColumn::text('item', 'รายการที่ขอ', fn (ServiceRequest $r) => self::itemLabel($r))->sheetOnly(),
             ReportColumn::number('approval_days', 'ขั้นอนุมัติ (วัน)', fn (ServiceRequest $r) => $r->approved_at ? self::wholeDays($r->created_at, $r->approved_at) : null)->sheetOnly(),
             ReportColumn::number('it_days', 'ขั้น IT (วัน)', fn (ServiceRequest $r) => $r->approved_at && $r->completed_at ? self::wholeDays($r->approved_at, $r->completed_at) : null)->sheetOnly(),
-            ReportColumn::text('submitted_by', 'ยื่นในระบบโดย', fn (ServiceRequest $r) => $r->submitted_by_name)->sheetOnly(),
+            ReportColumn::localized('submitted_by', 'ยื่นในระบบโดย', fn (ServiceRequest $r) => ['name' => $r->submitted_by_name, 'name_th' => $r->submittedBy?->name_th])->sheetOnly(),
             ReportColumn::dateTime('rejected_at', 'ไม่อนุมัติเมื่อ', fn (ServiceRequest $r) => $r->rejected_at)->sheetOnly(),
             ReportColumn::dateTime('cancelled_at', 'ยกเลิกเมื่อ', fn (ServiceRequest $r) => $r->cancelled_at)->sheetOnly(),
-            ReportColumn::text('cancelled_by', 'ผู้ยกเลิก', fn (ServiceRequest $r) => $r->cancelled_by_name ?? self::notDelivered($r)?->acted_by_name)->sheetOnly(),
+            ReportColumn::localized('cancelled_by', 'ผู้ยกเลิก', fn (ServiceRequest $r) => self::canceller($r))->sheetOnly(),
             ReportColumn::text('cancel_reason', 'เหตุผลที่ยกเลิก', fn (ServiceRequest $r) => $r->cancel_reason ?? self::notDelivered($r)?->note)->sheetOnly(),
         ];
     }
@@ -180,6 +181,17 @@ class RequestOverviewReport extends TabularReport
         }
 
         return $r->approvals->first(fn (RequestApproval $a) => $a->kind?->value === 'completion' && $a->acted_at !== null);
+    }
+
+    /** @return array{name: ?string, name_th: ?string} whoever withdrew the request, else IT's closer */
+    private static function canceller(ServiceRequest $r): array
+    {
+        if ($r->cancelled_by_name !== null) {
+            return ['name' => $r->cancelled_by_name, 'name_th' => $r->cancelledBy?->name_th];
+        }
+        $closing = self::notDelivered($r);
+
+        return ['name' => $closing?->acted_by_name, 'name_th' => $closing?->actedBy?->name_th];
     }
 
     private static function isOpen(ServiceRequest $r): bool

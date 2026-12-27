@@ -185,7 +185,7 @@ class RequestApprovalsReportTest extends TestCase
         $byRequest = fn (string $name) => $rows->where('request_no', $this->r[$name]->reference)->values();
 
         $leaver = $byRequest('R1')->firstWhere('status', 'current');
-        $this->assertSame('Wichai', $leaver['approver']);
+        $this->assertSame('Wichai', $leaver['approver']['name']);
         $this->assertSame('EMP-2', $leaver['approver_code']);
         $this->assertSame('left', $leaver['approver_flag']);
         $this->assertEquals(15, $leaver['days']);
@@ -220,7 +220,7 @@ class RequestApprovalsReportTest extends TestCase
         $this->assertSame('rep_c_rqa_requester_department', $department['label_key']);
 
         $row = collect($this->rows()['data'])->firstWhere('request_no', $this->r['R2']->reference);
-        $this->assertSame($this->r['R2']->requester_name, $row['requester']);
+        $this->assertSame($this->r['R2']->requester_name, $row['requester']['name']);
     }
 
     public function test_rows_follow_type_department_and_approver(): void
@@ -366,14 +366,14 @@ class RequestApprovalsReportTest extends TestCase
 
         $this->assertSame(['no_matching_position', 'no_resource_owner', 'no_manager', 'no_department_approver', 'requester_is_owner'], $skips->keys()->all());
         $this->assertSame(['Supervisor' => 1], $skips['no_matching_position']['labels']);
-        $this->assertSame([['name' => 'Requester R9', 'count' => 1]], $skips['no_matching_position']['top_requesters']);
+        $this->assertSame([['name' => 'Requester R9', 'name_th' => null, 'count' => 1]], $skips['no_matching_position']['top_requesters']);
 
         $owner = $skips['no_resource_owner'];
         $this->assertSame([2, 2, 2], [$owner['steps'], $owner['requests'], $owner['unapproved_requests']]);
         // Only the group that still has no owner today.
         $this->assertSame([['name' => 'Ownerless Group', 'code' => 'MG-1']], $owner['ownerless_resources']);
 
-        $this->assertSame([['name' => 'Mongkol Test', 'code' => 'EMP-9']], $skips['no_manager']['managerless_requesters']);
+        $this->assertSame([['name' => 'Mongkol Test', 'name_th' => null, 'code' => 'EMP-9']], $skips['no_manager']['managerless_requesters']);
         $this->assertSame(0, $skips['no_manager']['unapproved_requests']);
         $this->assertSame('Safety', $skips['no_department_approver']['departments'][0]['department']['name']);
         $this->assertSame(['Manager'], $skips['no_department_approver']['departments'][0]['positions']);

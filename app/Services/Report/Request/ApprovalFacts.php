@@ -72,7 +72,7 @@ final class ApprovalFacts
     }
 
     // The step's request columns the report reads
-    private const REQUEST_COLUMNS = 'request:id,reference,type,status,employee_id,requester_name,department_name,email_group_id,file_share_id,created_at,rejected_at,cancelled_at,cancel_reason,cancelled_by_name';
+    private const REQUEST_COLUMNS = 'request:id,reference,type,status,employee_id,requester_name,department_name,email_group_id,file_share_id,created_at,rejected_at,cancelled_at,cancel_reason,cancelled_by_name,cancelled_by_user_id';
 
     /**
      * @param  Builder<RequestApproval>  $query
@@ -81,9 +81,9 @@ final class ApprovalFacts
     private static function withPeople(Builder $query): Builder
     {
         return $query->with([
-            self::REQUEST_COLUMNS,
-            'approver:id,code,first_name,last_name,status,last_day,department_id', 'approver.department:id,code,name,name_th', 'approver.user:id,employee_id',
-            'actedBy:id,employee_id', 'actedBy.employee:id,code,department_id', 'actedBy.employee.department:id,code,name,name_th',
+            self::REQUEST_COLUMNS, 'request.employee:id,first_name_th,last_name_th', 'request.cancelledBy:id,employee_id', 'request.cancelledBy.employee:id,first_name_th,last_name_th',
+            'approver:id,code,first_name,last_name,first_name_th,last_name_th,status,last_day,department_id', 'approver.department:id,code,name,name_th', 'approver.user:id,employee_id',
+            'actedBy:id,employee_id', 'actedBy.employee:id,code,first_name_th,last_name_th,department_id', 'actedBy.employee.department:id,code,name,name_th',
         ]);
     }
 
@@ -122,7 +122,7 @@ final class ApprovalFacts
      */
     public static function skippedSteps(array $filters, Carbon $since, Carbon $to): Collection
     {
-        return self::inScope($filters)->with(self::REQUEST_COLUMNS)
+        return self::inScope($filters)->with([self::REQUEST_COLUMNS, 'request.employee:id,first_name_th,last_name_th'])
             ->where('status', 'skipped')
             ->whereHas('request', fn (Builder $r) => $r->whereBetween('created_at', [$since, $to]))->get();
     }
@@ -328,40 +328,54 @@ final class ApprovalFacts
     /**
      * The person cell, of whoever decided, else of the named approver; a department step nobody took is a group step.
      *
-     * @return array{name: string, code: ?string, department: array{name: string, name_th: ?string}|null, kind: string}
+     * @return array{name: string, name_th: ?string, code: ?string, department: array{name: string, name_th: ?string}|null, kind: string}
      */
     public static function person(RequestApproval $step): array
     {
         return self::once($step, 'person', fn () => self::computePerson($step));
     }
 
-    /** @return array{name: string, code: ?string, department: array{name: string, name_th: ?string}|null, kind: string} */
+    /** @return array{name: string, name_th: ?string, code: ?string, department: array{name: string, name_th: ?string}|null, kind: string} */
     private static function computePerson(RequestApproval $step): array
     {
         $employee = $step->acted_by_user_id !== null ? $step->actedBy?->employee : $step->approver;
 
-        return self::personOf($employee, $step->acted_by_user_id !== null || $step->acted_by_name !== null, self::key($step));
+        return self::personOf($employee, $step->acted_by_user_id, $step->acted_by_name, self::key($step));
     }
 
     /**
-     * The person cell for a resolved employee (null when there is none); `hasAccount` is whether somebody signed in to decide it.
+     * The person cell for a resolved employee (null when there is none), given who signed in to decide it.
+     * A decider whose account is gone keeps the recorded name only: the employee is then the step's approver.
      *
-     * @return array{name: string, code: ?string, department: array{name: string, name_th: ?string}|null, kind: string}
+     * @return array{name: string, name_th: ?string, code: ?string, department: array{name: string, name_th: ?string}|null, kind: string}
      */
-    public static function personOf(?Employee $employee, bool $hasAccount, string $key): array
+    public static function personOf(?Employee $employee, ?int $actedByUserId, ?string $actedByName, string $key): array
     {
         $kind = match (true) {
             $employee !== null => 'person',
-            $hasAccount => 'unlinked_account',
+            $actedByUserId !== null || $actedByName !== null => 'unlinked_account',
             default => 'group_step',
         };
 
         return [
             'name' => $key,
+            'name_th' => $actedByUserId !== null || $actedByName === null ? $employee?->name_th : null,
             'code' => $employee?->code,
             'department' => $employee?->department ? ['name' => $employee->department->name, 'name_th' => $employee->department->name_th, 'code' => $employee->department->code] : null,
             'kind' => $kind,
         ];
+    }
+
+    /**
+     * The Thai name of the people one recorded name stands for, given one entry per person; null when any has none or they differ.
+     *
+     * @param  iterable<?string>  $names
+     */
+    public static function sharedThaiName(iterable $names): ?string
+    {
+        $distinct = collect($names)->uniqueStrict();
+
+        return $distinct->count() === 1 ? $distinct->first() : null;
     }
 
     /**
@@ -393,7 +407,7 @@ final class ApprovalFacts
      * Requests that ended without delivery in the range, newest first: rejected, withdrawn while waiting, or not delivered by IT.
      *
      * @param  Collection<int, RequestApproval>  $steps
-     * @return list<array{request: ServiceRequest, outcome: string, step: RequestApproval, by: ?string, reason: ?string, at: Carbon}>
+     * @return list<array{request: ServiceRequest, outcome: string, step: RequestApproval, by: ?string, by_th: ?string, reason: ?string, at: Carbon}>
      */
     public static function endings(Collection $steps, Carbon $from, Carbon $to, ?string $approver): array
     {
@@ -415,13 +429,13 @@ final class ApprovalFacts
             if ($status === 'rejected' && self::within($raw['rejected_at'] ?? null, $from, $to)) {
                 $step = $own->first(fn (RequestApproval $s) => self::isApproval($s) && self::status($s) === 'rejected');
                 if ($step !== null) {
-                    $out[] = ['request' => $request, 'outcome' => 'rejected', 'step' => $step, 'by' => self::key($step), 'reason' => $step->note, 'at' => $request->rejected_at, 'match' => self::key($step)];
+                    $out[] = ['request' => $request, 'outcome' => 'rejected', 'step' => $step, 'by' => self::key($step), 'by_th' => self::person($step)['name_th'], 'reason' => $step->note, 'at' => $request->rejected_at, 'match' => self::key($step)];
                 }
             }
             if ($status === 'cancelled' && self::within($raw['cancelled_at'] ?? null, $from, $to)) {
                 $closed = $own->first(fn (RequestApproval $s) => ! self::isApproval($s));
                 if ($closed !== null) {
-                    $out[] = ['request' => $request, 'outcome' => 'not_delivered', 'step' => $closed, 'by' => self::key($closed), 'reason' => $closed->note, 'at' => $request->cancelled_at, 'match' => self::key($closed)];
+                    $out[] = ['request' => $request, 'outcome' => 'not_delivered', 'step' => $closed, 'by' => self::key($closed), 'by_th' => self::person($closed)['name_th'], 'reason' => $closed->note, 'at' => $request->cancelled_at, 'match' => self::key($closed)];
 
                     continue;
                 }
@@ -429,7 +443,7 @@ final class ApprovalFacts
                 $stood = $own->filter(fn (RequestApproval $s) => self::isApproval($s) && self::status($s) === 'waiting' && ($s->getAttributes()['became_current_at'] ?? null) !== null)
                     ->sortByDesc('position')->first();
                 if ($stood !== null) {
-                    $out[] = ['request' => $request, 'outcome' => 'withdrawn', 'step' => $stood, 'by' => $request->cancelled_by_name, 'reason' => $request->cancel_reason, 'at' => $request->cancelled_at, 'match' => self::key($stood)];
+                    $out[] = ['request' => $request, 'outcome' => 'withdrawn', 'step' => $stood, 'by' => $request->cancelled_by_name, 'by_th' => $request->cancelledBy?->name_th, 'reason' => $request->cancel_reason, 'at' => $request->cancelled_at, 'match' => self::key($stood)];
                 }
             }
         }

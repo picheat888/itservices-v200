@@ -70,7 +70,7 @@ class TicketRequestSlaReport extends TabularReport
 
         return $this->scopedTickets($viewer)
             ->with([
-                'serviceRequest:id,ticket_id,reference,type', 'assignee:id,name',
+                'serviceRequest:id,ticket_id,reference,type', 'assignee:id,name,employee_id', 'assignee.employee:id,first_name_th,last_name_th',
                 // The raw-data sheet's who: the person behind the request and their department.
                 'requester:id,code,first_name,last_name,first_name_th,last_name_th,department_id', 'requester.department:id,code,name,name_th',
             ])
@@ -109,7 +109,7 @@ class TicketRequestSlaReport extends TabularReport
             ReportColumn::text('requester_code', 'รหัสพนักงานผู้ขอ', fn (Ticket $t) => $t->requester?->code),
             ReportColumn::localized('department', 'แผนก', fn (Ticket $t) => ($d = $t->requester?->department) ? ['name' => $d->name, 'name_th' => $d->name_th, 'code' => $d->code] : null)->withCode('รหัสแผนก', 'รหัสแผนก ใช้เชื่อมกับตารางแผนก (ชื่อเปลี่ยนได้ รหัสไม่เปลี่ยน)'),
             ReportColumn::enum('ticket_status', 'สถานะ', fn (Ticket $t) => $t->status, self::statusKeys(), self::statusTh()),
-            ReportColumn::text('assignee', 'ผู้รับผิดชอบ', fn (Ticket $t) => $t->assignee?->name),
+            ReportColumn::person('assignee', 'ผู้รับผิดชอบ', fn (Ticket $t) => $t->assignee),
             ReportColumn::dateTime('opened_at', 'วันที่แจ้ง', fn (Ticket $t) => $t->created_at),
             ReportColumn::dateTime('taken_at', 'รับเคสเมื่อ', fn (Ticket $t) => $t->responded_at),
             ReportColumn::enum('take_sla', 'รับเคสทัน SLA', fn (Ticket $t) => self::takeState($t), self::SLA_KEYS, self::SLA_TH)
@@ -344,8 +344,7 @@ class TicketRequestSlaReport extends TabularReport
     {
         $ids = Ticket::query()->where('source', TicketSource::AutoRequest->value)->whereNotNull('assignee_id')->distinct()->pluck('assignee_id');
 
-        return User::query()->whereIn('id', $ids)->orderBy('name')->get(['id', 'name'])
-            ->map(fn (User $u) => ['value' => $u->id, 'label' => $u->name, 'label_th' => null])->all();
+        return Options::users($ids);
     }
 
     /** @var WeakMap<Ticket, array<string, mixed>>|null */

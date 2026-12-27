@@ -112,7 +112,7 @@ export function StatusCell({ row }: { row: AccessRow }) {
         }
         case 'revoked': {
             const at = str(row.revoked_at);
-            const by = str(row.revoked_by);
+            const by = isLabel(row.revoked_by) ? localPair(row.revoked_by.name, row.revoked_by.name_th, lang) : null;
             return (
                 <div>
                     <StatusBadge tone="gray">

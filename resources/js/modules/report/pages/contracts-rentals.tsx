@@ -33,7 +33,8 @@ function ModelCell({ row }: { row: Row }) {
 /** The holder, with their department under it. */
 function HolderCell({ row }: { row: Row }) {
     const lang = useUiStore((s) => s.lang);
-    const holder = str(row.holder);
+    const held = row.holder as Label;
+    const holder = str(localPair(held?.name, held?.name_th, lang));
     if (!holder) return <span className="text-muted-foreground">—</span>;
     const department = row.department as Label;
     const sub = department ? localPair(department.name, department.name_th, lang) : null;

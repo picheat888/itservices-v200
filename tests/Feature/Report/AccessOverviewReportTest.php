@@ -127,7 +127,7 @@ class AccessOverviewReportTest extends TestCase
     {
         $revoked = $this->rows('?state=revoked');
         $this->assertSame($this->ids('m5', 'm6'), array_column($revoked, 'id'));
-        $this->assertSame('IT Admin', $revoked[0]['revoked_by']);
+        $this->assertSame('IT Admin', $revoked[0]['revoked_by']['name']);
         $this->assertSame('2026-09-01 10:00', $revoked[0]['revoked_at']);
 
         $this->assertCount(7, $this->rows('?state=all'));

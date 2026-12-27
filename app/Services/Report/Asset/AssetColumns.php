@@ -27,14 +27,20 @@ trait AssetColumns
      * The current holder for display: the employee's name + (code) when an employee holds
      * it, else the free-text shared/common-use label on the asset, else an em dash for a
      * pooled asset with nobody holding it.
+     *
+     * @return array{name: string, name_th: ?string}
      */
-    private function resolveHolder(Asset $asset): string
+    private function resolveHolder(Asset $asset): array
     {
-        if ($asset->ownerEmployee) {
-            return "{$asset->ownerEmployee->name} ({$asset->ownerEmployee->code})";
+        $holder = $asset->ownerEmployee;
+        if ($holder) {
+            return [
+                'name' => "{$holder->name} ({$holder->code})",
+                'name_th' => $holder->name_th ? "{$holder->name_th} ({$holder->code})" : null,
+            ];
         }
 
-        return $asset->owner ?: '—';
+        return ['name' => $asset->owner ?: '—', 'name_th' => null];
     }
 
     /**

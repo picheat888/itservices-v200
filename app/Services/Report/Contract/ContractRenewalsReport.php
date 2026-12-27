@@ -340,7 +340,7 @@ class ContractRenewalsReport extends TabularReport
         return $this->scoped($filters)
             ->where(fn (Builder $q) => $q->whereNotNull('contracts.cancelled_at')->orWhereNotNull('contracts.expired_at'))
             ->when($from, fn (Builder $q, CarbonImmutable $from) => $q->whereRaw('COALESCE(contracts.expired_at, contracts.cancelled_at) >= ?', [$from->toDateTimeString()]))
-            ->with(['vendor:id,name,name_th', 'canceller:id,name'])
+            ->with(['vendor:id,name,name_th', 'canceller:id,name,employee_id', 'canceller.employee:id,first_name_th,last_name_th'])
             ->get()
             ->map(function (Contract $c) {
                 // Same precedence as Contract::status: ended by hand wins over cancelled.
@@ -361,6 +361,7 @@ class ContractRenewalsReport extends TabularReport
                     'unpaid' => $kind === 'cancelled' && $closed->lt($end) ? round(ContractBilling::remainingValue($c, $closed->addDay()), 2) : 0.0,
                     'reason' => $kind === 'cancelled' && filled($c->cancel_reason) ? (string) $c->cancel_reason : null,
                     'by' => $kind === 'cancelled' ? $c->canceller?->name : null,
+                    'by_th' => $kind === 'cancelled' ? $c->canceller?->name_th : null,
                 ];
             })
             ->filter(fn (array $row) => $from === null || $row['closed_at'] >= $from->format('Y-m-d'))
@@ -536,7 +537,7 @@ class ContractRenewalsReport extends TabularReport
                 'rows' => array_map(fn (array $r) => [
                     $r['code'], $r['name'], $r['vendor'] ? ($r['vendor']['name_th'] ?: $r['vendor']['name']) : null,
                     $r['kind'] === 'cancelled' ? 'ยกเลิกแล้ว' : 'สิ้นสุดแล้ว',
-                    CellDate::date($r['closed_at']), CellDate::date($r['end_date']), $r['gap'], $r['unpaid'], $r['reason'], $r['by'],
+                    CellDate::date($r['closed_at']), CellDate::date($r['end_date']), $r['gap'], $r['unpaid'], $r['reason'], $r['by_th'] ?: $r['by'],
                 ], $breakdown['closed']['rows']),
             ],
         ];

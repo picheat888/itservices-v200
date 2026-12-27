@@ -125,7 +125,7 @@ class TicketOverviewSummarySheet implements FromArray, WithEvents, WithStrictNul
 
         $layout->part('ผลงานเจ้าหน้าที่ IT (นับเคสที่ปิดในช่วงวันที่)')->table(
             ['ผู้รับผิดชอบ', 'ทั้งหมด', 'ปิดสำเร็จ', 'ยกเลิก', 'เวลาแก้ไขโดยเฉลี่ย (ชม.)', 'ทัน SLA (%)'],
-            array_map(fn (array $a) => [$a['name'], $a['total'], $a['completed'], $a['canceled'], $a['avg_resolve_hours'], $a['sla_rate']], $s['by_assignee']),
+            array_map(fn (array $a) => [($a['name_th'] ?? null) ?: $a['name'], $a['total'], $a['completed'], $a['canceled'], $a['avg_resolve_hours'], $a['sla_rate']], $s['by_assignee']),
         );
 
         $layout->part('หมายเหตุ')->pairs(self::notes());

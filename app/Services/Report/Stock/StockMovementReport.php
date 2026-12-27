@@ -102,7 +102,7 @@ class StockMovementReport extends TabularReport
         [$from, $to] = $this->dayRange($filters);
 
         return $this->scoped($filters, $from, $to)
-            ->with(['item' => fn ($q) => $q->select('id', 'sku', 'name', 'category_id', 'unit_id')->with(self::ITEM_RELATIONS)])
+            ->with(['item' => fn ($q) => $q->select('id', 'sku', 'name', 'category_id', 'unit_id')->with(self::ITEM_RELATIONS), 'user:id,name,employee_id', 'user.employee:id,first_name_th,last_name_th'])
             ->when($filters['type'], fn (Builder $q, string $type) => $q->where('type', $type))
             ->when($filters['search'], fn (Builder $q, string $search) => SearchTerms::apply($q, $search, [
                 'doc_no', 'reference',
@@ -158,7 +158,7 @@ class StockMovementReport extends TabularReport
             ReportColumn::text('to_label', 'ไปยัง', fn (StockMovement $m) => $m->to_label)->screenOnly(),
             ReportColumn::text('to_label_th', 'ไปยัง', fn (StockMovement $m) => self::warehouseLabel($m->to_label))->sheetOnly(),
             ReportColumn::text('reference', 'อ้างอิง', fn (StockMovement $m) => $m->reference),
-            ReportColumn::text('recorded_by', 'ผู้บันทึก', fn (StockMovement $m) => $m->recorded_by),
+            ReportColumn::localized('recorded_by', 'ผู้บันทึก', fn (StockMovement $m) => ['name' => $m->recorded_by, 'name_th' => $m->user?->name_th]),
         ];
     }
 

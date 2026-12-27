@@ -128,7 +128,7 @@ class AssetOverviewReport extends TabularReport
             ]))
             ->with([
                 'category:id,name,name_th', 'brand:id,name', 'model:id,name', 'ownerEmployee.department:id,code,name,name_th',
-                'location:id,name', 'warehouse:id,name', 'contract:id,end_date,value', 'creator:id,name',
+                'location:id,name', 'warehouse:id,name', 'contract:id,end_date,value', 'creator:id,name,employee_id', 'creator.employee:id,first_name_th,last_name_th',
             ])
             ->orderBy('asset_code');
     }
@@ -159,7 +159,7 @@ class AssetOverviewReport extends TabularReport
             ReportColumn::text('serial', 'Serial', fn (Asset $a) => $a->serial),
             ReportColumn::enum('status', 'สถานะ', fn (Asset $a) => $a->status, self::STATUS_KEYS, self::STATUS_TH),
             ReportColumn::enum('source', 'ที่มา', fn (Asset $a) => $a->source, self::SOURCE_KEYS, self::SOURCE_TH),
-            ReportColumn::text('holder', 'ผู้ถือ', fn (Asset $a) => $this->resolveHolder($a)),
+            ReportColumn::localized('holder', 'ผู้ถือ', fn (Asset $a) => $this->resolveHolder($a)),
             ReportColumn::text('holder_code', 'รหัสพนักงานผู้ถือ', fn (Asset $a) => $a->ownerEmployee?->code)->sheetOnly()->describe('รหัสพนักงานที่ถือทรัพย์สินอยู่ ใช้เชื่อมกับตารางพนักงาน (ว่าง = ไม่มีพนักงานถือ เช่น อยู่ในคลังหรือเป็นส่วนกลาง)'),
             ReportColumn::localized('department', 'แผนก', fn (Asset $a) => $this->resolveDepartment($a))->withCode('รหัสแผนก', 'รหัสแผนก ใช้เชื่อมกับตารางแผนก (ชื่อเปลี่ยนได้ รหัสไม่เปลี่ยน)'),
             ReportColumn::text('warehouse', 'คลัง', fn (Asset $a) => $a->warehouse?->name)->withCode('รหัสคลัง', 'เลข ID ของคลังในระบบ ไม่ซ้ำกันและไม่เปลี่ยนแม้มีการแก้ชื่อ ใช้เชื่อมตารางคลังใน Power BI', fn (Asset $a) => $a->warehouse_id),
@@ -170,7 +170,7 @@ class AssetOverviewReport extends TabularReport
             ReportColumn::date('purchase_date', 'วันที่ซื้อ', fn (Asset $a) => $a->purchase_date),
             ReportColumn::date('cover_end', 'ประกัน/สัญญาถึง', fn (Asset $a) => $a->coverEndsOn()),
             ReportColumn::date('registered_at', 'วันที่ลงทะเบียน', fn (Asset $a) => $a->created_at)->hiddenByDefault(),
-            ReportColumn::text('registered_by', 'ลงทะเบียนโดย', fn (Asset $a) => $a->creator?->name)->hiddenByDefault(),
+            ReportColumn::person('registered_by', 'ลงทะเบียนโดย', fn (Asset $a) => $a->creator)->hiddenByDefault(),
         ];
     }
 

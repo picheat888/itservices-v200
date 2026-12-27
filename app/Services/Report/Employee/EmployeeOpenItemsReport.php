@@ -128,7 +128,7 @@ class EmployeeOpenItemsReport extends TabularReport
             ReportColumn::enum('group', 'เรื่อง', fn (OpenItemRow $r) => $r->grp, self::GROUP_KEYS, OpenItems::GROUP_TH),
             ReportColumn::text('employee_code', 'รหัสพนักงาน', fn (OpenItemRow $r) => $r->employee?->code)
                 ->linkTo('/employees', fn (OpenItemRow $r) => $r->employee_id),
-            ReportColumn::text('employee', 'พนักงาน', fn (OpenItemRow $r) => $r->employee?->name),
+            ReportColumn::person('employee', 'พนักงาน', fn (OpenItemRow $r) => $r->employee),
             ReportColumn::localized('department', 'แผนก', fn (OpenItemRow $r) => AccessFacts::department($r->employee))->withCode('รหัสแผนก', 'รหัสแผนก ใช้เชื่อมกับตารางแผนก (ชื่อเปลี่ยนได้ รหัสไม่เปลี่ยน)'),
             ReportColumn::text('item', 'รายการ', fn (OpenItemRow $r) => $this->item($r))
                 ->linkTo('/assets', fn (OpenItemRow $r) => $r->grp === 'asset' ? (int) $r->ref_id : null),

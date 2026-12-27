@@ -7,6 +7,7 @@ import { StatusBadge } from '@/shared/components/status-badge';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { countKey, countText } from '@/shared/lib/count-key';
+import { localPair } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { TABLE_HEAD } from '@/shared/lib/surface';
 import { cn } from '@/shared/lib/utils';
@@ -566,7 +567,7 @@ function ClosedTable({ rows }: { rows: ContractClosedRow[] }) {
                                         {row.unpaid > 0 ? contractMoney(row.unpaid, lang) : dash}
                                     </td>
                                     <td className={cn(TD, 'max-w-[18rem] min-w-[10rem] whitespace-normal')}>{row.reason ?? dash}</td>
-                                    <td className={cn(TD, 'hidden whitespace-nowrap lg:table-cell')}>{row.by ?? dash}</td>
+                                    <td className={cn(TD, 'hidden whitespace-nowrap lg:table-cell')}>{localPair(row.by, row.by_th, lang) || dash}</td>
                                 </tr>
                             );
                         })}

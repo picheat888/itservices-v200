@@ -9,6 +9,7 @@ use App\Models\Settings\Category;
 use App\Models\Settings\Vendor;
 use App\Models\Settings\WriteoffReason;
 use App\Models\Stock\Warehouse;
+use App\Models\User;
 
 /**
  * Option lists shared by tabular report filters (master data + day windows), so every
@@ -65,6 +66,18 @@ final class Options
     {
         return Vendor::query()->orderBy('name')->get(['id', 'name', 'name_th'])
             ->map(fn (Vendor $v) => ['value' => $v->id, 'label' => $v->name, 'label_th' => $v->name_th])->all();
+    }
+
+    /**
+     * The users with these ids, by name.
+     *
+     * @param  iterable<int>  $ids
+     * @return list<array{value: int, label: string, label_th: ?string}>
+     */
+    public static function users(iterable $ids): array
+    {
+        return User::query()->with('employee:id,first_name_th,last_name_th')->whereIn('id', $ids)->orderBy('name')->get(['id', 'name', 'employee_id'])
+            ->map(fn (User $u) => ['value' => $u->id, 'label' => $u->name, 'label_th' => $u->name_th])->all();
     }
 
     /**

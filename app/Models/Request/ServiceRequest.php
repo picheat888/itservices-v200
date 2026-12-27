@@ -101,6 +101,12 @@ class ServiceRequest extends Model
         return $this->belongsTo(User::class, 'submitted_by_user_id');
     }
 
+    /** @return BelongsTo<User, $this> */
+    public function cancelledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by_user_id');
+    }
+
     /** @return BelongsTo<Ticket, $this> */
     public function ticket(): BelongsTo
     {

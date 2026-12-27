@@ -95,8 +95,10 @@ function TicketCell({ row }: { row: Row }) {
 /** Who holds the ticket; a ticket nobody holds says so in amber, no ticket is a dash. */
 function AssigneeCell({ row }: { row: Row }) {
     const t = useT();
+    const lang = useUiStore((s) => s.lang);
     if (!str(row.ticket_no)) return <span className="text-muted-foreground">—</span>;
-    const name = str(row.assignee);
+    const assignee = row.assignee as LocalLabel;
+    const name = localPair(assignee?.name, assignee?.name_th, lang);
     return name ? <span>{name}</span> : <span className="font-semibold text-amber-600 dark:text-amber-400">{t('rep_rqi_unassigned')}</span>;
 }
 

@@ -69,7 +69,7 @@ class TicketOverviewRawSheet implements FromCollection, ShouldAutoSize, WithColu
             ['heading' => 'รหัสแผนกผู้แจ้ง', 'meaning' => 'รหัสแผนกของผู้แจ้ง ใช้เชื่อมกับตารางแผนก (ชื่อเปลี่ยนได้ รหัสไม่เปลี่ยน)', 'value' => fn (Ticket $t) => $t->requester?->department?->code],
             ['heading' => 'เบอร์ติดต่อกลับ', 'meaning' => 'เบอร์ที่ผู้แจ้งให้ไว้สำหรับติดต่อกลับ', 'value' => fn (Ticket $t) => $t->callback_phone],
             ['heading' => 'ทรัพย์สินที่เกี่ยวข้อง', 'meaning' => 'รหัสทรัพย์สิน IT ที่ผูกกับปัญหานี้ (ถ้ามี)', 'value' => fn (Ticket $t) => $t->relatedAsset?->asset_code],
-            ['heading' => 'ผู้รับผิดชอบ', 'meaning' => 'เจ้าหน้าที่ IT ที่ถือเคสอยู่ล่าสุด ว่าง = ยังไม่มีคนรับ', 'value' => fn (Ticket $t) => $t->assignee?->name],
+            ['heading' => 'ผู้รับผิดชอบ', 'meaning' => 'เจ้าหน้าที่ IT ที่ถือเคสอยู่ล่าสุด (ชื่อไทยถ้ามี) ว่าง = ยังไม่มีคนรับ', 'value' => fn (Ticket $t) => $t->assignee?->name_th ?: $t->assignee?->name],
             ['heading' => 'วันที่แจ้ง', 'meaning' => 'วันเวลาที่เปิด Ticket', 'format' => CellDate::DATETIME_FORMAT, 'value' => fn (Ticket $t) => CellDate::dateTime($t->created_at)],
             ['heading' => 'รับเคสเมื่อ', 'meaning' => 'วันเวลาที่เจ้าหน้าที่รับเคสครั้งแรก (ตอบรับ)', 'format' => CellDate::DATETIME_FORMAT, 'value' => fn (Ticket $t) => CellDate::dateTime($t->responded_at)],
             ['heading' => 'วันที่ครบกำหนด SLA รับเคส', 'meaning' => 'เวลาที่ต้องรับเคสให้ทันตามข้อตกลงระดับบริการ (SLA)', 'format' => CellDate::DATETIME_FORMAT, 'value' => fn (Ticket $t) => CellDate::dateTime($t->sla_response_due_at)],

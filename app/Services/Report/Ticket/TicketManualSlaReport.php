@@ -127,7 +127,7 @@ class TicketManualSlaReport extends TabularReport
             ReportColumn::enum('category', 'หมวด', fn (Ticket $t) => $t->category, self::categoryKeys(), self::categoryTh()),
             ReportColumn::enum('priority', 'ความสำคัญ', fn (Ticket $t) => $t->priority, self::priorityKeys(), self::priorityTh()),
             ReportColumn::enum('ticket_status', 'สถานะ', fn (Ticket $t) => $t->status, self::statusKeys(), self::statusTh()),
-            ReportColumn::text('assignee', 'ผู้รับผิดชอบ', fn (Ticket $t) => $t->assignee?->name),
+            ReportColumn::person('assignee', 'ผู้รับผิดชอบ', fn (Ticket $t) => $t->assignee),
             ReportColumn::dateTime('taken_at', 'รับเคสเมื่อ', fn (Ticket $t) => $t->responded_at),
             ReportColumn::enum('take_sla', 'รับเคสทัน SLA', fn (Ticket $t) => self::takeState($t), self::SLA_KEYS, self::SLA_TH)
                 ->withNote(fn (Ticket $t) => self::takeState($t) === null ? null : TicketSlaTargetText::takeValue($t), fn (Ticket $t) => self::takeState($t) === null ? null : TicketSlaTargetText::take($t)),
@@ -322,7 +322,7 @@ class TicketManualSlaReport extends TabularReport
             'category' => self::categoryTh()[$key] ?? $key,
             'priority' => $key === self::NONE ? 'ยังไม่ประเมิน' : (self::priorityTh()[$key] ?? $key),
             'work_class' => self::workClassTh()[$key] ?? $key,
-            'assignee' => $key === self::NONE ? 'ยังไม่มีผู้รับ' : (string) ($group['label'] ?? $key),
+            'assignee' => $key === self::NONE ? 'ยังไม่มีผู้รับ' : (string) (($group['label_th'] ?? null) ?: ($group['label'] ?? $key)),
         };
     }
 
@@ -375,8 +375,7 @@ class TicketManualSlaReport extends TabularReport
 
         return [
             ['value' => self::NONE, 'label_key' => 'rep_opt_unassigned'],
-            ...User::query()->whereIn('id', $ids)->orderBy('name')->get(['id', 'name'])
-                ->map(fn (User $u) => ['value' => $u->id, 'label' => $u->name, 'label_th' => null])->all(),
+            ...Options::users($ids),
         ];
     }
 }

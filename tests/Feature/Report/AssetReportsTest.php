@@ -62,7 +62,7 @@ class AssetReportsTest extends TestCase
         $this->assertSame($expectedOrder, array_column($body['data'], 'id'));
 
         $deployedRow = collect($body['data'])->firstWhere('id', $deployed->id);
-        $this->assertStringContainsString($employee->code, $deployedRow['holder']);
+        $this->assertStringContainsString($employee->code, $deployedRow['holder']['name']);
         $this->assertSame(['name' => 'IT', 'name_th' => 'ไอที', 'code' => 'D-IT'], $deployedRow['department']);
         $this->assertSame('deployed', $deployedRow['status']);
 
