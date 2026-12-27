@@ -90,7 +90,7 @@ export const ticket: Dict = {
     ticket_assign: 'Assign',
     ticket_select_staff: 'Select staff',
     ticket_mark_complete: 'Close case',
-    ticket_mark_canceled: 'Cancel Ticket',
+    ticket_mark_canceled: 'Cancel case',
     ticket_resolution_details: 'Resolution details',
     ticket_resolution_required: 'A resolution note is required before closing the case.',
     ticket_cancel_reason: 'Reason for canceling',

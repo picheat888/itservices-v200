@@ -120,7 +120,7 @@ export const common: Dict = {
     edit_position: 'Edit position',
     add_department: 'Add department',
     edit_department: 'Edit department',
-    cancel_resign: 'Cancel Resignation',
+    cancel_resign: 'Cancel resignation',
     cancel_resign_title: 'Cancel this resignation?',
     cancel_resign_confirm: 'The employee goes back to Active status.',
     coming_soon: 'Coming soon',
