@@ -80,5 +80,4 @@ export const auth: Dict = {
 
     // components/app-version-line.tsx — release under the login form and in the brand panel
     login_version: 'Version {version}',
-    login_version_build: 'Version {version} Build {build}',
 };

@@ -1,4 +1,4 @@
-// Release and build time: one build stamp for the bundle and the server, shown on the login page and in Settings → System.
+// Release and build time: the login page shows the release, Settings → System shows both.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -56,11 +56,10 @@ test('both login footers show the release beside the copyright line', () => {
     );
 });
 
-test('the version line uses the date format setting and English words in both languages', () => {
+test('the login page shows the release only, in English words in both languages', () => {
     const line = read('resources/js/modules/auth/components/app-version-line.tsx');
-    assert.match(line, /formatDate\.dateTime\(APP_BUILT_AT\)/);
+    assert.doesNotMatch(line, /APP_BUILT_AT/);
     for (const dict of [en, th]) {
-        assert.equal(dict.login_version_build, 'Version {version} Build {build}');
         assert.equal(dict.login_version, 'Version {version}');
     }
 });
