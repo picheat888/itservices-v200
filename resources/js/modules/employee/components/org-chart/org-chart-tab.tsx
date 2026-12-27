@@ -647,6 +647,7 @@ function OrgChartInner({ data, onOpenProfile }: { data: OrgChartNode[]; onOpenPr
                 nameTh: n.name_th,
                 code: n.code,
                 color: deptColor(n.department_code),
+                resigned: n.resigned,
                 search: orgSearchText(n),
             })),
         [data],

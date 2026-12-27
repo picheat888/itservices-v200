@@ -1,4 +1,5 @@
 import { useT } from '@/lang';
+import { StatusBadge } from '@/shared/components/status-badge';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { localPair } from '@/shared/lib/local-name';
 import { matchesAllWords, searchLabel } from '@/shared/lib/search-words';
@@ -21,6 +22,7 @@ export interface OrgPerson {
     nameTh: string | null;
     code: string;
     color: string;
+    resigned: boolean;
     /** Lowercased haystack across both languages, code, title and department. */
     search: string;
 }
@@ -160,8 +162,19 @@ export function OrgChartToolbar({
                                     >
                                         <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.color }} />
                                         <div className="min-w-0 flex-1">
-                                            <div className="text-foreground truncate text-[12.5px] font-medium">
-                                                {localPair(p.nameEn, p.nameTh, lang)}
+                                            <div className="flex min-w-0 items-center gap-1.5">
+                                                <span className="text-foreground truncate text-[12.5px] font-medium">
+                                                    {localPair(p.nameEn, p.nameTh, lang)}
+                                                </span>
+                                                {p.resigned && (
+                                                    <StatusBadge
+                                                        tone="red"
+                                                        dot={false}
+                                                        className="shrink-0 px-[7px] py-0 text-[11px] leading-[17px] font-semibold"
+                                                    >
+                                                        {t('resigned')}
+                                                    </StatusBadge>
+                                                )}
                                             </div>
                                             {p.nameTh && (
                                                 <div className="text-muted-foreground truncate text-[11px]">

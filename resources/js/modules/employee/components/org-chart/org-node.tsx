@@ -47,32 +47,34 @@ export const OrgNode = memo(
                 <span aria-hidden className="absolute inset-y-0 left-0 w-[10px]" style={{ backgroundColor: d.color }} />
 
                 <div className="flex items-center gap-[13px]">
-                    <Avatar
-                        className={cn('h-[56px] w-[56px] shrink-0 ring-2 ring-white/20 ring-inset', d.resigned && 'grayscale')}
-                        style={{ backgroundColor: deptFill(d.department_code) }}
-                    >
-                        {d.photo_url && <AvatarImage src={d.photo_url} alt={d.name} />}
-                        <AvatarFallback className="bg-transparent text-[17px] font-bold text-white">{initials(d.name)}</AvatarFallback>
-                    </Avatar>
+                    {/* Avatar, with the resigned badge under it */}
+                    <div className="flex w-[56px] shrink-0 flex-col items-center gap-1">
+                        <Avatar
+                            className={cn('h-[56px] w-[56px] shrink-0 ring-2 ring-white/20 ring-inset', d.resigned && 'grayscale')}
+                            style={{ backgroundColor: deptFill(d.department_code) }}
+                        >
+                            {d.photo_url && <AvatarImage src={d.photo_url} alt={d.name} />}
+                            <AvatarFallback className="bg-transparent text-[17px] font-bold text-white">{initials(d.name)}</AvatarFallback>
+                        </Avatar>
+                        {d.resigned && (
+                            <StatusBadge tone="red" dot={false} className="shrink-0 px-[7px] py-0 text-[11px] leading-[17px] font-semibold">
+                                {t('resigned')}
+                            </StatusBadge>
+                        )}
+                    </div>
 
                     {/* Name, position, section, department */}
                     <div className="min-w-0 flex-1">
-                        {/* Clear of a four-letter department chip (up to 46px) */}
-                        <div className="flex min-w-0 items-center gap-1.5 pr-12">
-                            <div
-                                className={cn(
-                                    'text-foreground truncate leading-snug font-bold tracking-tight',
-                                    d.isRoot ? 'text-[16px]' : 'text-[14.5px]',
-                                )}
-                            >
-                                {name}
-                                {d.searchName && <span className="text-muted-foreground ml-2 font-normal">{d.searchName}</span>}
-                            </div>
-                            {d.resigned && (
-                                <StatusBadge tone="red" className="shrink-0 px-2 py-0 text-[11px] font-semibold">
-                                    {t('resigned')}
-                                </StatusBadge>
+                        {/* Clear of the department chip (up to 46px) */}
+                        <div
+                            className={cn(
+                                'text-foreground truncate leading-snug font-bold tracking-tight',
+                                d.isRoot ? 'text-[16px]' : 'text-[14.5px]',
+                                d.department_code && 'pr-12',
                             )}
+                        >
+                            {name}
+                            {d.searchName && <span className="text-muted-foreground ml-2 font-normal">{d.searchName}</span>}
                         </div>
                         <div className="text-muted-foreground truncate text-[12px] leading-[17px]" title={d.title ?? undefined}>
                             {d.title ?? '—'}
@@ -92,19 +94,22 @@ export const OrgNode = memo(
                     </div>
                 </div>
 
-                <span
-                    title={departmentLabel ?? undefined}
-                    className="absolute top-[11px] right-[11px] rounded-md px-2 py-0.5 text-[11px] font-semibold tracking-wide text-[var(--dept-ink)] dark:text-[var(--dept-ink-dark)]"
-                    style={
-                        {
-                            '--dept-ink': ink.light,
-                            '--dept-ink-dark': ink.dark,
-                            backgroundColor: `color-mix(in oklch, ${d.color} 14%, var(--card))`,
-                        } as CSSProperties
-                    }
-                >
-                    {d.department_code ?? departmentLabel ?? '—'}
-                </span>
+                {/* Department chip; without a short code the department line says it */}
+                {d.department_code && (
+                    <span
+                        title={departmentLabel ?? undefined}
+                        className="absolute top-[11px] right-[11px] max-w-[46px] truncate rounded-md px-2 py-0.5 text-[11px] font-semibold tracking-wide text-[var(--dept-ink)] dark:text-[var(--dept-ink-dark)]"
+                        style={
+                            {
+                                '--dept-ink': ink.light,
+                                '--dept-ink-dark': ink.dark,
+                                backgroundColor: `color-mix(in oklch, ${d.color} 14%, var(--card))`,
+                            } as CSSProperties
+                        }
+                    >
+                        {d.department_code}
+                    </span>
+                )}
 
                 {d.hasReports && (
                     <button

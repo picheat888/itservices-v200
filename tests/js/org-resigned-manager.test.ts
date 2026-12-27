@@ -27,17 +27,23 @@ test('the org pane marks a resigned person on their card and on the focused card
     assert.doesNotMatch(pane, /resigned && '[^']*opacity/);
 });
 
-test('the full org chart card marks a resigned person the same way', () => {
+test('the full org chart card marks a resigned person under the picture, away from the name and the chip', () => {
     const card = read('modules/employee/components/org-chart/org-node.tsx');
-    assert.match(card, badge);
+    assert.match(card, /<\/Avatar>\s*\{d\.resigned && \(\s*<StatusBadge tone="red" dot=\{false\}[^>]*>\s*\{t\('resigned'\)\}/);
     assert.match(card, /d\.resigned && 'grayscale'/);
     assert.doesNotMatch(card, /resigned && '[^']*opacity/);
 });
 
-test('on the full chart every name row keeps clear of a four-letter department chip, so a cut name still shows its ellipsis', () => {
+test('the department chip stays in the room the name leaves it, and is gone without a short code', () => {
     const card = read('modules/employee/components/org-chart/org-node.tsx');
-    assert.match(card, /<div className="flex min-w-0 items-center gap-1\.5 pr-12">/);
-    assert.doesNotMatch(card, /resigned \? 'pr-12' : 'pr-9'/);
+    assert.match(card, /d\.department_code && 'pr-12'/);
+    assert.match(card, /\{d\.department_code && \(\s*<span[^>]*max-w-\[46px\] truncate/);
+    assert.doesNotMatch(card, /department_code \?\? departmentLabel/);
+});
+
+test('the search suggestions say who has resigned', () => {
+    assert.match(read('modules/employee/components/org-chart/org-chart-tab.tsx'), /resigned: n\.resigned,/);
+    assert.match(read('modules/employee/components/org-chart/org-chart-toolbar.tsx'), /\{p\.resigned && \(\s*<StatusBadge\s+tone="red"\s+dot=\{false\}/);
 });
 
 test('the badge reuses the existing word', () => {
