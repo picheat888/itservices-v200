@@ -1,7 +1,7 @@
 import type { Dict } from '@/lang/types';
 
 export const asset: Dict = {
-    assets_title: 'การจัดการทรัพย์สิน',
+    assets_title: 'ทรัพย์สิน',
     assets_sub: 'อุปกรณ์ที่ซื้อและเช่าใช้ในแต่ละแผนก',
     asset_overview: 'ภาพรวม',
     asset_inventory: 'รายการทรัพย์สิน',

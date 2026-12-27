@@ -197,12 +197,12 @@ test('each step says its state to screen readers; a request with no ISS has no i
     assert.match(dialog, /r\.status === 'fulfilled' && r\.issue_doc_no &&/);
 });
 
-test('requests tab: the three name columns are wide enough for a full name', () => {
+test('requests tab: the default column widths', () => {
     // A fixed width, or the least of a `max(…px, …)` width that grows with the date format
     const col = (key: string) => tab.match(new RegExp(`key: '${key}',[^}]*?width: (?:'|\`max\\()(\\d+)px`))?.[1];
     assert.equal(col('requester'), '180');
-    assert.equal(col('decided'), '176');
-    assert.equal(col('fulfilled'), '176');
+    assert.equal(col('decided'), '143');
+    assert.equal(col('fulfilled'), '151');
     assert.match(tab, /key: 'qty',[^}]*width: lang === 'th' \? '78px' : '108px'/);
     assert.equal(col('unit'), '80');
     assert.equal(col('status'), '96');

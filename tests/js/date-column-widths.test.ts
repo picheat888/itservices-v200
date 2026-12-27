@@ -70,9 +70,12 @@ test("a stock request's approver and fulfiller columns fit their one-line date a
     const src = read('modules/stock/pages/tabs/requests-tab.tsx');
     assert.match(src, /const (\w+) = useDateColumnWidth\('text-xs', \{ oneLine: true \}\)/);
     const oneLine = src.match(/const (\w+) = useDateColumnWidth\('text-xs', \{ oneLine: true \}\)/)![1];
-    for (const key of ['decided', 'fulfilled']) {
+    for (const [key, px] of [
+        ['decided', 143],
+        ['fulfilled', 151],
+    ]) {
         const column = columnsOf(src).find((c) => c.key === key)!;
-        assert.match(column.block, new RegExp(`width: \`max\\(176px, \\$\\{${oneLine}\\}\\)\``), key);
+        assert.match(column.block, new RegExp(`width: \`max\\(${px}px, \\$\\{${oneLine}\\}\\)\``), String(key));
     }
 });
 

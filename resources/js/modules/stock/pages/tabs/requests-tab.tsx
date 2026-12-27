@@ -408,7 +408,7 @@ export function RequestsTab({
             sortable: 'desc',
             resizeMin: 120,
             header: t('stock_approver'),
-            width: `max(176px, ${dateTimeLineWidth})`,
+            width: `max(143px, ${dateTimeLineWidth})`,
             render: (r) => {
                 const decidedAt = r.approved_at ?? r.rejected_at;
                 return (
@@ -424,7 +424,7 @@ export function RequestsTab({
             sortable: 'desc',
             resizeMin: 120,
             header: t('stock_fulfilled_by'),
-            width: `max(176px, ${dateTimeLineWidth})`,
+            width: `max(151px, ${dateTimeLineWidth})`,
             render: (r) => (
                 <div className="min-w-0">
                     <TruncText text={pairOf(r.fulfilled_by, r.fulfilled_by_th)} className="text-sm" />
