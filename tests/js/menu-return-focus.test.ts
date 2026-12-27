@@ -104,7 +104,8 @@ test('a menu opener still hands focus to the menu button of the row at that plac
 
 test('a dialog opened from a row gives focus back to it, or follows it, only when no caller places focus itself', () => {
     const hook = readFileSync(join(import.meta.dirname, '../../resources/js/shared/hooks/use-menu-return-focus.ts'), 'utf8');
-    assert.match(hook, /const opener = returnTo\.current \? null : rowOpenerOf\(document\.activeElement\);/);
+    assert.match(hook, /const opener = returnTo\.current \? null : rowOpenerOf\(active\);/);
+    assert.match(hook, /noteOpener\(document\.activeElement\)/);
     assert.match(hook, /rowSpotOf\(opener\.el, opener\.target\)/);
     assert.match(hook, /if \(opener && rowSpot && !event\.defaultPrevented\) \{\s+followRowOnRemoval\(opener, rowSpot\);/);
     // Radix returns focus to a Dialog.Trigger only, so the row gets it back here, never taken from where it went since
@@ -112,4 +113,20 @@ test('a dialog opened from a row gives focus back to it, or follows it, only whe
     // The stock request chain passes its own origin and keeps the menu-button rule
     const stock = readFileSync(join(import.meta.dirname, '../../resources/js/modules/stock/pages/tabs/requests-tab.tsx'), 'utf8');
     assert.match(stock, /originSpotRef\.current = rowSpotOf\(from\);/);
+});
+
+test('a dialog whose first field has autoFocus still knows what opened it', () => {
+    const read = (rel: string) => readFileSync(join(import.meta.dirname, '../../resources/js', rel), 'utf8');
+    const hook = read('shared/hooks/use-menu-return-focus.ts');
+    // Read before autoFocus runs (a layout-phase step), passed on only when focus has moved
+    assert.match(hook, /useInsertionEffect\(\(\) => \{\s+opener\.current = document\.activeElement;/);
+    assert.match(hook, /if \(document\.activeElement !== opener\.current\) onAutoFocused\(opener\.current\)/);
+    for (const rel of ['shared/ui/dialog.tsx', 'shared/ui/sheet.tsx']) {
+        assert.match(read(rel), /<OpenerNote onAutoFocused=\{handleAutoFocused\} \/>/, rel);
+    }
+});
+
+test('recalling an asset someone holds is not drawn as a delete', () => {
+    const src = readFileSync(join(import.meta.dirname, '../../resources/js/modules/asset/components/asset-detail-drawer.tsx'), 'utf8');
+    assert.match(src, /icon: force \? RotateCcw : undefined/);
 });

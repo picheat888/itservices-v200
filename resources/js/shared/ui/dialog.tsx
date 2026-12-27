@@ -3,7 +3,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import * as React from 'react';
 
-import { useMenuReturnFocus } from '@/shared/hooks/use-menu-return-focus';
+import { OpenerNote, useMenuReturnFocus } from '@/shared/hooks/use-menu-return-focus';
 import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { cn, splitSpacing } from '@/shared/lib/utils';
 
@@ -35,7 +35,7 @@ const DialogContent = React.forwardRef<
     React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
 >(({ className, children, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
     const t = useT();
-    const { handleOpen, handleClose } = useMenuReturnFocus(onOpenAutoFocus, onCloseAutoFocus);
+    const { handleOpen, handleClose, handleAutoFocused } = useMenuReturnFocus(onOpenAutoFocus, onCloseAutoFocus);
     return (
         <DialogPortal>
             <DialogOverlay />
@@ -50,6 +50,7 @@ const DialogContent = React.forwardRef<
                 )}
                 {...props}
             >
+                <OpenerNote onAutoFocused={handleAutoFocused} />
                 {children}
                 {/* 32px hit area; the 16px icon sits 16px from the top and right edges */}
                 <DialogPrimitive.Close className="ring-offset-background focus-visible:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-2 right-2 grid size-8 place-items-center rounded-md opacity-70 transition-opacity hover:opacity-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none">

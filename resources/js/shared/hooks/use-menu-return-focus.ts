@@ -1,7 +1,7 @@
 // Dialog/sheet focus handlers: a layer opened from a dropdown item returns focus to the menu button on close.
 // A layer opened from a table row gives focus back to that row, or to the row now in its place if the action removed it.
 import { claimMenuTrigger, followRowOnRemoval, lastInputWasKeyboard, rowOpenerOf, rowSpotOf, type RowSpot } from '@/shared/lib/menu-return-focus';
-import { useRef } from 'react';
+import { useEffect, useInsertionEffect, useRef } from 'react';
 
 type AutoFocusHandler = (event: Event) => void;
 
@@ -15,6 +15,22 @@ const focusIsNowhere = (event: Event) => {
     return active === null || active === document.body || !!closingContent?.contains(active);
 };
 
+/**
+ * Placed inside a dialog's content. A field with `autoFocus` takes focus before Radix reports the dialog open, and Radix
+ * then skips onOpenAutoFocus, so the element focused before that is noted here and passed on when focus has moved.
+ */
+export function OpenerNote({ onAutoFocused }: { onAutoFocused: (opener: Element | null) => void }) {
+    const opener = useRef<Element | null>(null);
+    useInsertionEffect(() => {
+        opener.current = document.activeElement;
+    }, []);
+    useEffect(() => {
+        if (document.activeElement !== opener.current) onAutoFocused(opener.current);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+    return null;
+}
+
 export function useMenuReturnFocus(onOpenAutoFocus?: AutoFocusHandler, onCloseAutoFocus?: AutoFocusHandler) {
     const returnTo = useRef<HTMLElement | null>(null);
     // The table row (or the control in one of its cells) that opened this layer
@@ -22,12 +38,27 @@ export function useMenuReturnFocus(onOpenAutoFocus?: AutoFocusHandler, onCloseAu
     // The button's or row's position, read while the row exists, in case the action removes it
     const spot = useRef<RowSpot | null>(null);
 
-    const handleOpen: AutoFocusHandler = (event) => {
+    // What had focus when an autoFocus field took it; Radix would hand focus to that field, already gone
+    const autoFocusOpener = useRef<HTMLElement | null>(null);
+    const noted = useRef(false);
+
+    const noteOpener = (active: Element | null) => {
+        noted.current = true;
         returnTo.current = claimMenuTrigger();
-        const opener = returnTo.current ? null : rowOpenerOf(document.activeElement);
+        const opener = returnTo.current ? null : rowOpenerOf(active);
         rowOpener.current = opener?.el ?? null;
         if (returnTo.current) spot.current = rowSpotOf(returnTo.current);
         else spot.current = opener ? rowSpotOf(opener.el, opener.target) : null;
+    };
+
+    const handleAutoFocused = (opener: Element | null) => {
+        if (noted.current) return;
+        noteOpener(opener);
+        autoFocusOpener.current = opener instanceof HTMLElement && opener !== document.body ? opener : null;
+    };
+
+    const handleOpen: AutoFocusHandler = (event) => {
+        if (!noted.current) noteOpener(document.activeElement);
         onOpenAutoFocus?.(event);
     };
 
@@ -39,6 +70,9 @@ export function useMenuReturnFocus(onOpenAutoFocus?: AutoFocusHandler, onCloseAu
         returnTo.current = null;
         rowOpener.current = null;
         spot.current = null;
+        const fieldOpener = autoFocusOpener.current;
+        autoFocusOpener.current = null;
+        noted.current = false;
         if (target && rowSpot) followRowOnRemoval(target, rowSpot);
         // A caller that places focus itself (an alert, the stock request chain) is left alone
         if (opener && rowSpot && !event.defaultPrevented) {
@@ -50,6 +84,10 @@ export function useMenuReturnFocus(onOpenAutoFocus?: AutoFocusHandler, onCloseAu
             }
         }
         if (!target?.isConnected) {
+            if (fieldOpener?.isConnected && !event.defaultPrevented && focusIsNowhere(event)) {
+                event.preventDefault();
+                focusBack(fieldOpener);
+            }
             return;
         }
         if (!event.defaultPrevented) {
@@ -63,5 +101,5 @@ export function useMenuReturnFocus(onOpenAutoFocus?: AutoFocusHandler, onCloseAu
         }
     };
 
-    return { handleOpen, handleClose };
+    return { handleOpen, handleClose, handleAutoFocused };
 }
