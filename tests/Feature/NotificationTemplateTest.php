@@ -103,7 +103,7 @@ class NotificationTemplateTest extends TestCase
             'notif_dismiss', 'notif_dismiss_failed', 'notif_keys_hint', 'notif_unread', 'notif_test_prefix', 'notif_showing', 'notif_end',
             'notif_group_system', 'notif_password_title', 'notif_stock_req_line', 'notif_sla_holidays_title', 'notif_sla_holidays_started',
             'notif_password_expiring_today', 'notif_password_expiring_tomorrow',
-            'notif_assets_count_title',
+            'notif_assets_count_title', 'notif_report_title',
         ];
         $frontEnd = array_values(array_diff($matches[1], $chrome));
         $catalogue = array_column(NotificationCatalogue::all(), 'key');
