@@ -244,11 +244,7 @@ function withDuplicateFlags(rows: CheckedEmployeeRow[], accountsAllowed: boolean
     });
 }
 
-/**
- * Rows with the user's edits applied. An edited cell drops the issues the server gave it and gets the page-side check
- * instead; a cell typed back to the value the server checked keeps them. The input rows are not changed.
- */
-/** Manager problems the server judges across rows; they hold only while every row's code and manager are as judged. */
+/** Manager problems that an edit on another row can settle. */
 const CROSS_ROW_REPORTING = ['report_to_loop', 'report_to_not_found'];
 
 /** Every row's code and manager in one string, to tell whether the file's reporting lines moved. */
@@ -258,11 +254,23 @@ function reportingPicture(rows: CheckedEmployeeRow[]): string {
         .join('|');
 }
 
+/** Every employee code now in the file, upper-cased as the server compares them. */
+function codesInFile(rows: CheckedEmployeeRow[]): Set<string> {
+    return new Set(rows.flatMap(({ values }) => (values.employee_code === null ? [] : [values.employee_code.toUpperCase()])));
+}
+
+/** Whether a manager the server could not find is still missing: no other row of the file has that code. */
+function managerStillMissing(row: CheckedEmployeeRow, codes: Set<string>): boolean {
+    const manager = (row.values.report_to_employee_code ?? '').toUpperCase();
+    return !codes.has(manager) || manager === row.values.employee_code?.toUpperCase();
+}
+
 /** Rows already cleared of those problems, so the same row gives the same object on every key typed and is not drawn again. */
 const clearedRows = new WeakMap<CheckedEmployeeRow, CheckedEmployeeRow>();
 
-function withoutCrossRowReporting(row: CheckedEmployeeRow): CheckedEmployeeRow {
-    if (!row.issues.some((issue) => CROSS_ROW_REPORTING.includes(issue.code))) return row;
+function withoutSettledReporting(row: CheckedEmployeeRow, codes: Set<string>): CheckedEmployeeRow {
+    const flag = row.issues.find((issue) => CROSS_ROW_REPORTING.includes(issue.code));
+    if (!flag || (flag.code === 'report_to_not_found' && managerStillMissing(row, codes))) return row;
     const known = clearedRows.get(row);
     if (known) return known;
     const cleared = { ...row, issues: row.issues.filter((issue) => !CROSS_ROW_REPORTING.includes(issue.code)) };
@@ -270,6 +278,10 @@ function withoutCrossRowReporting(row: CheckedEmployeeRow): CheckedEmployeeRow {
     return cleared;
 }
 
+/**
+ * Rows with the user's edits applied. An edited cell drops the issues the server gave it and gets the page-side check
+ * instead; a cell typed back to the value the server checked keeps them. The input rows are not changed.
+ */
 export function rowsWithEdits(
     rows: CheckedEmployeeRow[],
     edits: RowEdits,
@@ -304,9 +316,13 @@ export function rowsWithEdits(
         }
         return { ...row, issues };
     });
-    // A moved code or manager anywhere drops the loop and missing-manager flags; the import re-checks them
-    const settled = reportingPicture(rows) === reportingPicture(applied) ? judged : judged.map(withoutCrossRowReporting);
-    return withDuplicateFlags(settled, accountsAllowed);
+    if (reportingPicture(rows) === reportingPicture(applied)) return withDuplicateFlags(judged, accountsAllowed);
+    // A moved code or manager drops the loop flags, which the import re-checks, and the missing managers now in the file
+    const codes = codesInFile(applied);
+    return withDuplicateFlags(
+        judged.map((row) => withoutSettledReporting(row, codes)),
+        accountsAllowed,
+    );
 }
 
 /** Who each employee code in the file belongs to: the first row that has it. */
@@ -334,17 +350,19 @@ export type ServerIssueOverlay = Record<number, { issues: EmployeeImportIssue[];
 
 /**
  * Rows with the server's issues laid over them. An issue stays on its cell until that cell's value differs from the
- * one sent, because the page-side checks cannot produce username_taken, exists or report_to_loop; a loop or missing
- * manager also goes once any code or manager in the file moves. A row the overlay does not change keeps its identity.
+ * one sent, because the page-side checks cannot produce username_taken, exists or report_to_loop. A loop also goes once
+ * any code or manager in the file moves, and a missing manager once another row has that code. A row the overlay does not change keeps its identity.
  */
 export function withServerIssues(rows: CheckedEmployeeRow[], overlay: ServerIssueOverlay): CheckedEmployeeRow[] {
     let picture: string | undefined;
+    let codes: Set<string> | undefined;
     return rows.map((row) => {
         const refused = overlay[row.line];
         if (!refused) return row;
         const kept = refused.issues.filter((issue) => {
             const column = issue.column as EmployeeImportColumnKey;
-            if (CROSS_ROW_REPORTING.includes(issue.code) && (picture ??= reportingPicture(rows)) !== refused.reporting) return false;
+            if (issue.code === 'report_to_loop' && (picture ??= reportingPicture(rows)) !== refused.reporting) return false;
+            if (issue.code === 'report_to_not_found' && !managerStillMissing(row, (codes ??= codesInFile(rows)))) return false;
             return (
                 valueOf(row.values, column) === valueOf(refused.sent, column) &&
                 !row.issues.some((own) => own.code === issue.code && own.column === issue.column)

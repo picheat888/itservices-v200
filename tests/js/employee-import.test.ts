@@ -606,7 +606,7 @@ test('summary, done and close words exist in both languages', () => {
     }
 });
 
-test('a reporting loop or missing manager the server found clears once any code or manager in the file changes', () => {
+test('a reporting loop the server found clears once any code or manager in the file changes', () => {
     const loop = (column: 'report_to_employee_code', value: string) => [{ code: 'report_to_loop', column, value }];
     const rows = [
         row(2, { employee_code: 'A1', report_to_employee_code: 'B1' }, loop('report_to_employee_code', 'B1')),
@@ -621,13 +621,44 @@ test('a reporting loop or missing manager the server found clears once any code 
     // The row nobody edited is the same object on the next key typed, so it is not drawn again
     const typedOn = rowsWithEdits(rows, { 2: { report_to_employee_code: 'EMP-1005', first_name: 'Anan' } }, options, false);
     assert.equal(typedOn[1], repointed[1]);
+});
 
-    const missing = [
-        row(2, { report_to_employee_code: 'C9' }, [{ code: 'report_to_not_found', column: 'report_to_employee_code', value: 'C9' }]),
-        row(3, { employee_code: 'C8' }),
+test('a missing manager stays flagged when another row is fixed, until someone in the file has that code', () => {
+    const missing = (value: string) => [{ code: 'report_to_not_found', column: 'report_to_employee_code', value }];
+    const flag = ['report_to_not_found:report_to_employee_code'];
+    const rows = [
+        row(2, { employee_code: 'C1', report_to_employee_code: 'C9' }, missing('C9')),
+        row(3, { employee_code: 'C2', report_to_employee_code: 'C9' }, missing('C9')),
+        row(4, { employee_code: 'C8' }),
     ];
-    const recoded = rowsWithEdits(missing, { 3: { employee_code: 'C9' } }, options, false);
-    assert.deepEqual(codes(recoded[0].issues), []);
+    const oneFixed = rowsWithEdits(rows, { 2: { report_to_employee_code: 'C8' } }, options, false);
+    assert.deepEqual(codes(oneFixed[0].issues), []);
+    assert.equal(oneFixed[1], rows[1], 'the row nobody edited is still wrong and is not drawn again');
+
+    const recoded = rowsWithEdits(rows, { 4: { employee_code: 'c9' } }, options, false);
+    assert.deepEqual([codes(recoded[0].issues), codes(recoded[1].issues)], [[], []], 'codes match in any case');
+    const typedOn = rowsWithEdits(rows, { 4: { employee_code: 'c9', first_name: 'Anan' } }, options, false);
+    assert.equal(typedOn[1], recoded[1]);
+
+    const ownCode = rowsWithEdits(rows, { 2: { employee_code: 'C9' } }, options, false);
+    assert.deepEqual(codes(ownCode[0].issues), flag, 'the row itself is not its manager');
+    assert.deepEqual(codes(ownCode[1].issues), []);
+});
+
+test('a missing manager from a refused import also stays until someone in the file has that code', () => {
+    const rows = [
+        row(2, { employee_code: 'C1', report_to_employee_code: 'C9' }),
+        row(3, { employee_code: 'C2', report_to_employee_code: 'C9' }),
+        row(4, { employee_code: 'C8' }),
+    ];
+    const refused = (line: number) => ({ row: line, issues: [{ code: 'report_to_not_found', column: 'report_to_employee_code', value: 'C9' }] });
+    const overlay = overlayFromRefusal([refused(2), refused(3)], rows);
+
+    const oneFixed = withServerIssues(rowsWithEdits(rows, { 2: { report_to_employee_code: 'C8' } }, options, false), overlay);
+    assert.deepEqual([codes(oneFixed[0].issues), codes(oneFixed[1].issues)], [[], ['report_to_not_found:report_to_employee_code']]);
+
+    const recoded = withServerIssues(rowsWithEdits(rows, { 4: { employee_code: 'C9' } }, options, false), overlay);
+    assert.deepEqual([codes(recoded[0].issues), codes(recoded[1].issues)], [[], []]);
 });
 
 test('a reporting loop from a refused import clears on every row once a manager changes', () => {
