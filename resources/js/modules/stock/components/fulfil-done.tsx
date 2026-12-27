@@ -142,7 +142,7 @@ export function FulfilDone({ requestId, requestNo, itemName, qty, newOnHand, rec
                         className={cn(buttonVariants({ variant: 'outline' }), 'shrink-0')}
                     >
                         <Printer className="h-4 w-4" aria-hidden />
-                        {t('stock_issue_print')}
+                        {t('stock_print')}
                         <span className="sr-only">{t('stock_opens_new_tab')}</span>
                     </a>
                 </div>

@@ -153,7 +153,7 @@ export function ItemLotsTab({ lots }: { lots: StockLotRow[] }) {
         },
         {
             key: 'print',
-            header: <span className="sr-only">{t('stock_lot_print_sticker')}</span>,
+            header: <span className="sr-only">{t('stock_print')}</span>,
             width: '52px',
             render: (l) =>
                 l.lot_no && (
@@ -161,7 +161,7 @@ export function ItemLotsTab({ lots }: { lots: StockLotRow[] }) {
                         href={lotLabelsPdfUrl(l.lot_no)}
                         target="_blank"
                         rel="noopener"
-                        aria-label={`${t('stock_lot_print_sticker')} ${l.lot_no}`}
+                        aria-label={`${t('stock_print')} ${l.lot_no}`}
                         className="hover:bg-accent focus-visible:ring-ring flex h-8 w-8 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-hidden"
                     >
                         <Printer className="h-4 w-4" aria-hidden />

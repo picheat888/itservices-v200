@@ -46,7 +46,7 @@ export function RequestRowMenu({
                     <DropdownMenuItem asChild>
                         <a href={issuePdfUrl(request.id)} target="_blank" rel="noopener">
                             <Printer className="h-4 w-4" />
-                            {t('stock_issue_print')}
+                            {t('stock_print')}
                             <span className="sr-only">{t('stock_opens_new_tab')}</span>
                         </a>
                     </DropdownMenuItem>

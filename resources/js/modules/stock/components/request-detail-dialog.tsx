@@ -714,7 +714,7 @@ function DetailFooter({
             {r.status === 'fulfilled' && r.issue_doc_no && (
                 <a href={issuePdfUrl(r.id)} target="_blank" rel="noopener" className={cn(buttonVariants({ variant: 'outline' }), 'mr-auto')}>
                     <Printer className="h-4 w-4" aria-hidden />
-                    {t('stock_issue_print')}
+                    {t('stock_print')}
                     <span className="sr-only">{t('stock_opens_new_tab')}</span>
                 </a>
             )}

@@ -53,7 +53,7 @@ export function LotCardSkeleton() {
                     <Skeleton className="my-0.5 h-3 w-24" />
                     <Skeleton className="h-9 w-20" />
                 </div>
-                <Skeleton className="ml-auto h-9 w-40" />
+                <Skeleton className="ml-auto h-9 w-24" />
             </div>
             <Skeleton className="mt-2.5 h-3 w-3/4" />
         </div>
@@ -138,7 +138,7 @@ export function LotCard({ lotNo, warehouse, qty, remaining, unitCost, state, uni
                             className={cn(buttonVariants({ variant: 'outline' }), 'ml-auto')}
                         >
                             <Printer className="h-4 w-4" aria-hidden />
-                            {t('stock_lot_print_stickers')}
+                            {t('stock_print')}
                             <span className="sr-only">{t('stock_opens_new_tab')}</span>
                         </a>
                     </div>

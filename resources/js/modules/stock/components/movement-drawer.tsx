@@ -644,7 +644,7 @@ export function MovementDrawer({
                                             className={buttonVariants({ size: 'sm' })}
                                         >
                                             <Printer className="h-3.5 w-3.5" aria-hidden />
-                                            {t('stock_lot_print_serial_stickers')}
+                                            {t('stock_print')}
                                             <span className="sr-only">{t('stock_opens_new_tab')}</span>
                                         </a>
                                     </div>

@@ -129,7 +129,7 @@ test('serial items skip the Lot preview when approved; the read-only detail neve
 test('the row menu: details always, the issue sheet when fulfilled, then a separator and the red cancel', () => {
     assert.match(menu, /MoreVertical/);
     const view = menu.indexOf("t('stock_rq_view_detail')");
-    const print = menu.indexOf("t('stock_issue_print')");
+    const print = menu.indexOf("t('stock_print')");
     const cancel = menu.indexOf("t('stock_cancel_request')");
     assert.ok(view > 0 && print > view && cancel > print, 'details, print, cancel in that order');
     assert.match(menu, /request\.status === 'fulfilled' && request\.issue_doc_no &&/, 'no ISS, no issue sheet to print');
