@@ -148,13 +148,14 @@ class EmployeeDeleteTest extends TestCase
         ]);
     }
 
-    public function test_a_hire_who_has_not_started_can_be_deleted_once_their_onboarding_requests_are_cancelled(): void
+    public function test_a_hire_who_has_not_started_can_be_deleted_once_their_onboarding_requests_are_closed(): void
     {
         $this->actingAs($this->super());
         $employee = $this->employee('EMP-NEW1');
         $employee->update(['joined_at' => today()->addDay()]);
         $request = $this->requestFor($employee, 'pending');
         $this->requestFor($employee, 'cancelled');
+        $this->requestFor($employee, 'rejected');
 
         $this->deleteJson("/api/employees/{$employee->id}")
             ->assertStatus(422)
@@ -164,7 +165,7 @@ class EmployeeDeleteTest extends TestCase
 
         $this->getJson("/api/employees/{$employee->id}")
             ->assertJsonPath('data.delete_blockers', [])
-            ->assertJsonPath('data.kept_requests_count', 2);
+            ->assertJsonPath('data.kept_requests_count', 3);
         $this->deleteJson("/api/employees/{$employee->id}")->assertOk();
 
         // The request outlives the employee, with the name it was filed under
@@ -193,7 +194,7 @@ class EmployeeDeleteTest extends TestCase
     {
         $this->actingAs($this->super());
 
-        foreach ([['cancelled', 'direct'], ['rejected', 'onboarding'], ['approved', 'onboarding']] as $i => [$status, $origin]) {
+        foreach ([['cancelled', 'direct'], ['approved', 'onboarding'], ['completed', 'onboarding']] as $i => [$status, $origin]) {
             $employee = $this->employee("EMP-NEW3{$i}");
             $employee->update(['joined_at' => today()->addDay()]);
             $this->requestFor($employee, $status, $origin);

@@ -299,7 +299,7 @@ class EmployeeService
 
     /**
      * Requests about the employee block a delete, except a hire's own onboarding requests before the first day:
-     * those only have to be cancelled first, and stay on file under the requester's name.
+     * those only have to be cancelled or rejected first, and stay on file under the requester's name.
      */
     private function requestBlocker(Employee $employee): ?string
     {
@@ -309,7 +309,7 @@ class EmployeeService
         }
 
         $onlyOnboarding = $requests->every(fn (ServiceRequest $r) => $r->origin === RequestOrigin::Onboarding
-            && in_array($r->status, [RequestStatus::Pending, RequestStatus::Cancelled], true));
+            && in_array($r->status, [RequestStatus::Pending, RequestStatus::Cancelled, RequestStatus::Rejected], true));
         if (! $onlyOnboarding || ! $employee->joined_at?->isAfter(today())) {
             return 'requests';
         }

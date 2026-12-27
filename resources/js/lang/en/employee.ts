@@ -278,9 +278,9 @@ export const employee: Dict = {
     emp_delete_confirm: 'This record has no history in the system, so nothing else is affected. It cannot be undone.',
     emp_delete_confirm_account:
         'The login account created for this person is deleted with them. The record has no history in the system, so nothing else is affected. It cannot be undone.',
-    emp_delete_confirm_requests: 'Cancelled requests ({n}) stay in the system under this name. Deleting cannot be undone.',
+    emp_delete_confirm_requests: 'Cancelled or rejected requests ({n}) stay in the system under this name. Deleting cannot be undone.',
     emp_delete_confirm_requests_account:
-        'The login account created for this person is deleted with them. Cancelled requests ({n}) stay in the system under this name. Deleting cannot be undone.',
+        'The login account created for this person is deleted with them. Cancelled or rejected requests ({n}) stay in the system under this name. Deleting cannot be undone.',
     emp_del_block_resigned: 'Already recorded as resigned',
     emp_del_block_tickets: 'Has raised tickets',
     emp_del_block_assets: 'Holds assets',
