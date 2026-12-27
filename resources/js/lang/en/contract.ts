@@ -1,18 +1,6 @@
 import type { Dict } from '@/lang/types';
 
 export const contract: Dict = {
-    cd_delete_title: 'Delete this record?',
-    cd_delete_desc: 'This action is permanent and cannot be undone.',
-    cd_edit_title: 'Save these changes?',
-    cd_edit_desc: 'Please confirm before applying the update.',
-    cd_confirm_title: 'Are you sure?',
-    cd_confirm_desc: 'Please confirm you want to continue.',
-    cd_confirm: 'Confirm',
-    cd_deleting: 'Deleting…',
-    cd_deleted: 'Deleted',
-    cd_done: 'Done',
-    cd_error_title: 'Something went wrong',
-    cd_error: 'Please try again.',
     contracts_title: 'Contracts',
     contracts_sub: 'Vendor and service contracts, with expiration alerts.',
     contract_code: 'Contract no.',
@@ -191,7 +179,6 @@ export const contract: Dict = {
     // contract-detail-drawer.tsx — close and reactivate confirmations
     contract_cannot_close_title: 'Cannot close yet',
     contract_cannot_close_desc: 'Write off every linked asset first. {n} linked assets still need to be written off.',
-    contract_got_it: 'Got it',
     contract_reactivate_confirm_title: 'Reactivate this contract?',
 
     // contract-detail-drawer.tsx — Overview and Notifications tabs

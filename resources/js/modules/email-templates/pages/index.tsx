@@ -757,7 +757,7 @@ export default function EmailTemplatesPage() {
             variant: 'warn',
             title: t('email_reset_all_title'),
             description: t('email_reset_all_text'),
-            confirmText: t('email_reset_confirm'),
+            confirmText: t('email_reset'),
             action: () => resetAll.mutateAsync(),
         });
     };
@@ -1756,7 +1756,7 @@ function EditorDialog({
             variant: 'warn',
             title: t('email_reset_title'),
             description: t('email_reset_text'),
-            confirmText: t('email_reset_confirm'),
+            confirmText: t('email_reset'),
             action: async () => {
                 const res = (await onReset(template.id)) as { data?: EmailTemplate } | undefined;
                 const next = res?.data;

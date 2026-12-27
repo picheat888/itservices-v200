@@ -1489,7 +1489,7 @@ export default function AssetsPage() {
                                                                 canTransfer={canTransfer && a.status === 'ready'}
                                                                 canEdit={canEdit && a.status !== 'writeoff'}
                                                                 onView={() => openAsset(a)}
-                                                                onAccept={() => accept.mutate(a.id)}
+                                                                onAccept={() => accept.mutate({ asset: a })}
                                                                 onReceive={() => setReceiveAsset(a)}
                                                                 onTransfer={() => setTransferAsset(a)}
                                                                 onEdit={() => openEdit(a)}

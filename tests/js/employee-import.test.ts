@@ -657,7 +657,7 @@ test('back, swipe-back, a link or reload asks before the passwords are lost, and
         /export function useNavigationGuard\(active: boolean, watchParams: readonly string\[\] = \[\], title\?: string, ask\?: \(\) => Promise<boolean>\)/,
     );
     for (const dict of [th, en]) {
-        for (const key of ['emp_import_wait_title', 'emp_import_wait_desc', 'emp_import_wait_ok']) assert.ok(dict[key], key);
+        assert.ok(dict.emp_import_wait_desc);
     }
 });
 

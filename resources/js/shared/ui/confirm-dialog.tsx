@@ -184,7 +184,7 @@ export function CenteredAlert({
                         )}
                         <DialogDescription
                             ref={descRef}
-                            className={cn('text-muted-foreground text-sm text-pretty whitespace-pre-line', shown.entity && 'mt-2')}
+                            className={cn('text-muted-foreground text-sm text-pretty whitespace-pre-line empty:hidden', shown.entity && 'mt-2')}
                         >
                             {shown.children}
                             {shown.body == null && error}
@@ -317,8 +317,8 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
             busy: t('cd_deleting'),
             done: t('cd_deleted'),
         },
-        edit: { title: t('cd_edit_title'), description: t('cd_edit_desc'), confirm: t('save'), busy: t('saving'), done: t('saved') },
-        warn: { title: t('cd_confirm_title'), description: t('cd_confirm_desc'), confirm: t('cd_confirm'), busy: t('saving'), done: t('cd_done') },
+        edit: { title: t('edit_confirm_title'), description: undefined, confirm: t('save'), busy: t('cd_working'), done: t('cd_done') },
+        warn: { title: t('cd_confirm_title'), description: undefined, confirm: t('cd_confirm'), busy: t('cd_working'), done: t('cd_done') },
     }[variant];
 
     const handleConfirm = async () => {

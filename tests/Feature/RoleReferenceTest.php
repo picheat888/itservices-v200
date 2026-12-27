@@ -98,7 +98,8 @@ class RoleReferenceTest extends TestCase
         // would leave the reader with nothing to act on.
         $this->deleteJson('/api/roles/inuse')
             ->assertStatus(422)
-            ->assertJsonPath('message', 'Role is still used by a Role Group. Reassign it first.');
+            ->assertJsonPath('message', 'Role is still used by a Role Group. Reassign it first.')
+            ->assertJsonPath('code', 'role_in_group');
 
         $this->assertDatabaseHas('roles', ['id' => $inUse->id]);
     }
@@ -113,7 +114,8 @@ class RoleReferenceTest extends TestCase
 
         $this->deleteJson('/api/roles/inuse')
             ->assertStatus(422)
-            ->assertJsonPath('message', 'Role is still used by a Role Group. Reassign it first.');
+            ->assertJsonPath('message', 'Role is still used by a Role Group. Reassign it first.')
+            ->assertJsonPath('code', 'role_in_group');
 
         $this->assertDatabaseHas('roles', ['id' => $inUse->id]);
     }
@@ -127,7 +129,8 @@ class RoleReferenceTest extends TestCase
 
         $this->deleteJson('/api/roles/held')
             ->assertStatus(422)
-            ->assertJsonPath('message', 'Role still has members. Reassign them first.');
+            ->assertJsonPath('message', 'Role still has members. Reassign them first.')
+            ->assertJsonPath('code', 'role_has_members');
 
         $this->assertDatabaseHas('roles', ['id' => $held->id]);
     }

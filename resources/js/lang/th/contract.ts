@@ -1,18 +1,6 @@
 import type { Dict } from '@/lang/types';
 
 export const contract: Dict = {
-    cd_delete_title: 'ลบข้อมูลนี้?',
-    cd_delete_desc: 'การลบนี้ถาวรและไม่สามารถย้อนกลับได้',
-    cd_edit_title: 'บันทึกการแก้ไขนี้?',
-    cd_edit_desc: 'กรุณายืนยันก่อนบันทึกการเปลี่ยนแปลง',
-    cd_confirm_title: 'ยืนยันการทำรายการ?',
-    cd_confirm_desc: 'กรุณายืนยันเพื่อดำเนินการต่อ',
-    cd_confirm: 'ยืนยัน',
-    cd_deleting: 'กำลังลบ…',
-    cd_deleted: 'ลบแล้ว',
-    cd_done: 'สำเร็จ',
-    cd_error_title: 'เกิดข้อผิดพลาด',
-    cd_error: 'กรุณาลองใหม่อีกครั้ง',
     contracts_title: 'สัญญา',
     contracts_sub: 'สัญญากับผู้ขายและผู้ให้บริการ พร้อมแจ้งเตือนวันหมดอายุ',
     contract_code: 'เลขที่สัญญา',
@@ -190,7 +178,6 @@ export const contract: Dict = {
     // contract-detail-drawer.tsx — close and reactivate confirmations
     contract_cannot_close_title: 'ยังปิดสัญญาไม่ได้',
     contract_cannot_close_desc: 'ต้องตัดจำหน่ายทรัพย์สินที่ผูกกับสัญญานี้ให้ครบก่อน ยังเหลืออีก {n} รายการ',
-    contract_got_it: 'เข้าใจแล้ว',
     contract_reactivate_confirm_title: 'เปิดใช้สัญญาอีกครั้ง?',
 
     // contract-detail-drawer.tsx — Overview and Notifications tabs

@@ -115,6 +115,8 @@ function ScheduleDetailPanel({ item, onClose }: { item: ManagedScheduleItem | nu
             title: t('rep_manage_remove_title'),
             description: t('rep_manage_remove_desc').replace('{n}', fmtN(item.recipient_list.length - 1)),
             confirmText: t('rep_manage_remove_confirm'),
+            busyText: t('cd_working'),
+            doneText: t('cd_done'),
             entity: {
                 name: email,
                 sub: t('rep_manage_remove_sub')

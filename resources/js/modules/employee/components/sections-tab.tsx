@@ -11,6 +11,7 @@ import { useNewRows } from '@/shared/hooks/use-new-rows';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { useTableSort } from '@/shared/hooks/use-table-sort';
+import { refusalReason } from '@/shared/lib/api-errors';
 import { localName, localPair } from '@/shared/lib/local-name';
 import { sortRows } from '@/shared/lib/table-sort';
 import { cn } from '@/shared/lib/utils';
@@ -113,6 +114,7 @@ export function SectionsTab({ canAdd, canEdit, canDelete }: { canAdd: boolean; c
             variant: 'danger',
             entity: { name },
             action: () => mut.remove.mutateAsync(s.id),
+            errorMessage: (err) => (refusalReason(err)?.reason === 'section_has_employees' ? t('section_del_blocked_desc') : undefined),
         });
     };
 

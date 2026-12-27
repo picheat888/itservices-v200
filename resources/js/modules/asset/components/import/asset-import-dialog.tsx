@@ -8,6 +8,7 @@ import type { SearchOption } from '@/shared/components/searchable-select';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useDialogParam } from '@/shared/hooks/use-dialog-param';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
+import { useNavigationGuard } from '@/shared/hooks/use-navigation-guard';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useSelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { serverFailureText, serverMessage } from '@/shared/lib/api-errors';
@@ -195,12 +196,32 @@ export function AssetImportDialog({ open, onClose, onShowAwaiting, onShowImporte
     const wizard: WizardState = { kind, file: state.file, rows, linkContract: state.linkContract, contractId: state.contractId };
     const busy = previewFile.isPending || run.isPending;
     const hasEdits = Object.keys(state.edits).length > 0;
-    const guardClose = useDiscardGuard(open && state.file !== null && state.result === null);
+    const guardClose = useDiscardGuard(open && state.file !== null && state.result === null && !run.isPending);
+    // The server finishes an import already sent, so Back or a link only says to wait
+    const importing = open && run.isPending;
+    const waitForImport = async () => {
+        await confirm({
+            variant: 'warn',
+            title: t('import_wait_title'),
+            description: t('asset_import_wait_desc'),
+            confirmText: t('import_wait_ok'),
+            hideCancel: true,
+        });
+        return false;
+    };
+    useNavigationGuard(importing, ['dialog'], undefined, waitForImport);
+
+    // Reload or closing the tab gets the browser's own prompt too
+    useEffect(() => {
+        if (!importing) return;
+        const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+        window.addEventListener('beforeunload', warn);
+        return () => window.removeEventListener('beforeunload', warn);
+    }, [importing]);
 
     // Asks before edits from the check step are thrown away
     const confirmLoseEdits = async () =>
-        !hasEdits ||
-        (await confirm({ variant: 'warn', title: t('asset_import_change_file_title'), description: t('asset_import_change_file_desc') }));
+        !hasEdits || (await confirm({ variant: 'warn', title: t('import_change_file_title'), description: t('import_change_file_desc') }));
 
     const dropFile = () => {
         pickToken.current += 1;

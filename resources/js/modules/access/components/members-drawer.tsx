@@ -26,7 +26,7 @@ import { Dialog, DialogContent, DialogFooterBar, focusDialogContentClass, focusD
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { useToastStore, type ToastIcon } from '@/stores/toast';
 import { useUiStore } from '@/stores/ui';
-import { Folder, Globe, Package, Pencil, Plus, SquarePen, Trash2, TriangleAlert, User, Users } from 'lucide-react';
+import { Folder, Globe, Package, Pencil, Plus, SquarePen, Trash2, TriangleAlert, User, UserMinus, Users } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useAccessMutations, useResourceMembers, useSetEmailGroupOwner, useSetFileShareOwner } from '../hooks/use-access';
 import { AccessBadge } from './access-badge';
@@ -180,6 +180,12 @@ export function MembersDrawer({
     const askRemove = (m: AccessMember) =>
         confirm({
             variant: 'danger',
+            icon: UserMinus,
+            title: t('access_revoke_confirm_title'),
+            description: t('access_revoke_confirm_desc'),
+            confirmText: t('access_revoke'),
+            busyText: t('cd_working'),
+            doneText: t('access_member_removed'),
             entity: { name: memberName(m) ?? '—' },
             action: async () => {
                 if (!tgt) return;
@@ -354,8 +360,8 @@ export function MembersDrawer({
                           <div className="flex justify-end">
                               <button
                                   type="button"
-                                  title={t('access_remove')}
-                                  aria-label={`${t('access_remove')} ${memberName(m) ?? ''}`.trim()}
+                                  title={t('access_revoke')}
+                                  aria-label={`${t('access_revoke')} ${memberName(m) ?? ''}`.trim()}
                                   className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:ring-brand/40 grid h-8 w-8 place-items-center rounded-md transition-colors focus-visible:ring-[3px] focus-visible:outline-hidden"
                                   onClick={() => askRemove(m)}
                               >

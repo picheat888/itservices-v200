@@ -322,8 +322,7 @@ export default function StockPage() {
     const confirmDelete = async (i: StockItem) => {
         await confirm({
             variant: 'danger',
-            title: t('stock_delete_item'),
-            description: t('stock_delete_confirm'),
+            title: t('stock_delete_title'),
             entity: { name: i.name, sub: i.sku },
             action: () => remove.mutateAsync(i.id),
             errorMessage: (e) => {

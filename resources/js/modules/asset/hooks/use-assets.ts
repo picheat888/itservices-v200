@@ -1,17 +1,22 @@
 import { useT } from '@/lang';
 import { overviewPeriodKey, type OverviewPeriod } from '@/shared/components/overview-period';
+import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { SIDEBAR_BADGES_KEY } from '@/shared/hooks/use-sidebar-badges';
 import { FRESH_LIST, FRESH_VIEW } from '@/shared/lib/freshness';
-import type { Lang } from '@/shared/types';
+import { isServerFailure, markShownInline } from '@/shared/lib/http-errors';
+import type { Asset, Lang } from '@/shared/types';
 import { dropNew, markNew } from '@/stores/new-rows';
 import { useToastStore } from '@/stores/toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { assetApi, type AssetPayload, type AssetTransferPayload } from '../api/assetApi';
+import { acceptFailureToasts, type AcceptFailure } from '../lib/accept-failure';
 
 const ASSETS = ['assets'] as const;
 const SUMMARY = ['assets-summary'] as const;
 /** Mutation key for accepting a hand-over — see the accept mutation and the drawer's Assets tab (my-assets-tab.tsx). */
 export const ACCEPT_KEY = ['asset-accept'] as const;
+/** An accept sent as part of a batch raises no toast of its own; the batch reports its failures together. */
+export type AcceptVariables = { asset: Asset; inBatch?: boolean };
 
 /** Paginated asset list with search, filters and sort; a language switch keeps the order. */
 export const useAssets = (
@@ -111,6 +116,7 @@ export const useAssetTransfers = (params: { page: number; per_page: number; sear
 export function useAssetMutations() {
     const qc = useQueryClient();
     const t = useT();
+    const fmtN = useNumberFormat();
     /**
      * Refresh everything an asset change can touch. Returns the combined promise so a caller
      * that needs to stay busy until the screen agrees with the server can await it; callers
@@ -132,6 +138,9 @@ export function useAssetMutations() {
             qc.invalidateQueries({ queryKey: SIDEBAR_BADGES_KEY }),
         ]);
     const invalidate = () => refresh();
+    /** One error toast per reason, naming the assets that could not be accepted. */
+    const reportAcceptFailures = (failures: AcceptFailure[]) =>
+        acceptFailureToasts(failures, t, fmtN).forEach(({ title, message }) => useToastStore.getState().push(message, 'error', title));
     return {
         create: useMutation({
             mutationFn: (p: AssetPayload) => assetApi.create(p),
@@ -155,25 +164,17 @@ export function useAssetMutations() {
             mutationFn: (v: { id: number; payload: AssetTransferPayload }) => assetApi.transfer(v.id, v.payload),
             onSuccess: invalidate,
         }),
+        reportAcceptFailures,
         accept: useMutation({
             // Keyed so the drawer's Assets tab (my-assets-tab.tsx) reads in-flight accepts from the mutation cache
             mutationKey: ACCEPT_KEY,
-            mutationFn: (id: number) => assetApi.accept(id),
-            // A 403 means the hand-over is no longer this user's to accept — most often IT
-            // cancelled/recalled it while they were on the page. Surface it instead of failing
-            // silently, and refresh on settle so the stale "pending acceptance" row clears.
-            onError: (err) => {
-                const status = (err as { response?: { status?: number } }).response?.status;
-                if (status === 403) {
-                    useToastStore.getState().push(t('asset_accept_gone'), 'error', t('asset_accept_gone_title'));
-                } else {
-                    useToastStore.getState().push(t('asset_action_failed'), 'error');
-                }
+            mutationFn: ({ asset }: AcceptVariables) => assetApi.accept(asset.id),
+            onError: (error, { asset, inBatch }) => {
+                // The toast that names the asset stands in for the general 5xx one
+                if (isServerFailure(error)) markShownInline(error);
+                if (!inBatch) reportAcceptFailures([{ asset, error }]);
             },
-            // Returned, not fired and forgotten: React Query holds the mutation `pending` until
-            // this resolves, so the button keeps spinning until the refreshed list is on screen.
-            // Without it the spinner stopped ~380ms before the row moved — a dead zone in which
-            // the button was live again on a hand-over that had already been accepted.
+            // Returned, so the accept stays pending until the refreshed list is on screen
             onSettled: () => invalidate(),
         }),
         requestReturn: useMutation({

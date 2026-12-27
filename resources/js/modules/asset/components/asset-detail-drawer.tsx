@@ -102,7 +102,8 @@ export function AssetDetailDrawer({
         if (!onRecall) return;
         const ok = await confirm({
             variant: force ? 'danger' : 'warn',
-            title: t('asset_recall_title'),
+            icon: force ? RotateCcw : undefined,
+            title: t('asset_recall_confirm_title'),
             entity: { name: target.model, sub: target.asset_code },
             description: t(force ? 'asset_force_recall_confirm' : 'asset_recall_confirm'),
             confirmText: t('asset_recall_action'),
@@ -422,7 +423,7 @@ export function AssetDetailDrawer({
                         (canDelete && a.status === 'ready' && !a.contract_id)) && (
                         <DialogFooterBar className="justify-start">
                             {isRecipient && (
-                                <Button onClick={() => accept.mutate(a.id, { onSuccess: onClose })} disabled={accept.isPending}>
+                                <Button onClick={() => accept.mutate({ asset: a }, { onSuccess: onClose })} disabled={accept.isPending}>
                                     <Check className="h-4 w-4" />
                                     {t('asset_accept')}
                                 </Button>

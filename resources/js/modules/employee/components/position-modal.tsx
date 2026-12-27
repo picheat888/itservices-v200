@@ -71,7 +71,7 @@ export function PositionModal({
     const toggleSpecial = (next: boolean) =>
         confirm({
             variant: 'warn',
-            title: t('pos_allow_special'),
+            title: t(next ? 'pos_allow_special_title_on' : 'pos_allow_special_title_off'),
             description: next ? t('pos_allow_special_confirm_on') : t('pos_allow_special_confirm_off'),
             action: () => setForm((f) => ({ ...f, allowSpecial: next })),
         });

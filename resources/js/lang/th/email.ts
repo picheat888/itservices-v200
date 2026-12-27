@@ -80,7 +80,6 @@ export const email: Dict = {
     email_reset_done: 'คืนค่าแล้ว',
     email_reset_title: 'รีเซ็ตเป็นค่ามาตรฐาน?',
     email_reset_text: 'Template นี้จะถูกคืนค่าเป็นเนื้อหามาตรฐาน การแก้ไขของคุณจะหายไป',
-    email_reset_confirm: 'รีเซ็ต',
     email_reset_all: 'รีเซ็ตทั้งหมด',
     email_reset_all_title: 'รีเซ็ตทุก Template?',
     email_reset_all_text: 'ทุก Template มาตรฐานจะถูกคืนค่าเป็นเนื้อหามาตรฐาน การแก้ไขทั้งหมดจะหายไป',

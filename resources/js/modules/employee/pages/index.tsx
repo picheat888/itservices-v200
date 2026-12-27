@@ -33,6 +33,7 @@ import { useSelectRefresh, type SelectRefresh } from '@/shared/hooks/use-select-
 import { useTabFreshness } from '@/shared/hooks/use-tab-freshness';
 import { useTabParam } from '@/shared/hooks/use-tab-param';
 import { useTableSort } from '@/shared/hooks/use-table-sort';
+import { refusalReason } from '@/shared/lib/api-errors';
 import { isRecordMissing } from '@/shared/lib/http-errors';
 import { localName, localPair } from '@/shared/lib/local-name';
 import { rowDelay } from '@/shared/lib/row-in';
@@ -234,8 +235,11 @@ export default function EmployeesPage() {
     const confirmCancelResign = async (e: Employee, after?: () => void) => {
         await confirm({
             variant: 'warn',
+            title: t('cancel_resign_title'),
             description: t('cancel_resign_confirm'),
             entity: { name: localName(e, lang), sub: e.code },
+            confirmText: t('cancel_resign'),
+            cancelText: t('close'),
             action: async () => {
                 await employeeMut.cancelResign.mutateAsync(e.id);
                 after?.();
@@ -403,6 +407,7 @@ export default function EmployeesPage() {
             variant: 'danger',
             entity: { name: p.title },
             action: () => positionMut.remove.mutateAsync(p.id),
+            errorMessage: (err) => (refusalReason(err)?.reason === 'position_has_employees' ? t('pos_del_blocked_desc') : undefined),
         });
     };
 
@@ -477,7 +482,7 @@ export default function EmployeesPage() {
                         onChange={(next) =>
                             confirm({
                                 variant: 'warn',
-                                title: t('pos_allow_special'),
+                                title: t(next ? 'pos_allow_special_title_on' : 'pos_allow_special_title_off'),
                                 description: next ? t('pos_allow_special_confirm_on') : t('pos_allow_special_confirm_off'),
                                 entity: { name: p.title },
                                 action: () => positionMut.update.mutateAsync({ id: p.id, title: p.title, allow_special_position: next }),
@@ -551,6 +556,7 @@ export default function EmployeesPage() {
             variant: 'danger',
             entity: { name: deptName(d) },
             action: () => departmentMut.remove.mutateAsync(d.id),
+            errorMessage: (err) => (refusalReason(err)?.reason === 'department_not_empty' ? t('dept_del_blocked_desc') : undefined),
         });
     };
 

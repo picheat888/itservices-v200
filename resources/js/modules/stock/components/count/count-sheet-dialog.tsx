@@ -252,8 +252,7 @@ export function CountSheetDialog({
         if (!shown) return;
         const done = await confirm({
             variant: 'warn',
-            title: t('stock_count_cancel_sheet'),
-            description: t('stock_count_cancel_confirm'),
+            title: t('stock_count_cancel_confirm'),
             entity: { name: shown.reference },
             confirmText: t('stock_count_cancel_sheet'),
             cancelText: t('stock_count_back'),

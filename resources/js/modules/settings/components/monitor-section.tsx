@@ -150,6 +150,8 @@ function PairedCard({ status }: { status: MonitorDeviceStatus }) {
             title: t(`set_monitor_${kind}_title`),
             description: t(`set_monitor_${kind}_desc`),
             confirmText: t(kind === 'unpair' ? 'set_monitor_unpair' : 'set_monitor_repair'),
+            busyText: t('cd_working'),
+            doneText: t('cd_done'),
             action: () => unpair.mutateAsync(),
         });
 

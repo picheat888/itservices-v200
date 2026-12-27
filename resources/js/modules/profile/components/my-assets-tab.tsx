@@ -1,7 +1,7 @@
 // My Profile drawer, Assets tab: hand-overs waiting for the reader's acceptance first,
 // then the assets they hold, each with its return action.
 import { useT } from '@/lang';
-import { ACCEPT_KEY, AssetTagBadge, AssetTypeIcon, useAssetMutations } from '@/modules/asset';
+import { ACCEPT_KEY, AssetTagBadge, AssetTypeIcon, useAssetMutations, type AcceptVariables } from '@/modules/asset';
 import { HELD_STATUS_META } from '@/modules/employee';
 import { EmptyPane } from '@/shared/components/empty-pane';
 import { ModelPhoto } from '@/shared/components/model-photo';
@@ -71,7 +71,7 @@ export function MyAssetsTab({ assets, loading, canReturn }: { assets: Asset[]; l
     const fmt = useDateFormat();
     const lang = useUiStore((s) => s.lang);
     const confirm = useConfirm();
-    const { accept, requestReturn } = useAssetMutations();
+    const { accept, reportAcceptFailures, requestReturn } = useAssetMutations();
     const [showAllPending, setShowAllPending] = useState(false);
     const [showAllHeld, setShowAllHeld] = useState(false);
     const [lightbox, setLightbox] = useState<LightboxPhoto | null>(null);
@@ -84,7 +84,7 @@ export function MyAssetsTab({ assets, loading, canReturn }: { assets: Asset[]; l
     // Ids with an accept in flight, read from the mutation cache
     const acceptingIds = useMutationState({
         filters: { mutationKey: ACCEPT_KEY, status: 'pending' },
-        select: (mutation) => mutation.state.variables as number,
+        select: (mutation) => (mutation.state.variables as AcceptVariables).asset.id,
     });
 
     // Once no accept is in flight for a moment, the held rows move to the table below
@@ -96,15 +96,20 @@ export function MyAssetsTab({ assets, loading, canReturn }: { assets: Asset[]; l
         return () => window.clearTimeout(timer);
     }, [hasSettled, accepting]);
 
-    const acceptOne = (id: number) => {
-        setSettledIds((prev) => new Set(prev).add(id));
-        return accept.mutateAsync(id).catch(() =>
+    /** Accepts one asset; resolves to its failure, or null once accepted. */
+    const acceptOne = async (asset: Asset, inBatch = false) => {
+        setSettledIds((prev) => new Set(prev).add(asset.id));
+        try {
+            await accept.mutateAsync({ asset, inBatch });
+            return null;
+        } catch (error) {
             setSettledIds((prev) => {
                 const next = new Set(prev);
-                next.delete(id);
+                next.delete(asset.id);
                 return next;
-            }),
-        );
+            });
+            return { asset, error };
+        }
     };
 
     if (loading) return <LoadingRows />;
@@ -115,14 +120,17 @@ export function MyAssetsTab({ assets, loading, canReturn }: { assets: Asset[]; l
     const held = assets.filter((a) => a.status !== 'pending_acceptance' && !settledIds.has(a.id));
     const pendingShown = showAllPending ? pendingRows : pendingRows.slice(0, PAGE);
     const heldShown = showAllHeld ? held : held.slice(0, PAGE);
-    const acceptAll = () =>
-        confirm({
+    const acceptAll = async () => {
+        const confirmed = await confirm({
             variant: 'edit',
             title: t('profile_assets_accept_all'),
             description: t('profile_assets_accept_all_confirm').replace('{n}', fmtN(pending.length)),
             confirmText: t('profile_assets_accept_all'),
-            action: () => Promise.all(pending.filter((a) => !acceptingIds.includes(a.id)).map((a) => acceptOne(a.id))).then(() => undefined),
         });
+        if (!confirmed) return;
+        const results = await Promise.all(pending.filter((a) => !acceptingIds.includes(a.id)).map((a) => acceptOne(a, true)));
+        reportAcceptFailures(results.filter((failure) => failure !== null));
+    };
     const typeLabel = (a: Asset) => localPair(a.type, a.type_th, lang);
 
     const onReturn = (a: Asset) =>
@@ -220,7 +228,7 @@ export function MyAssetsTab({ assets, loading, canReturn }: { assets: Asset[]; l
                                         <Button
                                             size="sm"
                                             className="bg-emerald-700 text-white hover:bg-emerald-800"
-                                            onClick={() => acceptOne(a.id)}
+                                            onClick={() => acceptOne(a)}
                                             disabled={accepting}
                                         >
                                             {accepting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}

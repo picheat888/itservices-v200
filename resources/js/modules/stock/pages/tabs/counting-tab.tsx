@@ -174,10 +174,9 @@ export function AuditTab({ can }: { can: (p: string) => boolean }) {
                             e.stopPropagation();
                             await confirm({
                                 variant: 'warn',
-                                title: t('stock_count_cancel'),
-                                description: t('stock_count_cancel_confirm'),
+                                title: t('stock_count_cancel_confirm'),
                                 entity: { name: s.reference },
-                                confirmText: t('stock_count_cancel'),
+                                confirmText: t('stock_count_cancel_sheet'),
                                 cancelText: t('stock_count_back'),
                                 action: () => cancel.mutateAsync(s.id),
                                 errorMessage: (e) => stockRefusalText(e, t),

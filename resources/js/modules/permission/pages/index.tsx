@@ -44,7 +44,7 @@ import { rebaseDraft, specEdges } from '../lib/draft-rebase';
 import { isOwnRole } from '../lib/own-role';
 import { countGranted, hiddenHitCount, specKeys } from '../lib/permission-count';
 import { actionLabel, isLivePermission, moduleLabel } from '../lib/permission-labels';
-import { isRoleChanged } from '../lib/refusal';
+import { isRoleChanged, permissionRefusalText } from '../lib/refusal';
 import { roleDeleteBlockKey } from '../lib/role-delete-block';
 
 /** The tab slugs, which are also what ?tab= carries — no mapping layer to keep in step. */
@@ -202,13 +202,17 @@ function RolesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }
                 hideCancel: true,
                 title: t('role_del_blocked_title'),
                 description: blocked,
-                // Nothing to agree to here — the one button acknowledges a refusal.
-                confirmText: t('role_del_blocked_ack'),
+                confirmText: t('got_it'),
             });
             return;
         }
 
-        void confirm({ variant: 'danger', entity: { name: r.label }, action: () => roleMut.remove.mutateAsync(r.value) });
+        void confirm({
+            variant: 'danger',
+            entity: { name: r.label },
+            action: () => roleMut.remove.mutateAsync(r.value),
+            errorMessage: (err) => permissionRefusalText(err, t),
+        });
     };
 
     // Keys the draft changed from the stored set it stands on; drives the orange labels and the unsaved count.

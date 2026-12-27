@@ -6,6 +6,7 @@ import { PasswordChecklist } from '@/shared/components/password-checklist';
 import { PasswordInput } from '@/shared/components/password-input';
 import { SectionLabel } from '@/shared/components/section-label';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
+import { fieldError, hasFieldError, serverMessage } from '@/shared/lib/api-errors';
 import { localName } from '@/shared/lib/local-name';
 import { isValidPassword, randomPassword } from '@/shared/lib/password-policy';
 import { cn, focusFirstError } from '@/shared/lib/utils';
@@ -80,6 +81,13 @@ export function ManageCredentialsModal({ employee, onClose }: { employee: Employ
     const refusal = (data: { message?: string } | undefined) =>
         data?.message === 'super_account' ? t('cred_err_super_account') : (data?.message ?? t('cred_err_generic'));
 
+    /** The confirm window's words for a failed save: the refusal the form shows, or the server's own. */
+    const confirmError = (e: unknown, field: 'username' | 'password', fieldText: string) => {
+        if (hasFieldError(e, field)) return field === 'password' ? (fieldError(e, field) ?? fieldText) : fieldText;
+        const message = serverMessage(e);
+        return message === 'super_account' ? t('cred_err_super_account') : message;
+    };
+
     /** Renaming changes how this person signs in, so it is confirmed first. */
     const saveUsername = async () => {
         if (!employee || !username.trim() || busy !== null) return;
@@ -100,6 +108,7 @@ export function ManageCredentialsModal({ employee, onClose }: { employee: Employ
             icon: KeyRound,
             title: t('emp_cred_username_confirm_title'),
             description: t('emp_cred_username_confirm_desc'),
+            errorMessage: (e) => confirmError(e, 'username', t('cred_err_username_taken')),
             action: async () => {
                 setBusy('username');
                 try {
@@ -139,6 +148,7 @@ export function ManageCredentialsModal({ employee, onClose }: { employee: Employ
             icon: KeyRound,
             title: t('emp_cred_reset_confirm_title'),
             description: t('emp_cred_reset_confirm_desc'),
+            errorMessage: (e) => confirmError(e, 'password', t('cred_err_password_policy')),
             action: async () => {
                 setBusy('password');
                 try {

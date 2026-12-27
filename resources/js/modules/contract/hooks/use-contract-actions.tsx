@@ -34,7 +34,7 @@ export function useContractActions(onDone: () => void = () => undefined) {
             hideCancel: true,
             title: t('contract_cannot_close_title'),
             description: t('contract_cannot_close_desc').replace('{n}', fmtN(pending)),
-            confirmText: t('contract_got_it'),
+            confirmText: t('got_it'),
         });
         return false;
     };

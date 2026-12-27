@@ -826,3 +826,13 @@ test('picking yes or no settles a lifetime word the file had that was neither', 
     const taken = row(7, {}, [{ code: 'serial_taken', column: 'serial', asset_code: 'INK-1' }]);
     assert.equal(rowsWithEdits([taken], { 7: { serial: 'SN7' } }, options, 'purchased', 'dmy_slash')[0].issues.length, 1);
 });
+
+test('Back or a link while the import runs says to wait instead of offering to discard', () => {
+    const dialog = read('modules/asset/components/import/asset-import-dialog.tsx');
+    assert.match(dialog, /useDiscardGuard\(open && state\.file !== null && state\.result === null && !run\.isPending\)/);
+    assert.match(dialog, /useNavigationGuard\(importing, \['dialog'\], undefined, waitForImport\)/);
+    assert.match(dialog, /if \(!importing\) return;[\s\S]*?addEventListener\('beforeunload', warn\)/);
+    const wait = dialog.slice(dialog.indexOf('const waitForImport'), dialog.indexOf('useNavigationGuard(importing'));
+    assert.match(wait, /hideCancel: true/);
+    assert.match(wait, /return false;/);
+});

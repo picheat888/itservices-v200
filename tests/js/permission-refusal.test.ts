@@ -54,6 +54,12 @@ test('the refusal code is read from the response, or missing', () => {
     assert.equal(refusalCode(undefined), undefined);
 });
 
+test('a role delete refused by the server is worded by its code', () => {
+    assert.equal(refusalKey('role_in_group'), 'perm_refusal_role_in_group');
+    assert.equal(refusalKey('role_has_members'), 'perm_refusal_role_has_members');
+    assert.equal(refusalKey('role_is_system'), 'role_del_blocked_system');
+});
+
 test('default_group_delete maps to its refusal key', () => {
     assert.equal(refusalKey('default_group_delete'), 'perm_refusal_default_group_delete');
 });

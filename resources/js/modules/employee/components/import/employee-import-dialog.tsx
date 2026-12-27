@@ -165,9 +165,9 @@ export function EmployeeImportDialog({ open, onClose, onShowImported }: DialogPr
     const waitForImport = async () => {
         await confirm({
             variant: 'warn',
-            title: t('emp_import_wait_title'),
+            title: t('import_wait_title'),
             description: t('emp_import_wait_desc'),
-            confirmText: t('emp_import_wait_ok'),
+            confirmText: t('import_wait_ok'),
             hideCancel: true,
         });
         return false;
@@ -185,7 +185,7 @@ export function EmployeeImportDialog({ open, onClose, onShowImported }: DialogPr
 
     // Asks before edits from the check step are thrown away
     const confirmLoseEdits = async () =>
-        !hasEdits || (await confirm({ variant: 'warn', title: t('emp_import_change_file_title'), description: t('emp_import_change_file_desc') }));
+        !hasEdits || (await confirm({ variant: 'warn', title: t('import_change_file_title'), description: t('import_change_file_desc') }));
 
     const dropFile = () => {
         pickToken.current += 1;

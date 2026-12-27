@@ -221,6 +221,7 @@ export function RequestsTab({
             variant: 'warn',
             title: t('stock_reject_confirm'),
             entity: reqEntity(r),
+            description: r.is_own ? undefined : t('stock_cancel_notify'),
             confirmText: t('stock_reject'),
             action: () => reject.mutateAsync(r.id),
             errorMessage: (e) => stockRefusalText(e, t),

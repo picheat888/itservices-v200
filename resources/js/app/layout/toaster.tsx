@@ -142,7 +142,7 @@ function ToastItem({ toast }: { toast: Toast }) {
                 {/* Two lines then ellipsis; an error stays until dismissed, so it shows in full */}
                 <span
                     className={cn(
-                        'block',
+                        'block whitespace-pre-line',
                         !sticky && 'line-clamp-2',
                         hasTitle ? 'text-muted-foreground mt-0.5 text-[11.5px] font-medium' : 'text-foreground font-bold',
                     )}

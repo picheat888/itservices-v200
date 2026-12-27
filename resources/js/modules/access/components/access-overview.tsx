@@ -221,7 +221,7 @@ function IssueSection({
                                     onClick={() => onRevoke(item)}
                                     className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:ring-destructive shrink-0 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
                                 >
-                                    {t('access_issue_revoke')}
+                                    {t('access_revoke')}
                                 </button>
                             )}
                         </div>
@@ -267,7 +267,9 @@ function IssuesDrawer({
             icon: UserMinus,
             title: t('access_revoke_confirm_title'),
             description: t('access_revoke_confirm_desc'),
-            confirmText: t('access_issue_revoke'),
+            confirmText: t('access_revoke'),
+            busyText: t('cd_working'),
+            doneText: t('access_member_removed'),
             entity: { name: localPair(item.employee, item.employee_th, lang) ?? '—', sub: item.name ?? undefined },
             action: async () => {
                 await revoke.mutateAsync({ kind: item.kind, id: item.id, membershipId: item.membership_id as number });

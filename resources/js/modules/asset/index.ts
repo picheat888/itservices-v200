@@ -4,5 +4,5 @@ export type { AssetPageMeta, AssetPageResponse, AssetPayload, AssetTransferPaylo
 export { AssetDetailDrawer } from './components/asset-detail-drawer';
 export { AssetStatusBadge, AssetTypeIcon, linkedAssetStatusPlace } from './components/asset-meta';
 export { AssetTagBadge } from './components/asset-tag-badge';
-export { ACCEPT_KEY, useAssetMutations, useAssets, useAssetSummary, useAssetTransfers, useMyAssets } from './hooks/use-assets';
+export { ACCEPT_KEY, useAssetMutations, useAssets, useAssetSummary, useAssetTransfers, useMyAssets, type AcceptVariables } from './hooks/use-assets';
 export const AssetsPage = lazyPage(() => import('./pages'));
