@@ -3,6 +3,8 @@
 namespace App\Services\Employee;
 
 use App\Enums\Employee\EmployeeStatus;
+use App\Enums\Request\RequestOrigin;
+use App\Enums\Request\RequestStatus;
 use App\Models\Access\AccessMembership;
 use App\Models\Access\EmailGroup;
 use App\Models\Access\FileShare;
@@ -273,8 +275,8 @@ class EmployeeService
             $blockers[] = 'access_owner';
         }
         // Role-group membership is not a blocker: create() adds everyone to the default group
-        if (ServiceRequest::where('employee_id', $employee->id)->exists()) {
-            $blockers[] = 'requests';
+        if ($requestBlocker = $this->requestBlocker($employee)) {
+            $blockers[] = $requestBlocker;
         }
         // Holding a step or being one of those it is open to
         if (RequestApproval::where('approver_employee_id', $employee->id)->exists()
@@ -295,6 +297,26 @@ class EmployeeService
         return $blockers;
     }
 
+    /**
+     * Requests about the employee block a delete, except a hire's own onboarding requests before the first day:
+     * those only have to be cancelled first, and stay on file under the requester's name.
+     */
+    private function requestBlocker(Employee $employee): ?string
+    {
+        $requests = ServiceRequest::where('employee_id', $employee->id)->get(['id', 'origin', 'status']);
+        if ($requests->isEmpty()) {
+            return null;
+        }
+
+        $onlyOnboarding = $requests->every(fn (ServiceRequest $r) => $r->origin === RequestOrigin::Onboarding
+            && in_array($r->status, [RequestStatus::Pending, RequestStatus::Cancelled], true));
+        if (! $onlyOnboarding || ! $employee->joined_at?->isAfter(today())) {
+            return 'requests';
+        }
+
+        return $requests->contains('status', RequestStatus::Pending) ? 'onboarding_requests' : null;
+    }
+
     /** Whether the login has ever acted; a fresh one goes with the mis-entry. */
     private function accountHasBeenUsed(?User $user): bool
     {
@@ -310,7 +332,7 @@ class EmployeeService
             || DB::table('notifications')->where('notifiable_type', User::class)->where('notifiable_id', $user->id)->exists();
     }
 
-    /** Removes a mis-entered employee and their login; call only after deletionBlockers() is empty. */
+    /** Removes a mis-entered or not-yet-started employee and their login; call only after deletionBlockers() is empty. */
     public function delete(Employee $employee): void
     {
         $employee->user?->delete();
@@ -318,7 +340,7 @@ class EmployeeService
     }
 
     /**
-     * Deletes a mis-entry with its login and audits it, unless something refers to them.
+     * Deletes the employee with their login and audits it, unless something refers to them.
      *
      * @return list<string>|null the blockers when refused, null when deleted
      */

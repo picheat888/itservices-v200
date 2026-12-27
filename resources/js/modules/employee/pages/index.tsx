@@ -212,13 +212,16 @@ export default function EmployeesPage() {
     const departmentMut = useDepartmentMutations();
     const employeeMut = useEmployeeMutations();
 
-    /** Erase a record typed in by mistake; the confirm names the login account that goes with it. */
+    /** Erase a mistaken or never-started record; the confirm names the login that goes and the requests that stay. */
     const askDeleteEmployee = async (e: Employee) => {
+        const keptRequests = e.kept_requests_count ?? 0;
+        const plainText = e.has_account ? 'emp_delete_confirm_account' : 'emp_delete_confirm';
+        const requestsText = e.has_account ? 'emp_delete_confirm_requests_account' : 'emp_delete_confirm_requests';
         const ok = await confirm({
             variant: 'danger',
             title: t('emp_delete_title'),
             entity: { name: e.name, sub: e.code },
-            description: t(e.has_account ? 'emp_delete_confirm_account' : 'emp_delete_confirm'),
+            description: t(keptRequests > 0 ? requestsText : plainText).replace('{n}', fmtN(keptRequests)),
             confirmText: t('delete'),
             action: () => employeeMut.remove.mutateAsync(e.id),
             errorMessage: (err) => {

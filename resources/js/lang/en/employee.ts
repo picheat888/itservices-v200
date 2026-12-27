@@ -278,6 +278,9 @@ export const employee: Dict = {
     emp_delete_confirm: 'This record has no history in the system, so nothing else is affected. It cannot be undone.',
     emp_delete_confirm_account:
         'The login account created for this person is deleted with them. The record has no history in the system, so nothing else is affected. It cannot be undone.',
+    emp_delete_confirm_requests: 'Cancelled requests ({n}) stay in the system under this name. Deleting cannot be undone.',
+    emp_delete_confirm_requests_account:
+        'The login account created for this person is deleted with them. Cancelled requests ({n}) stay in the system under this name. Deleting cannot be undone.',
     emp_del_block_resigned: 'Already recorded as resigned',
     emp_del_block_tickets: 'Has raised tickets',
     emp_del_block_assets: 'Holds assets',
@@ -285,6 +288,7 @@ export const employee: Dict = {
     emp_del_block_access: 'Still has access in the Access Directory',
     emp_del_block_access_owner: 'Owns an Email Group or File Share',
     emp_del_block_requests: 'Has submitted requests',
+    emp_del_block_onboarding_requests: 'Has new employee requests waiting for approval. Cancel them first',
     emp_del_block_approvals: 'Has approved requests',
     emp_del_block_workflow_approver: 'Named as an approver in a Workflow',
     emp_del_block_subordinates: 'Has people reporting to them',

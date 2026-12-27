@@ -276,6 +276,9 @@ export const employee: Dict = {
     emp_delete_confirm: 'รายการนี้ยังไม่มีประวัติใด ๆ ในระบบ การลบจึงไม่กระทบส่วนอื่น และย้อนกลับไม่ได้',
     emp_delete_confirm_account:
         'บัญชีเข้าใช้งานที่สร้างให้คนนี้จะถูกลบไปด้วย รายการนี้ยังไม่มีประวัติใด ๆ ในระบบ การลบจึงไม่กระทบส่วนอื่น และย้อนกลับไม่ได้',
+    emp_delete_confirm_requests: 'คำขอที่ยกเลิกแล้ว {n} รายการจะยังอยู่ในระบบพร้อมชื่อพนักงาน การลบย้อนกลับไม่ได้',
+    emp_delete_confirm_requests_account:
+        'บัญชีเข้าใช้งานที่สร้างให้คนนี้จะถูกลบไปด้วย ส่วนคำขอที่ยกเลิกแล้ว {n} รายการจะยังอยู่ในระบบพร้อมชื่อพนักงาน การลบย้อนกลับไม่ได้',
     emp_del_block_resigned: 'บันทึกลาออกไปแล้ว',
     emp_del_block_tickets: 'เคยแจ้ง Ticket',
     emp_del_block_assets: 'ถือครองทรัพย์สินอยู่',
@@ -283,6 +286,7 @@ export const employee: Dict = {
     emp_del_block_access: 'ยังมีสิทธิ์เข้าถึงอยู่',
     emp_del_block_access_owner: 'เป็นเจ้าของ Email Group หรือ File Share',
     emp_del_block_requests: 'เคยยื่นคำขอ',
+    emp_del_block_onboarding_requests: 'ยังมีคำขอสำหรับพนักงานใหม่ที่รออนุมัติ ยกเลิกคำขอก่อน',
     emp_del_block_approvals: 'เคยอนุมัติคำขอ',
     emp_del_block_workflow_approver: 'ถูกตั้งเป็นผู้อนุมัติใน Workflow',
     emp_del_block_subordinates: 'มีลูกน้องในสังกัด',

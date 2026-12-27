@@ -196,6 +196,8 @@ export interface Employee {
      * Present only on the single-employee endpoint, so it is undefined on list rows.
      */
     delete_blockers?: string[];
+    /** Requests about this person that stay on file after a delete; single-employee endpoint only. */
+    kept_requests_count?: number;
     created_at?: string | null;
     updated_at?: string | null;
     /** Who added / last changed it — only on the single-employee endpoint. */

@@ -296,7 +296,7 @@ class EmployeeController extends Controller
         return (new EmployeeResource($employee))->additional(['message' => 'success'])->response();
     }
 
-    /** Deletes an employee entered by mistake, with their login; a departure is resign, not this. */
+    /** Deletes an employee entered by mistake or who never started, with their login; a departure is resign, not this. */
     public function destroy(Request $request, Employee $employee): JsonResponse
     {
         $this->guard->canDelete($request->user(), $employee)->authorize();

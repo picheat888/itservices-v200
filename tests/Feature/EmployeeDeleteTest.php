@@ -9,6 +9,7 @@ use App\Models\Employee\Employee;
 use App\Models\Permission\GroupRole;
 use App\Models\Permission\Role;
 use App\Models\Permission\RolePermission;
+use App\Models\Request\ServiceRequest;
 use App\Models\Settings\AppSetting;
 use App\Models\Ticket\Ticket;
 use App\Models\User;
@@ -136,6 +137,71 @@ class EmployeeDeleteTest extends TestCase
 
         $this->assertDatabaseMissing('employees', ['id' => $employee->id]);
         $this->assertDatabaseMissing('group_role_employee', ['employee_id' => $employee->id]);
+    }
+
+    /** A request about this employee, filed from the Add Employee form unless told otherwise. */
+    private function requestFor(Employee $employee, string $status, string $origin = 'onboarding'): ServiceRequest
+    {
+        return ServiceRequest::create([
+            'type' => 'computer', 'origin' => $origin, 'employee_id' => $employee->id,
+            'requester_name' => $employee->name, 'title' => 'Computer', 'reason' => 'First day', 'fields' => [], 'status' => $status,
+        ]);
+    }
+
+    public function test_a_hire_who_has_not_started_can_be_deleted_once_their_onboarding_requests_are_cancelled(): void
+    {
+        $this->actingAs($this->super());
+        $employee = $this->employee('EMP-NEW1');
+        $employee->update(['joined_at' => today()->addDay()]);
+        $request = $this->requestFor($employee, 'pending');
+        $this->requestFor($employee, 'cancelled');
+
+        $this->deleteJson("/api/employees/{$employee->id}")
+            ->assertStatus(422)
+            ->assertJsonPath('blockers', ['onboarding_requests']);
+
+        $request->update(['status' => 'cancelled']);
+
+        $this->getJson("/api/employees/{$employee->id}")
+            ->assertJsonPath('data.delete_blockers', [])
+            ->assertJsonPath('data.kept_requests_count', 2);
+        $this->deleteJson("/api/employees/{$employee->id}")->assertOk();
+
+        // The request outlives the employee, with the name it was filed under
+        $this->assertDatabaseMissing('employees', ['id' => $employee->id]);
+        $this->assertDatabaseHas('service_requests', ['id' => $request->id, 'employee_id' => null, 'requester_name' => 'Typed Wrong']);
+        $this->getJson("/api/service-requests/{$request->id}")->assertOk();
+        $this->getJson('/api/service-requests')->assertOk();
+    }
+
+    public function test_cancelled_onboarding_requests_still_block_from_the_first_day_on(): void
+    {
+        $this->actingAs($this->super());
+        $employee = $this->employee('EMP-NEW2');
+        $this->requestFor($employee, 'cancelled');
+
+        foreach ([today(), null] as $joinedAt) {
+            $employee->update(['joined_at' => $joinedAt]);
+
+            $this->deleteJson("/api/employees/{$employee->id}")
+                ->assertStatus(422)
+                ->assertJsonPath('blockers', ['requests']);
+        }
+    }
+
+    public function test_any_other_request_blocks_a_hire_who_has_not_started(): void
+    {
+        $this->actingAs($this->super());
+
+        foreach ([['cancelled', 'direct'], ['rejected', 'onboarding'], ['approved', 'onboarding']] as $i => [$status, $origin]) {
+            $employee = $this->employee("EMP-NEW3{$i}");
+            $employee->update(['joined_at' => today()->addDay()]);
+            $this->requestFor($employee, $status, $origin);
+
+            $this->deleteJson("/api/employees/{$employee->id}")
+                ->assertStatus(422)
+                ->assertJsonPath('blockers', ['requests']);
+        }
     }
 
     public function test_a_resigned_employee_is_refused(): void

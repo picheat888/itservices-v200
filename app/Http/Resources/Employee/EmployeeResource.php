@@ -4,6 +4,7 @@ namespace App\Http\Resources\Employee;
 
 use App\Enums\Employee\EmployeeStatus;
 use App\Models\Employee\Employee;
+use App\Models\Request\ServiceRequest;
 use App\Services\Employee\EmployeeService;
 use App\Support\SuperAdmins;
 use App\Support\SystemTime;
@@ -42,6 +43,7 @@ class EmployeeResource extends JsonResource
 
         // Employee-module fields go out empty without employees.view, except on your own record
         $viewer = $request->user();
+        $seesDelete = $request->routeIs('employees.show') && (bool) $viewer?->hasPermission('employees.delete');
         $showsPersonal = (bool) $viewer?->hasPermission('employees.view')
             || ($viewer?->employee_id !== null && (int) $viewer->employee_id === (int) $this->id);
         $personal = fn (mixed $value): mixed => $showsPersonal ? $value : null;
@@ -88,8 +90,13 @@ class EmployeeResource extends JsonResource
             'updated_by_name_th' => $this->whenLoaded('updater', fn () => $this->updater?->name_th),
             // Delete blockers: single-employee endpoint only, and only for viewers who can delete
             'delete_blockers' => $this->when(
-                $request->routeIs('employees.show') && (bool) $viewer?->hasPermission('employees.delete'),
+                $seesDelete,
                 fn () => app(EmployeeService::class)->deletionBlockers($this->resource),
+            ),
+            // Requests that stay on file after the delete; the confirm names them
+            'kept_requests_count' => $this->when(
+                $seesDelete,
+                fn () => ServiceRequest::where('employee_id', $this->id)->count(),
             ),
         ];
     }
