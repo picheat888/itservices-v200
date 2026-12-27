@@ -2,6 +2,7 @@ import { useT } from '@/lang';
 import { FocusDialogHeader } from '@/shared/components/dialog-header';
 import { EmptyState } from '@/shared/components/empty-state';
 import { Field, FormErrorBanner } from '@/shared/components/field';
+import { Pager } from '@/shared/components/pager';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
@@ -17,7 +18,7 @@ import { DateInput } from '@/shared/ui/date-input';
 import { Dialog, DialogContent, DialogFooterBar, LockedFields } from '@/shared/ui/dialog';
 import { Textarea } from '@/shared/ui/textarea';
 import { useUiStore } from '@/stores/ui';
-import { AlertTriangle, Box, ChevronLeft, ChevronRight, Laptop, Loader2, Tag, UserMinus } from 'lucide-react';
+import { AlertTriangle, Box, Laptop, Loader2, Tag, UserMinus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { EmployeeHeldAsset } from '../api/employeeApi';
 import { useEmployeeAssets, useEmployeeMutations } from '../hooks/use-employees';
@@ -30,7 +31,6 @@ export function ResignModal({ employee, onClose, onDone }: { employee: Employee 
     const fmt = useDateFormat();
     const t = useT();
     const lang = useUiStore((s) => s.lang);
-    const fmtN = useNumberFormat();
     const { resign } = useEmployeeMutations();
     const confirm = useConfirm();
     const [reason, setReason] = useState('');
@@ -193,35 +193,14 @@ export function ResignModal({ employee, onClose, onDone }: { employee: Employee 
                                     <div className="flex-1" />
 
                                     {pageCount > 1 && (
-                                        <div className="border-border text-muted-foreground flex items-center justify-between gap-3 border-t px-3 py-2 text-sm">
-                                            <span>
-                                                {fmtN(start + 1)}&ndash;{fmtN(Math.min(start + ASSETS_PER_PAGE, heldAssets.length))} {t('emp_of')}{' '}
-                                                {fmtN(heldAssets.length)}
-                                            </span>
-                                            <div className="flex items-center gap-1.5">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setPage(Math.max(1, safePage - 1))}
-                                                    disabled={safePage <= 1}
-                                                    aria-label={t('page_prev')}
-                                                    className="border-border hover:bg-accent flex h-7 w-7 items-center justify-center rounded-md border disabled:opacity-40"
-                                                >
-                                                    <ChevronLeft className="h-4 w-4" />
-                                                </button>
-                                                <span className="text-foreground px-1 font-medium">
-                                                    {fmtN(safePage)} / {fmtN(pageCount)}
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setPage(Math.min(pageCount, safePage + 1))}
-                                                    disabled={safePage >= pageCount}
-                                                    aria-label={t('page_next')}
-                                                    className="border-border hover:bg-accent flex h-7 w-7 items-center justify-center rounded-md border disabled:opacity-40"
-                                                >
-                                                    <ChevronRight className="h-4 w-4" />
-                                                </button>
-                                            </div>
-                                        </div>
+                                        <Pager
+                                            page={safePage}
+                                            pageSize={ASSETS_PER_PAGE}
+                                            total={heldAssets.length}
+                                            onPage={setPage}
+                                            size="sm"
+                                            className="border-border text-muted-foreground justify-between border-t px-3 py-2 text-sm"
+                                        />
                                     )}
                                 </div>
                             </section>

@@ -1,13 +1,12 @@
 // Pieces both panes of the Role Group dialog share, so "Add members" and "Current members" line up row for row; the groups table uses LockHint too.
-import { useT } from '@/lang';
 import { InfoPopover } from '@/shared/components/info-popover';
+import { Pager } from '@/shared/components/pager';
 import { TruncText } from '@/shared/components/trunc-text';
-import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { searchLabel } from '@/shared/lib/search-words';
 import { cn } from '@/shared/lib/utils';
 import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { ChevronLeft, ChevronRight, Lock, Search } from 'lucide-react';
+import { Lock, Search } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 /** Title line, then one line of controls. */
@@ -158,40 +157,7 @@ export function PaneSkeleton({ rows = 6 }: { rows?: number }) {
     );
 }
 
-/** "1–20 of 38" with previous / next, at the foot of each pane. */
-export function PanePager({
-    page,
-    lastPage,
-    perPage,
-    total,
-    onPage,
-}: {
-    page: number;
-    lastPage: number;
-    perPage: number;
-    total: number;
-    onPage: (page: number) => void;
-}) {
-    const t = useT();
-    const fmtN = useNumberFormat();
-    const first = (page - 1) * perPage + 1;
-    const last = Math.min(page * perPage, total);
-    const button =
-        'border-border hover:bg-accent flex h-7 w-7 items-center justify-center rounded-md border disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent';
-    return (
-        <div className="border-border text-muted-foreground flex items-center justify-end gap-2 border-t px-5 py-2.5 text-[13px]">
-            <span className="mr-1 tabular-nums">
-                {fmtN(total === 0 ? 0 : first)}–{fmtN(last)} {t('cmn_of')} {fmtN(total)}
-            </span>
-            <button type="button" className={button} disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label={t('page_prev')}>
-                <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
-            </button>
-            <b className="text-foreground font-medium tabular-nums">
-                {fmtN(page)} / {fmtN(lastPage)}
-            </b>
-            <button type="button" className={button} disabled={page >= lastPage} onClick={() => onPage(page + 1)} aria-label={t('page_next')}>
-                <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-            </button>
-        </div>
-    );
+/** The shared pager at the foot of each pane. */
+export function PanePager(props: { page: number; pageSize: number; total: number; onPage: (page: number) => void }) {
+    return <Pager {...props} size="sm" className="border-border text-muted-foreground justify-end border-t px-5 py-2.5 text-[13px]" />;
 }

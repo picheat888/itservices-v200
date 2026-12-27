@@ -153,7 +153,6 @@ export const report: Dict = {
     rep_chart_others: 'Others ({n})',
     rep_chart_show_all: 'Show all ({n})',
     rep_chart_show_less: 'Show less',
-    rep_chart_pager: '{from}–{to} of {total}',
     rep_chart_view_status: 'Status',
     rep_chart_view_source: 'Source',
     rep_src_purchased: 'Bought',

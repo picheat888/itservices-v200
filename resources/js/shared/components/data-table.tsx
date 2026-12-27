@@ -1,9 +1,9 @@
 import { useT } from '@/lang';
 import { EmptyState, type EmptyStateProps } from '@/shared/components/empty-state';
+import { Pager } from '@/shared/components/pager';
 import { ResetWidthsButton, ResizeGrip, SortButton } from '@/shared/components/table-head-cell';
 import { SPARE_COLUMN, useColumnWidths } from '@/shared/hooks/use-column-widths';
 import { useHeldHeight } from '@/shared/hooks/use-held-height';
-import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useTableFitsWidth } from '@/shared/hooks/use-table-fits-width';
 import { splitPinned } from '@/shared/lib/new-rows';
 import { matchesAllWords, searchLabel } from '@/shared/lib/search-words';
@@ -12,7 +12,7 @@ import { ARIA_SORT, nextSort, type SortDir, type TableSort } from '@/shared/lib/
 import { cn } from '@/shared/lib/utils';
 import { Input } from '@/shared/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 
 export interface Column<T> {
@@ -189,7 +189,6 @@ export function DataTable<T>({
     resizeKey,
 }: DataTableProps<T>) {
     const t = useT();
-    const fmtN = useNumberFormat();
     const { columns, widths, resize, save: saveWidths, resetAll: resetWidths } = useColumnWidths(resizeKey, givenColumns);
     const shownSort = sort ? (sort.value ?? sort.fallback) : null;
     const sortDir = (c: Column<T>) => (c.sortable && shownSort?.key === c.key ? shownSort.dir : undefined);
@@ -597,32 +596,7 @@ export function DataTable<T>({
                     </div>
 
                     {/* Right: range summary sits next to the page navigation. */}
-                    <div className="flex items-center gap-3">
-                        <span>
-                            {fmtN(total === 0 ? 0 : start + 1)}–{fmtN(Math.min(start + pageSize, total))} {t('cmn_of')} {fmtN(total)}
-                        </span>
-                        <div className="flex items-center gap-1">
-                            <button
-                                onClick={() => setPage(Math.max(1, safePage - 1))}
-                                disabled={safePage <= 1}
-                                aria-label={t('page_prev')}
-                                className="press-icon touch-hit border-border hover:bg-accent focus-visible:ring-ring relative flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
-                            >
-                                <ChevronLeft aria-hidden className="h-4 w-4" />
-                            </button>
-                            <span className="text-foreground px-1 font-medium">
-                                {fmtN(safePage)} / {fmtN(pageCount)}
-                            </span>
-                            <button
-                                onClick={() => setPage(Math.min(pageCount, safePage + 1))}
-                                disabled={safePage >= pageCount}
-                                aria-label={t('page_next')}
-                                className="press-icon touch-hit border-border hover:bg-accent focus-visible:ring-ring relative flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
-                            >
-                                <ChevronRight aria-hidden className="h-4 w-4" />
-                            </button>
-                        </div>
-                    </div>
+                    <Pager page={safePage} pageSize={pageSize} total={total} onPage={setPage} />
                 </div>
             )}
         </div>

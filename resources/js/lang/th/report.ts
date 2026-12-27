@@ -153,7 +153,6 @@ export const report: Dict = {
     rep_chart_others: 'อื่น ๆ ({n})',
     rep_chart_show_all: 'แสดงทั้งหมด ({n})',
     rep_chart_show_less: 'ย่อ',
-    rep_chart_pager: '{from}–{to} จาก {total}',
     rep_chart_view_status: 'สถานะ',
     rep_chart_view_source: 'ที่มา',
     rep_src_purchased: 'ซื้อ',

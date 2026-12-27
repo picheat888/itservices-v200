@@ -7,6 +7,7 @@ import { Field, FormErrorBanner } from '@/shared/components/field';
 import { FileDropZone, formatFileSize } from '@/shared/components/file-drop-zone';
 import { InfoPopover } from '@/shared/components/info-popover';
 import { MoneyInput } from '@/shared/components/money-input';
+import { Pager } from '@/shared/components/pager';
 import { SearchableSelect } from '@/shared/components/searchable-select';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
@@ -255,7 +256,7 @@ export function ContractFormDrawer({
     // The page belongs to the search it was turned on, so a new search starts on page 1 in the same request
     const [assetPaging, setAssetPaging] = useState({ query: '', page: 1 });
     const assetPage = assetPaging.query === assetQueryText ? assetPaging.page : 1;
-    const setAssetPage = (next: (page: number) => number) => setAssetPaging({ query: assetQueryText, page: next(assetPage) });
+    const setAssetPage = (page: number) => setAssetPaging({ query: assetQueryText, page });
     const linkableQuery = useQuery({
         queryKey: ['assets-linkable', editing?.id ?? 'new', assetQueryText, assetPage],
         queryFn: () => assetApi.linkable({ contract_id: editing?.id, search: assetQueryText || undefined, page: assetPage }),
@@ -895,38 +896,14 @@ export function ContractFormDrawer({
                                                     <span className="mr-auto">
                                                         {t('contract_link_assets_selected').replace('{n}', fmtN(form.asset_ids.length))}
                                                     </span>
-                                                    {/* Same range and arrows as the shared DataTable pager */}
                                                     {assetMeta && assetMeta.last_page > 1 && (
-                                                        <>
-                                                            <span>
-                                                                {fmtN((assetMeta.current_page - 1) * assetMeta.per_page + 1)}–
-                                                                {fmtN(Math.min(assetMeta.current_page * assetMeta.per_page, assetMeta.total))}{' '}
-                                                                {t('cmn_of')} {fmtN(assetMeta.total)}
-                                                            </span>
-                                                            <div className="flex items-center gap-1">
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => setAssetPage((p) => Math.max(1, p - 1))}
-                                                                    disabled={assetMeta.current_page <= 1}
-                                                                    aria-label={t('page_prev')}
-                                                                    className="press-icon touch-hit border-border hover:bg-accent focus-visible:ring-ring relative flex h-7 w-7 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
-                                                                >
-                                                                    <ChevronLeft aria-hidden className="h-4 w-4" />
-                                                                </button>
-                                                                <span className="text-foreground px-1 font-medium">
-                                                                    {fmtN(assetMeta.current_page)} / {fmtN(assetMeta.last_page)}
-                                                                </span>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => setAssetPage((p) => Math.min(assetMeta.last_page, p + 1))}
-                                                                    disabled={assetMeta.current_page >= assetMeta.last_page}
-                                                                    aria-label={t('page_next')}
-                                                                    className="press-icon touch-hit border-border hover:bg-accent focus-visible:ring-ring relative flex h-7 w-7 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
-                                                                >
-                                                                    <ChevronRight aria-hidden className="h-4 w-4" />
-                                                                </button>
-                                                            </div>
-                                                        </>
+                                                        <Pager
+                                                            page={assetPage}
+                                                            pageSize={assetMeta.per_page}
+                                                            total={assetMeta.total}
+                                                            onPage={setAssetPage}
+                                                            size="sm"
+                                                        />
                                                     )}
                                                 </div>
                                             </div>

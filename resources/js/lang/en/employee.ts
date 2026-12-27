@@ -346,7 +346,6 @@ export const employee: Dict = {
     emp_work_info: 'Work info',
     emp_access: 'Access and equipment',
     emp_step: 'Step',
-    emp_of: 'of',
     emp_step_n: 'Step {n}',
     emp_new_person: 'New employee',
     emp_personal_sub: 'Name, photo and contact details.',

@@ -2,13 +2,14 @@
 import { useT } from '@/lang';
 import { EmptyState, type EmptyKind } from '@/shared/components/empty-state';
 import { InfoPopover } from '@/shared/components/info-popover';
+import { Pager } from '@/shared/components/pager';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { bindDateFormat } from '@/shared/lib/datetime';
 import { localPair } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
 import { cn } from '@/shared/lib/utils';
 import { useUiStore } from '@/stores/ui';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Info } from 'lucide-react';
+import { ChevronDown, ChevronUp, Info } from 'lucide-react';
 import { Fragment } from 'react';
 import type { ChartLabel, ChartSeries, ChartTone } from '../types';
 import { CARD_HEADING_TINT } from './card-heading';
@@ -41,36 +42,10 @@ export function FoldToggle({ open, total, onToggle }: { open: boolean; total: nu
     );
 }
 
-const PAGER_BUTTON =
-    'border-border bg-background hover:bg-accent focus-visible:ring-ring flex h-7 w-7 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40';
-
-/** "1–10 จาก 14 ‹ 1 / 2 ›" under a paged card; hidden at one page. */
-export function CardPager({ page, total, pageSize, onPage }: { page: number; total: number; pageSize: number; onPage: (next: number) => void }) {
-    const t = useT();
-    const fmtN = useNumberFormat();
-    const pages = Math.ceil(total / pageSize);
-    if (pages <= 1) return null;
-    const range = t('rep_chart_pager')
-        .replace('{from}', fmtN((page - 1) * pageSize + 1))
-        .replace('{to}', fmtN(Math.min(page * pageSize, total)))
-        .replace('{total}', fmtN(total));
-
-    return (
-        <div className="text-muted-foreground mt-auto flex items-center justify-end gap-2 px-4 pt-2 pb-3 text-xs">
-            <span aria-live="polite" className="tabular-nums">
-                {range}
-            </span>
-            <button type="button" aria-label={t('page_prev')} disabled={page <= 1} onClick={() => onPage(page - 1)} className={PAGER_BUTTON}>
-                <ChevronLeft aria-hidden className="h-4 w-4" />
-            </button>
-            <b className="text-foreground font-semibold tabular-nums">
-                {fmtN(page)} / {fmtN(pages)}
-            </b>
-            <button type="button" aria-label={t('page_next')} disabled={page >= pages} onClick={() => onPage(page + 1)} className={PAGER_BUTTON}>
-                <ChevronRight aria-hidden className="h-4 w-4" />
-            </button>
-        </div>
-    );
+/** The shared pager under a paged card; hidden at one page. */
+export function CardPager(props: { page: number; pageSize: number; total: number; onPage: (page: number) => void }) {
+    if (props.total <= props.pageSize) return null;
+    return <Pager {...props} size="sm" className="text-muted-foreground mt-auto justify-end px-4 pt-2 pb-3 text-xs" />;
 }
 
 /** A 70×20 line of the tile's value across the period; empty points are skipped. */

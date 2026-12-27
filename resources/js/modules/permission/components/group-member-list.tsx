@@ -152,9 +152,7 @@ export function GroupMemberList({
                     />
                 )}
             </div>
-            {total > 0 && data && (
-                <PanePager page={data.meta.current_page} lastPage={data.meta.last_page} perPage={data.meta.per_page} total={total} onPage={setPage} />
-            )}
+            {total > 0 && data && <PanePager page={data.meta.current_page} pageSize={data.meta.per_page} total={total} onPage={setPage} />}
         </section>
     );
 }

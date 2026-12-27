@@ -48,7 +48,8 @@ test('touch-hit gives a 40px tap area on touch screens only', () => {
 
 test('small shared controls and every row menu use touch-hit', () => {
     const count = (rel: string) => read(rel).match(/touch-hit/g)?.length ?? 0;
-    assert.equal(count('js/shared/components/data-table.tsx'), 3, 'prev, next and rows per page');
+    assert.equal(count('js/shared/components/data-table.tsx'), 1, 'rows per page');
+    assert.equal(count('js/shared/components/pager.tsx'), 1, 'prev and next share one class list');
     assert.equal(count('js/shared/components/filter-popover.tsx'), 1, 'clear all');
     assert.equal(count('js/shared/ui/switch.tsx'), 1);
 
@@ -73,7 +74,25 @@ test('every touch-hit button is positioned, so the tap area sits on it', () => {
             literals++;
         }
     }
-    assert.equal(literals, 14);
+    assert.equal(literals, 11);
+});
+
+test('the page buttons are drawn in one place, the shared Pager', () => {
+    const drawn = filesUnder(join(root, 'js')).filter((file) => /t\('page_(prev|next)'\)/.test(readFileSync(file, 'utf8')));
+    assert.deepEqual(
+        drawn.map((file) => file.replaceAll('\\', '/').split('/').pop()),
+        ['pager.tsx'],
+    );
+    for (const file of [
+        'js/shared/components/data-table.tsx',
+        'js/modules/asset/pages/index.tsx',
+        'js/modules/contract/components/contract-form-drawer.tsx',
+        'js/modules/employee/components/resign-modal.tsx',
+        'js/modules/permission/components/group-pane.tsx',
+        'js/modules/report/components/chart-parts.tsx',
+    ]) {
+        assert.match(read(file), /<Pager\b/, file);
+    }
 });
 
 test('shared and stores do not import from modules or app', () => {

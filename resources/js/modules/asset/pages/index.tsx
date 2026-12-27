@@ -11,6 +11,7 @@ import { LoadFailedPanel } from '@/shared/components/load-failed';
 import { NEW_ROW_CLASS, NewBadge } from '@/shared/components/new-badge';
 import { OverviewHeader, periodReachesToday, useOverviewPeriod, usePeriodWords } from '@/shared/components/overview-period';
 import { PageTabs } from '@/shared/components/page-tabs';
+import { Pager } from '@/shared/components/pager';
 import { RecordMissingDialog } from '@/shared/components/record-missing';
 import { SearchableSelect } from '@/shared/components/searchable-select';
 import { StatCard } from '@/shared/components/stat-card';
@@ -57,8 +58,6 @@ import {
     Check,
     CheckCircle2,
     ChevronDown,
-    ChevronLeft,
-    ChevronRight,
     CircleDot,
     Clock,
     FileText,
@@ -550,8 +549,6 @@ export default function AssetsPage() {
     // matching the Stock/Contract tables whose footers stay visible.
     const totalRows = meta?.total ?? 0;
     const perPageDisplay = meta?.per_page ?? perPage;
-    const currentPage = meta?.current_page ?? page;
-    const lastPage = meta?.last_page ?? 1;
     usePageInRange(list, tab === 'inventory' ? meta?.last_page : undefined);
 
     // The create form is URL-driven (?add=1) so a reload / shared link reopens it; edit stays local.
@@ -1563,35 +1560,7 @@ export default function AssetsPage() {
                                 </Select>
                             </div>
 
-                            <div className="flex items-center gap-3">
-                                <span role="status" aria-live="polite" className="tabular-nums">
-                                    {formatCount(totalRows === 0 ? 0 : (currentPage - 1) * perPageDisplay + 1)}–
-                                    {formatCount(Math.min(currentPage * perPageDisplay, totalRows))} {t('asset_of')} {formatCount(totalRows)}
-                                </span>
-                                <div className="flex items-center gap-1">
-                                    <button
-                                        type="button"
-                                        aria-label={t('asset_prev_page')}
-                                        onClick={() => setPage((p) => Math.max(1, p - 1))}
-                                        disabled={page <= 1}
-                                        className="border-border hover:bg-accent focus-visible:ring-ring flex h-8 w-8 items-center justify-center rounded-md border focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40"
-                                    >
-                                        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                                    </button>
-                                    <span className="text-foreground px-1 font-medium tabular-nums">
-                                        {formatCount(currentPage)} / {formatCount(lastPage)}
-                                    </span>
-                                    <button
-                                        type="button"
-                                        aria-label={t('asset_next_page')}
-                                        onClick={() => setPage((p) => Math.min(lastPage, p + 1))}
-                                        disabled={page >= lastPage}
-                                        className="border-border hover:bg-accent focus-visible:ring-ring flex h-8 w-8 items-center justify-center rounded-md border focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40"
-                                    >
-                                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                                    </button>
-                                </div>
-                            </div>
+                            <Pager page={page} pageSize={perPageDisplay} total={totalRows} onPage={setPage} />
                         </div>
                     </div>
                 )}
