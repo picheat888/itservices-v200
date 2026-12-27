@@ -20,8 +20,10 @@ import {
     importRunPayload,
     issueText,
     localIssues,
+    managerNameInFile,
     optionsFor,
     overlayFromRefusal,
+    peopleByCode,
     rowsWithEdits,
     summaryGroups,
     withServerIssues,
@@ -616,6 +618,9 @@ test('a reporting loop or missing manager the server found clears once any code 
     const repointed = rowsWithEdits(rows, { 2: { report_to_employee_code: 'EMP-1005' } }, options, false);
     assert.deepEqual(codes(repointed[0].issues), []);
     assert.deepEqual(codes(repointed[1].issues), []);
+    // The row nobody edited is the same object on the next key typed, so it is not drawn again
+    const typedOn = rowsWithEdits(rows, { 2: { report_to_employee_code: 'EMP-1005', first_name: 'Anan' } }, options, false);
+    assert.equal(typedOn[1], repointed[1]);
 
     const missing = [
         row(2, { report_to_employee_code: 'C9' }, [{ code: 'report_to_not_found', column: 'report_to_employee_code', value: 'C9' }]),
@@ -688,4 +693,19 @@ test('the column guide marks the position as always required', () => {
 test('the start date is a calendar on every row, so a blank or right date can be set or changed too', () => {
     const table = read('modules/employee/components/import/import-check-table.tsx');
     assert.match(table, /issues\.length > 0 \|\| edited \|\| column\.editor === 'date' \?/);
+});
+
+test('the manager shown on a row is the name now typed in the file, never the row itself', () => {
+    const person = (line: number, code: string | null, first: string, manager: string | null) =>
+        ({ line, values: { employee_code: code, first_name: first, last_name: 'S', report_to_employee_code: manager } }) as never;
+    const rows = [person(2, 'A-1', 'Ann', 'A-1'), person(3, 'A-2', 'Bo', 'A-1'), person(4, null, 'Cy', 'Z-9'), person(5, null, 'Di', null)];
+    const names = (list: never[]) => list.map((row) => managerNameInFile(row, peopleByCode(list)));
+    assert.deepEqual(names(rows), [undefined, 'Ann S', undefined, undefined]);
+    assert.equal(names([person(2, 'A-1', 'Anna', null), ...rows.slice(1)])[1], 'Anna S');
+});
+
+test('typing in one cell leaves the other rows alone: no row is handed the whole file', () => {
+    const table = read('modules/employee/components/import/import-check-table.tsx');
+    assert.doesNotMatch(table.slice(table.indexOf('<CheckRow'), table.indexOf('</tbody>')), /allRows=/);
+    assert.match(table, /const readAllRows = useCallback\(\(\) => latestRows\.current, \[\]\);/);
 });

@@ -10,11 +10,11 @@ import { cn } from '@/shared/lib/utils';
 import { DateInput } from '@/shared/ui/date-input';
 import { Input } from '@/shared/ui/input';
 import { Check, CircleAlert, CircleCheck } from 'lucide-react';
-import { memo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CheckedEmployeeRow, EmployeeImportOptions } from '../../api/employeeImportApi';
 import { useEmployeePicker } from '../../hooks/use-employee-pickers';
 import type { EmployeeImportColumn, EmployeeImportColumnKey } from '../../lib/import-columns';
-import { issueText, optionsFor, type CellEdit, type RowEdits } from '../../lib/import-rows';
+import { fullName, issueText, managerNameInFile, optionsFor, peopleByCode, type CellEdit, type RowEdits } from '../../lib/import-rows';
 
 const cellDomId = (line: number, column: string) => `employee-import-cell-${line}-${column}`;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -52,6 +52,13 @@ interface TableProps {
 
 export function ImportCheckTable({ columns, rows, allRows, options, edits, onEdit }: TableProps) {
     const t = useT();
+    const people = useMemo(() => peopleByCode(allRows), [allRows]);
+    // Read by a manager list when it opens; passed as rows it would draw every row again on each key typed
+    const latestRows = useRef(allRows);
+    useEffect(() => {
+        latestRows.current = allRows;
+    }, [allRows]);
+    const readAllRows = useCallback(() => latestRows.current, []);
     const headClass = 'bg-card sticky top-0 px-3 py-2.5 whitespace-nowrap shadow-[0_1px_0_var(--color-border)]';
 
     return (
@@ -84,7 +91,8 @@ export function ImportCheckTable({ columns, rows, allRows, options, edits, onEdi
                                 row={row}
                                 rowEdits={edits[row.line]}
                                 columns={columns}
-                                allRows={allRows}
+                                managerName={managerNameInFile(row, people)}
+                                readAllRows={readAllRows}
                                 options={options}
                                 onEdit={onEdit}
                             />
@@ -100,13 +108,15 @@ interface RowProps {
     row: CheckedEmployeeRow;
     rowEdits: RowEdits[number] | undefined;
     columns: EmployeeImportColumn[];
-    allRows: CheckedEmployeeRow[];
+    /** The row's manager when listed in this file, by the name now typed there. */
+    managerName: string | undefined;
+    readAllRows: () => CheckedEmployeeRow[];
     options: EmployeeImportOptions;
     onEdit: EditHandler;
 }
 
 // Memoised: rows without edits keep their identity across edits, so only the touched row renders again
-const CheckRow = memo(function CheckRow({ row, rowEdits, columns, allRows, options, onEdit }: RowProps) {
+const CheckRow = memo(function CheckRow({ row, rowEdits, columns, managerName, readAllRows, options, onEdit }: RowProps) {
     const t = useT();
     const fmtN = useNumberFormat();
     const labelOf = (column: string) => {
@@ -153,7 +163,8 @@ const CheckRow = memo(function CheckRow({ row, rowEdits, columns, allRows, optio
                                 controlLabel={controlLabel(column.key)}
                                 edit={rowEdits?.[column.key]}
                                 edited={edited}
-                                allRows={allRows}
+                                managerName={managerName}
+                                readAllRows={readAllRows}
                                 options={options}
                                 issues={issues.map((issue) => issueText(issue, t))}
                                 closest={issues.find((issue) => issue.closest !== undefined)?.closest}
@@ -204,7 +215,8 @@ interface CellProps {
     controlLabel: string;
     edit: CellEdit | undefined;
     edited: boolean;
-    allRows: CheckedEmployeeRow[];
+    managerName: string | undefined;
+    readAllRows: () => CheckedEmployeeRow[];
     options: EmployeeImportOptions;
     /** Problems already in words; empty once fixed. */
     issues: string[];
@@ -213,7 +225,7 @@ interface CellProps {
 }
 
 /** A cell the user can change: a list for department, section and position, a calendar for the start date, a picker for the manager, a text box for the rest. */
-function EditableCell({ row, column, label, controlLabel, edit, edited, allRows, options, issues, closest, onEdit }: CellProps) {
+function EditableCell({ row, column, label, controlLabel, edit, edited, managerName, readAllRows, options, issues, closest, onEdit }: CellProps) {
     const t = useT();
     const id = cellDomId(row.line, column.key);
     const errorId = `${id}-error`;
@@ -225,7 +237,7 @@ function EditableCell({ row, column, label, controlLabel, edit, edited, allRows,
             {column.editor === 'date' ? (
                 <DateCell row={row} field={field} onEdit={onEdit} />
             ) : column.editor === 'manager' ? (
-                <ManagerCell row={row} field={field} allRows={allRows} onEdit={onEdit} />
+                <ManagerCell row={row} field={field} managerName={managerName} readAllRows={readAllRows} onEdit={onEdit} />
             ) : column.editor === 'text' ? (
                 <Input
                     id={id}
@@ -329,23 +341,26 @@ function ListCell({ row, column, label, field, options, closest, onEdit }: ListC
 interface ManagerCellProps {
     row: CheckedEmployeeRow;
     field: Field;
-    allRows: CheckedEmployeeRow[];
+    managerName: string | undefined;
+    readAllRows: () => CheckedEmployeeRow[];
     onEdit: EditHandler;
 }
 
 // The manager by code: people listed in this file first, then active employees the search finds
-function ManagerCell({ row, field, allRows, onEdit }: ManagerCellProps) {
+function ManagerCell({ row, field, managerName, readAllRows, onEdit }: ManagerCellProps) {
     const t = useT();
     const { employees, pickerProps } = useEmployeePicker({ status: 'active' });
     const [term, setTerm] = useState('');
     const [picked, setPicked] = useState<SearchOption | undefined>(undefined);
     const value = row.values.report_to_employee_code ?? '';
 
-    const inFile: SearchOption[] = allRows
+    const [fileRows, setFileRows] = useState<CheckedEmployeeRow[]>([]);
+    const loadFileRows = () => setFileRows(readAllRows());
+    const inFile: SearchOption[] = fileRows
         .filter((other) => other.line !== row.line && other.values.employee_code !== null)
         .map((other) => {
             const code = other.values.employee_code ?? '';
-            const name = `${other.values.first_name} ${other.values.last_name}`.trim();
+            const name = fullName(other.values);
             return { value: code, label: name, sub: code, tag: t('emp_import_manager_in_file'), search: `${code} ${name}` };
         })
         .filter((option) => term === '' || matchesAllWords(option.search, term));
@@ -353,13 +368,23 @@ function ManagerCell({ row, field, allRows, onEdit }: ManagerCellProps) {
     const found: SearchOption[] = employees
         .filter((employee) => !taken.has(employee.code.toUpperCase()))
         .map((employee) => ({ value: employee.code, label: employee.name, sub: employee.code, search: '' }));
-    const current = picked?.value === value ? picked : value !== '' ? { value, label: row.report_to_label ?? value, search: '' } : undefined;
+    const outsideFile = picked?.value === value ? picked : value !== '' ? { value, label: row.report_to_label ?? value, search: '' } : undefined;
+    const current = managerName === undefined ? outsideFile : { value, label: managerName, sub: value, search: '' };
     const typed = field.edited ? '' : (row.cells.report_to_employee_code ?? '').trim();
 
     return (
-        <div className={cn(field.invalid && '[&_[role=combobox]]:border-destructive')}>
+        <div
+            className={cn(field.invalid && '[&_[role=combobox]]:border-destructive')}
+            // Before the click opens the list, so it opens on the person already chosen
+            onPointerDownCapture={loadFileRows}
+            onKeyDownCapture={loadFileRows}
+        >
             <SearchableSelect
                 {...pickerProps}
+                onOpenChange={(open) => {
+                    if (open) loadFileRows();
+                    pickerProps.onOpenChange(open);
+                }}
                 onSearch={(query) => {
                     setTerm(query);
                     pickerProps.onSearch(query);
@@ -371,6 +396,7 @@ function ManagerCell({ row, field, allRows, onEdit }: ManagerCellProps) {
                 value={value}
                 options={[...inFile, ...found]}
                 selectedOption={current}
+                triggerLabel={managerName}
                 placeholder={typed || undefined}
                 clearable
                 onChange={(next) => {

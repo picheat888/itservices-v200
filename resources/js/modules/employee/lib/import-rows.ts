@@ -258,9 +258,16 @@ function reportingPicture(rows: CheckedEmployeeRow[]): string {
         .join('|');
 }
 
+/** Rows already cleared of those problems, so the same row gives the same object on every key typed and is not drawn again. */
+const clearedRows = new WeakMap<CheckedEmployeeRow, CheckedEmployeeRow>();
+
 function withoutCrossRowReporting(row: CheckedEmployeeRow): CheckedEmployeeRow {
     if (!row.issues.some((issue) => CROSS_ROW_REPORTING.includes(issue.code))) return row;
-    return { ...row, issues: row.issues.filter((issue) => !CROSS_ROW_REPORTING.includes(issue.code)) };
+    const known = clearedRows.get(row);
+    if (known) return known;
+    const cleared = { ...row, issues: row.issues.filter((issue) => !CROSS_ROW_REPORTING.includes(issue.code)) };
+    clearedRows.set(row, cleared);
+    return cleared;
 }
 
 export function rowsWithEdits(
@@ -300,6 +307,26 @@ export function rowsWithEdits(
     // A moved code or manager anywhere drops the loop and missing-manager flags; the import re-checks them
     const settled = reportingPicture(rows) === reportingPicture(applied) ? judged : judged.map(withoutCrossRowReporting);
     return withDuplicateFlags(settled, accountsAllowed);
+}
+
+/** Who each employee code in the file belongs to: the first row that has it. */
+export type PeopleByCode = Map<string, { line: number; name: string }>;
+
+export const fullName = (values: CheckedEmployeeValues) => `${values.first_name} ${values.last_name}`.trim();
+
+export function peopleByCode(rows: CheckedEmployeeRow[]): PeopleByCode {
+    const people: PeopleByCode = new Map();
+    for (const { line, values } of rows) {
+        const code = values.employee_code;
+        if (code !== null && !people.has(code)) people.set(code, { line, name: fullName(values) });
+    }
+    return people;
+}
+
+/** The name of the row's manager when that person is another row of the file. */
+export function managerNameInFile(row: CheckedEmployeeRow, people: PeopleByCode): string | undefined {
+    const manager = people.get(row.values.report_to_employee_code ?? '');
+    return manager === undefined || manager.line === row.line ? undefined : manager.name;
 }
 
 /** What the server refused per sheet line: its issues, the values that were sent, and every row's code and manager then. */
