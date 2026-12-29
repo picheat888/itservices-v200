@@ -43,6 +43,9 @@ import { CountReviewDialog } from './count-review-dialog';
 import { CountSerialDialog } from './count-serial-dialog';
 import { CountReadRow, CountSheetRow } from './count-sheet-row';
 
+// The reason picker of a row, or its note
+const REASON_FIELD = '[role="combobox"], textarea';
+
 // Scrolls a line's row into the middle of the table and focuses its first matching control
 function scrollToRow(table: HTMLElement | null, lineId: number, focus: string) {
     const row = table?.querySelector<HTMLElement>(`[data-line-id="${lineId}"]`);
@@ -173,7 +176,7 @@ export function CountSheetDialog({
         if (!refused) return;
         const fromReview = review.open;
         setReview((r) => ({ ...r, open: false }));
-        putRowInView(refused.id, 'all', refused.field === 'reason' ? 'select, textarea' : 'button, input', fromReview);
+        putRowInView(refused.id, 'all', refused.field === 'reason' ? REASON_FIELD : 'button, input', fromReview);
     };
 
     const edit = (line: StockCountLine, change: LineEdit) => {
@@ -218,7 +221,7 @@ export function CountSheetDialog({
     const startReview = async () => {
         const first = lines.find(lineNeedsReason);
         if (first) {
-            putRowInView(first.id, 'no_reason', 'select, textarea');
+            putRowInView(first.id, 'no_reason', REASON_FIELD);
             return;
         }
         setBusy('review');

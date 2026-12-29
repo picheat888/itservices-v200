@@ -4,6 +4,7 @@ import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { cn } from '@/shared/lib/utils';
 import type { CountReason, StockCountLine } from '@/shared/types';
 import { Input } from '@/shared/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Textarea } from '@/shared/ui/textarea';
 import { ScanBarcode } from 'lucide-react';
 import { useId } from 'react';
@@ -11,8 +12,6 @@ import { clampQtyText, lineNeedsReason, OVER_REASONS, SHORT_REASONS } from '../.
 import { DiffBadge, ItemCell, ReasonCell, varianceOf } from './count-line-parts';
 
 const CELL = 'border-border/60 border-b px-3 py-2 align-middle';
-const SELECT =
-    'border-input bg-background hover:border-brand/50 focus-visible:border-brand focus-visible:ring-brand/15 h-9 w-full rounded-md border px-2 text-sm transition-[border-color,box-shadow] focus-visible:ring-[3px] focus-visible:outline-hidden';
 
 const rowTint = (variance: number | null) =>
     variance === null || variance === 0 ? '' : variance < 0 ? 'bg-red-50/60 dark:bg-red-950/15' : 'bg-emerald-50/60 dark:bg-emerald-950/15';
@@ -109,22 +108,23 @@ export function CountSheetRow({
                     <span className="text-muted-foreground">—</span>
                 ) : (
                     <div className="space-y-1.5">
-                        <select
-                            name={`reason-${line.id}`}
-                            value={line.reason ?? ''}
-                            onChange={(e) => onReason((e.target.value || null) as CountReason | null)}
-                            aria-label={`${t('stock_count_col_reason')} ${line.sku ?? ''}`}
-                            aria-invalid={reasonMissing || undefined}
-                            aria-describedby={reasonMissing ? helpId : undefined}
-                            className={cn(SELECT, line.reason === null && 'text-muted-foreground', reasonMissing && 'border-destructive')}
-                        >
-                            <option value="">{t('stock_count_reason_pick')}</option>
-                            {options.map((r) => (
-                                <option key={r} value={r}>
-                                    {t(`stock_count_reason_${r}`)}
-                                </option>
-                            ))}
-                        </select>
+                        <Select value={line.reason ?? ''} onValueChange={(value) => onReason(value as CountReason)}>
+                            <SelectTrigger
+                                aria-label={`${t('stock_count_col_reason')} ${line.sku ?? ''}`}
+                                aria-invalid={reasonMissing || undefined}
+                                aria-describedby={reasonMissing ? helpId : undefined}
+                                className={cn('data-[placeholder]:text-muted-foreground h-9', reasonMissing && 'border-destructive')}
+                            >
+                                <SelectValue placeholder={t('stock_count_reason_pick')} />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {options.map((r) => (
+                                    <SelectItem key={r} value={r}>
+                                        {t(`stock_count_reason_${r}`)}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                         {custom && (
                             <Textarea
                                 rows={2}
