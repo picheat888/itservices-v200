@@ -109,6 +109,12 @@ export function TabularFilterBar({
     /** Drawn last in the bar, after the controls (a "data as of" note). */
     trailing?: React.ReactNode;
 }) {
+    // Counts resets: a new key drops text a date field refused, which the filters never held
+    const [resets, setResets] = useState(0);
+    const reset = () => {
+        setResets((n) => n + 1);
+        onReset();
+    };
     const t = useT();
     const lang = useUiStore((s) => s.lang);
     const withAll = useWithAllOption();
@@ -178,6 +184,7 @@ export function TabularFilterBar({
                         return (
                             <FilterField key={filter.name} htmlFor={id} label={label}>
                                 <DateInput
+                                    key={resets}
                                     id={id}
                                     value={value ? String(value) : ''}
                                     onChange={(v) => onChange({ [filter.name]: v || null })}
@@ -200,7 +207,7 @@ export function TabularFilterBar({
                     );
                 })}
 
-            <ClearFiltersBadge active={anySet} onClear={onReset} />
+            <ClearFiltersBadge active={anySet} onClear={reset} />
             {trailing}
         </FilterRow>
     );

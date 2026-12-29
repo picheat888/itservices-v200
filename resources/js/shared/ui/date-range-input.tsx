@@ -5,7 +5,7 @@ import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
-import { ZoomDayPicker } from '@/shared/ui/zoom-day-picker';
+import { focusCalendarDay, ZoomDayPicker } from '@/shared/ui/zoom-day-picker';
 import { useUiStore } from '@/stores/ui';
 import { differenceInCalendarDays, format, isAfter, isSameDay, subMonths } from 'date-fns';
 import { enUS, th } from 'date-fns/locale';
@@ -64,6 +64,9 @@ export function DateRangeInput({
         setOpen(next);
     };
 
+    // A label names the button in place of its text, so the chosen range is its description
+    const textId = React.useId();
+
     const pick = (day: Date) => {
         // A finished range (or none) → this click starts a new one; an earlier day restarts it too.
         if (!draft?.from || draft.to || day < draft.from) {
@@ -99,6 +102,7 @@ export function DateRangeInput({
                     <button
                         type="button"
                         id={id}
+                        aria-describedby={textId}
                         className={cn(
                             'border-input bg-background flex h-10 items-center justify-between gap-2 rounded-md border px-3 text-sm transition-colors',
                             'hover:border-brand/50 focus:border-brand focus:ring-brand/15 focus:ring-[3px] focus:outline-hidden',
@@ -106,13 +110,15 @@ export function DateRangeInput({
                             className,
                         )}
                     >
-                        <span className="truncate">{from && to ? fmt.range(from, to) : t('pick_date')}</span>
+                        <span id={textId} className="truncate">
+                            {from && to ? fmt.range(from, to) : t('pick_date')}
+                        </span>
                         <CalendarIcon className="h-4 w-4 shrink-0 opacity-60" aria-hidden="true" />
                     </button>
                 )}
             </PopoverTrigger>
             {/* Same layer as the filter panel, so a range opened inside one shows over it */}
-            <PopoverContent align={align} className="z-[9999] w-auto select-none">
+            <PopoverContent align={align} className="z-[9999] w-auto select-none" aria-label={t('pick_date')} onOpenAutoFocus={focusCalendarDay}>
                 <ZoomDayPicker
                     picker={{
                         mode: 'range',

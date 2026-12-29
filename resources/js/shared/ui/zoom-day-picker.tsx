@@ -1,6 +1,7 @@
 // The day grid shared by Calendar and DateRangeInput: their common look, and a month title that opens a grid of months, then years.
 import { useT } from '@/lang';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
+import { useFullDate } from '@/shared/hooks/use-full-date';
 import { firstMonthFor, monthIndex, YEAR_STEP, yearPageOf, YEARS_PER_PAGE } from '@/shared/lib/calendar-zoom';
 import { cn } from '@/shared/lib/utils';
 import { format, type Locale } from 'date-fns';
@@ -10,7 +11,16 @@ import { DayPicker, getDefaultClassNames, type ChevronProps, type DayPickerProps
 
 const MIN_YEAR = 1970;
 const MAX_YEAR = new Date().getFullYear() + 20;
-const NAV_BUTTON = 'text-muted-foreground hover:text-foreground hover:bg-accent grid h-7 w-7 place-items-center rounded-md transition-colors';
+const NAV_BUTTON =
+    'touch-hit relative text-muted-foreground hover:text-foreground hover:bg-accent grid h-7 w-7 place-items-center rounded-md transition-colors';
+/** For a popover's onOpenAutoFocus: focus starts on the picked day, else today or the month's first day. */
+export function focusCalendarDay(event: Event) {
+    const day = (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[data-day] button[tabindex="0"]');
+    if (!day) return;
+    event.preventDefault();
+    day.focus({ preventScroll: true });
+}
+
 const TITLE = 'hover:text-brand rounded-md px-2 py-1 text-sm font-semibold capitalize transition-colors';
 
 interface Zoom {
@@ -31,6 +41,8 @@ const SideContext = React.createContext(0);
 
 interface GridCellProps {
     label: string;
+    /** The label in full for screen readers. */
+    fullLabel?: string;
     active: boolean;
     current: boolean;
     disabled: boolean;
@@ -38,13 +50,16 @@ interface GridCellProps {
 }
 
 /** A cell of the months or years grid. */
-function GridCell({ label, active, current, disabled, onClick }: GridCellProps) {
+function GridCell({ label, fullLabel, active, current, disabled, onClick }: GridCellProps) {
     return (
         <button
             type="button"
             disabled={disabled}
             onClick={onClick}
             data-active={active || undefined}
+            aria-label={fullLabel}
+            aria-pressed={active}
+            aria-current={current ? 'date' : undefined}
             className={cn(
                 'grid h-10 place-items-center rounded-md text-sm capitalize transition-colors',
                 'hover:bg-accent disabled:pointer-events-none disabled:opacity-30',
@@ -151,6 +166,7 @@ function MonthYearGrid({ zoom, shown, side }: { zoom: Zoom; shown: Date; side: n
                           <GridCell
                               key={month.getMonth()}
                               label={format(month, 'MMM', { locale })}
+                              fullLabel={`${format(month, 'LLLL', { locale })} ${fmt.year(year)}`}
                               active={!!marked && monthIndex(marked) === monthIndex(month)}
                               current={monthIndex(today) === monthIndex(month)}
                               disabled={isOutside(monthIndex(month))}
@@ -221,7 +237,9 @@ interface ZoomDayPickerProps {
 }
 
 export function ZoomDayPicker({ picker, startAt, isWeekendText, marked, min, max, locale }: ZoomDayPickerProps) {
+    const t = useT();
     const fmt = useDateFormat();
+    const fullDate = useFullDate();
     const base = getDefaultClassNames();
     const monthsShown = picker.numberOfMonths ?? 1;
     const [month, setMonth] = React.useState(() => firstMonthFor(monthIndex(startAt), 0, monthsShown, min, max));
@@ -242,6 +260,7 @@ export function ZoomDayPicker({ picker, startAt, isWeekendText, marked, min, max
         max,
         locale,
     };
+    const caption = (date: Date) => `${format(date, 'LLLL', { locale })} ${fmt.year(date.getFullYear())}`;
     const navButton = cn(NAV_BUTTON, 'pointer-events-auto aria-disabled:pointer-events-none aria-disabled:opacity-30');
 
     return (
@@ -254,7 +273,14 @@ export function ZoomDayPicker({ picker, startAt, isWeekendText, marked, min, max
                 endMonth={max}
                 disabled={[...(min ? [{ before: min }] : []), ...(max ? [{ after: max }] : [])]}
                 locale={locale}
-                formatters={{ formatCaption: (date) => `${format(date, 'LLLL', { locale })} ${fmt.year(date.getFullYear())}` }}
+                formatters={{ formatCaption: caption }}
+                labels={{
+                    labelPrevious: () => t('cal_prev_month'),
+                    labelNext: () => t('cal_next_month'),
+                    labelGrid: caption,
+                    labelDayButton: (date, { today, selected }) =>
+                        [fullDate(date), today && t('cal_today'), selected && t('cal_picked')].filter(Boolean).join(', '),
+                }}
                 // Weekends in bold red, like a wall calendar; both locales start the week on Sunday
                 modifiers={{ weekend: { dayOfWeek: [0, 6] }, weekendText: (date: Date) => date.getDay() % 6 === 0 && isWeekendText(date, month) }}
                 modifiersClassNames={{

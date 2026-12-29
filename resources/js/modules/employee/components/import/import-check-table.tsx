@@ -280,9 +280,8 @@ interface Field {
     edited: boolean;
 }
 
-// Picked from the calendar; until then a date the file had wrong shows as the placeholder, so it can be seen
+// Until a date is typed or picked, one the file had wrong shows as the placeholder. Text that is no date goes to the row's own checks
 function DateCell({ row, field, onEdit }: { row: CheckedEmployeeRow; field: Field; onEdit: EditHandler }) {
-    const fmt = useDateFormat();
     const current = row.values.joined_at;
     const value = current !== null && ISO_DAY.test(current) ? current : '';
     const typed = field.edited ? '' : (row.cells.joined_at ?? '').trim();
@@ -290,12 +289,14 @@ function DateCell({ row, field, onEdit }: { row: CheckedEmployeeRow; field: Fiel
     return (
         <DateInput
             id={field.id}
-            aria-label={`${field.controlLabel} ${value ? fmt.date(value) : typed}`.trim()}
+            aria-label={`${field.controlLabel} ${value ? '' : typed}`.trim()}
+            aria-required
             aria-invalid={field.invalid}
             aria-describedby={field.describedBy}
             value={value}
             placeholder={typed || undefined}
             onChange={(next) => onEdit(row.line, 'joined_at', next)}
+            onProblem={(_, text) => onEdit(row.line, 'joined_at', text)}
             className={cn('h-9', field.invalid && 'border-destructive')}
         />
     );

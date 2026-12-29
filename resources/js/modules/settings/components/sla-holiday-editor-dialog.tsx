@@ -91,6 +91,8 @@ export function SlaHolidayEditorDialog({
 
     const [rows, setRows] = useState<HolidayRow[]>([]);
     const [base, setBase] = useState<HolidayRow[]>([]);
+    // Typed text that is no date, by row; the row keeps its place in the list until it is fixed
+    const [dateProblems, setDateProblems] = useState<Record<string, { message: string; place: string }>>({});
     const [attempted, setAttempted] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const [serverErrors, setServerErrors] = useState<Record<string, RowError>>({});
@@ -107,6 +109,7 @@ export function SlaHolidayEditorDialog({
             const start = saved.map(toRow);
             setRows(start);
             setBase(start);
+            setDateProblems({});
             setAttempted(false);
             setServerErrors({});
             setFresh(new Set());
@@ -128,7 +131,10 @@ export function SlaHolidayEditorDialog({
         return () => window.clearTimeout(id);
     }, [fresh]);
 
-    const sorted = useMemo(() => [...rows].sort(byDate), [rows]);
+    const sorted = useMemo(() => {
+        const placed = (r: HolidayRow) => ({ ...r, date: r.date || dateProblems[r.key]?.place || '' });
+        return [...rows].sort((a, b) => byDate(placed(a), placed(b)));
+    }, [rows, dateProblems]);
     const changes = changeCount(rows, base);
     const dirty = open && changes > 0;
     const guardClose = useDiscardGuard(dirty);
@@ -146,7 +152,8 @@ export function SlaHolidayEditorDialog({
 
     const weekdayShort = (iso: string) => t(`set_sla_day_${isoWeekday(iso)}`);
     const rowLabel = (r: HolidayRow) => (r.date ? `${weekdayShort(r.date)} ${fmt.date(r.date)}` : t('set_hol_no_date'));
-    const dateMessage = (e?: RowError) => (e?.date ? fillText(t(ERROR_KEY[e.date]), { year: yearText }) : '');
+    const dateMessage = (key: string, e?: RowError) =>
+        dateProblems[key]?.message || (e?.date ? fillText(t(ERROR_KEY[e.date]), { year: yearText }) : '');
     const nameMessage = (e?: RowError) =>
         e?.name === 'too_long'
             ? fillText(t('set_hol_err_name_too_long'), { max: fmtN(HOLIDAY_NAME_MAX) })
@@ -158,7 +165,7 @@ export function SlaHolidayEditorDialog({
         const e = errors[r.key];
         if (!e) return [];
         const list: SlaError[] = [];
-        if (e.date) list.push({ id: `hol-d-${r.key}`, where: rowLabel(r), message: dateMessage(e) });
+        if (e.date) list.push({ id: `hol-d-${r.key}`, where: rowLabel(r), message: dateMessage(r.key, e) });
         if (e.name) list.push({ id: `hol-n-${r.key}`, where: rowLabel(r), message: nameMessage(e) });
         return list;
     });
@@ -170,6 +177,8 @@ export function SlaHolidayEditorDialog({
         setFresh(new Set(withKeys.map((r) => r.key)));
         return withKeys;
     };
+    const setDateProblem = (row: HolidayRow, message: string) =>
+        setDateProblems((prev) => ({ ...prev, [row.key]: { message, place: row.date || prev[row.key]?.place || '' } }));
     const setRow = (key: string, patch: Partial<HolidayRow>) => {
         setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
         setServerErrors((prev) => {
@@ -338,20 +347,21 @@ export function SlaHolidayEditorDialog({
                                                 </span>
                                                 <label htmlFor={`hol-d-${r.key}`} className="sr-only">
                                                     {fillText(t('set_hol_aria_date'), { name: label })}
-                                                    {r.date && `, ${fmt.date(r.date)}`}
                                                 </label>
                                                 <DateInput
                                                     id={`hol-d-${r.key}`}
                                                     value={r.date}
                                                     onChange={(date) => setRow(r.key, { date })}
+                                                    onProblem={(message) => setDateProblem(r, message)}
+                                                    aria-required
                                                     min={`${year}-01-01`}
                                                     max={`${year}-12-31`}
                                                     defaultMonth={openMonth}
                                                     aria-invalid={!!e?.date || undefined}
-                                                    aria-describedby={e?.date ? `hol-d-${r.key}-error` : undefined}
+                                                    aria-describedby={dateMessage(r.key, e) ? `hol-d-${r.key}-error` : undefined}
                                                     className={cn(e?.date && SLA_ERROR_BORDER)}
                                                 />
-                                                <FieldError id={`hol-d-${r.key}-error`} message={dateMessage(e)} />
+                                                <FieldError id={`hol-d-${r.key}-error`} message={dateMessage(r.key, e)} />
                                             </div>
                                             <div role="cell" className="text-muted-foreground flex min-h-10 flex-col justify-center text-sm">
                                                 <span aria-hidden className={MINI_LABEL}>

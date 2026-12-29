@@ -1,7 +1,8 @@
+import { FieldContext } from '@/shared/lib/field-context';
 import { cn } from '@/shared/lib/utils';
 import { Label } from '@/shared/ui/label';
 import { AlertCircle, type LucideIcon } from 'lucide-react';
-import { Children, cloneElement, isValidElement, useId } from 'react';
+import { Children, cloneElement, isValidElement, useId, useMemo, useState } from 'react';
 
 /** Props Field hands to its control: the id its label points at plus the error/help/required links. */
 export interface FieldControlProps {
@@ -32,7 +33,7 @@ export function FormErrorBanner({ message, shakeKey, className }: { message: str
 export function Field({
     label,
     icon: Icon,
-    error,
+    error: formError,
     required,
     help,
     name,
@@ -60,6 +61,10 @@ export function Field({
 }) {
     const autoId = useId();
     const msgId = `${autoId}-msg`;
+    // A problem the control found in what was typed says more than the form's own error
+    const [problem, setProblem] = useState('');
+    const error = problem || formError;
+    const info = useMemo(() => ({ label, showProblem: setProblem }), [label]);
     const describe = {
         ...(error ? { 'aria-invalid': true, 'aria-describedby': msgId } : help ? { 'aria-describedby': msgId } : {}),
         ...(required ? { 'aria-required': true } : {}),
@@ -109,7 +114,7 @@ export function Field({
                         '[&_input]:border-destructive [&_textarea]:border-destructive [&_select]:border-destructive [&_button]:border-destructive [&_input]:hover:border-destructive [&_textarea]:hover:border-destructive [&_select]:hover:border-destructive [&_button]:hover:border-destructive [&_input]:focus:border-destructive [&_textarea]:focus:border-destructive [&_select]:focus:border-destructive [&_button]:focus:border-destructive [&_input]:focus-visible:ring-destructive/25 [&_textarea]:focus-visible:ring-destructive/25 [&_select]:focus:ring-destructive/25 [&_button]:focus:ring-destructive/25 [&_button]:ring-destructive/25 [&_button]:data-[state=open]:border-destructive [&_button]:data-[state=open]:ring-destructive/25',
                 )}
             >
-                {body}
+                <FieldContext.Provider value={info}>{body}</FieldContext.Provider>
             </div>
             {error ? (
                 <p id={msgId} className="text-destructive animate-in fade-in-0 slide-in-from-top-1 flex items-center gap-1.5 text-xs duration-150">

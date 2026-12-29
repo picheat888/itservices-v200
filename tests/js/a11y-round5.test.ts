@@ -9,9 +9,8 @@ const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
 
 test('asset dates and notes are labelled', () => {
     const src = read('modules/asset/components/asset-form-drawer.tsx');
-    assert.match(src, /<Label htmlFor=\{[^}]+\}>\s*\{t\('asset_purchase_date'\)\}/);
-    assert.match(src, /<Label htmlFor=\{[^}]+\}>\s*\{t\('asset_warranty_end'\)\}/);
-    assert.equal((src.match(/<DateInput\s+id=/g) ?? []).length, 2);
+    assert.match(src, /<Field\s+label=\{t\('asset_purchase_date'\)\}[\s\S]*?<DateInput value=\{form\.purchase_date\}/);
+    assert.match(src, /<Field\s+label=\{t\('asset_warranty_end'\)\}[\s\S]*?<DateInput value=\{form\.warranty_end\}/);
     assert.match(src, /<Textarea value=\{form\.notes\}[\s\S]*?aria-label=\{t\('asset_notes'\)\}/);
 });
 

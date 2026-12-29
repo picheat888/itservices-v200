@@ -24,12 +24,11 @@ import { useConfirmEdit } from '@/shared/ui/confirm-dialog';
 import { DateInput } from '@/shared/ui/date-input';
 import { Dialog, DialogContent, DialogFooterBar, focusDialogContentClass, LockedFields } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
-import { Label } from '@/shared/ui/label';
 import { Switch } from '@/shared/ui/switch';
 import { Textarea } from '@/shared/ui/textarea';
 import { useUiStore } from '@/stores/ui';
 import { Check, FileText, Infinity as InfinityIcon, PackagePlus, ShoppingBag, Tag } from 'lucide-react';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { AssetPayload } from '../api/assetApi';
 import { useAssetContractOptions, useAssetMutations } from '../hooks/use-assets';
 import { contractRequired } from '../lib/awaiting-contract';
@@ -121,8 +120,6 @@ export function AssetFormDrawer({
     onSaved?: () => void;
 }) {
     const t = useT();
-    const purchaseDateId = useId();
-    const warrantyEndId = useId();
     const confirmEdit = useConfirmEdit();
     const lang = useUiStore((s) => s.lang);
     const { symbol } = useCurrency();
@@ -547,35 +544,23 @@ export function AssetFormDrawer({
                                                 />
                                             </Field>
                                         </div>
-                                        {/* Purchase date + warranty end: both label rows are h-5 so the inputs line up */}
+                                        {/* Both label rows have an action slot, so the inputs line up */}
                                         <div className="grid grid-cols-2 gap-4">
-                                            <div className="space-y-1.5" data-field="purchase_date">
-                                                <div className="flex h-5 items-center">
-                                                    <Label htmlFor={purchaseDateId}>
-                                                        {t('asset_purchase_date')}
-                                                        <span className="text-destructive ml-0.5">*</span>
-                                                    </Label>
-                                                </div>
-                                                <DateInput
-                                                    id={purchaseDateId}
-                                                    value={form.purchase_date}
-                                                    onChange={(v) => upd('purchase_date', v)}
-                                                    aria-invalid={!!err.purchase_date}
-                                                    aria-describedby={err.purchase_date ? `${purchaseDateId}-err` : undefined}
-                                                />
-                                                {err.purchase_date && (
-                                                    <p id={`${purchaseDateId}-err`} className="text-destructive text-xs">
-                                                        {err.purchase_date}
-                                                    </p>
-                                                )}
-                                            </div>
-                                            <div className="space-y-1.5" data-field="warranty_end">
-                                                <div className="flex h-5 items-center justify-between">
-                                                    <Label htmlFor={warrantyEndId}>
-                                                        {t('asset_warranty_end')}
-                                                        {!form.warranty_lifetime && <span className="text-destructive ml-0.5">*</span>}
-                                                    </Label>
-                                                    {/* Label + switch are siblings (not a button-in-button, which is invalid HTML). */}
+                                            <Field
+                                                label={t('asset_purchase_date')}
+                                                required
+                                                error={err.purchase_date}
+                                                name="purchase_date"
+                                                action={<></>}
+                                            >
+                                                <DateInput value={form.purchase_date} onChange={(v) => upd('purchase_date', v)} />
+                                            </Field>
+                                            <Field
+                                                label={t('asset_warranty_end')}
+                                                required={!form.warranty_lifetime}
+                                                error={err.warranty_end}
+                                                name="warranty_end"
+                                                action={
                                                     <div className="flex items-center gap-2">
                                                         <button
                                                             type="button"
@@ -593,27 +578,17 @@ export function AssetFormDrawer({
                                                             aria-label={t('asset_warranty_lifetime')}
                                                         />
                                                     </div>
-                                                </div>
+                                                }
+                                            >
                                                 {form.warranty_lifetime ? (
                                                     <div className="flex h-10 items-center gap-2 rounded-md border border-dashed border-amber-500/40 bg-amber-500/10 px-3 text-sm font-medium text-amber-700 dark:text-amber-400">
                                                         <InfinityIcon className="h-4 w-4" />
                                                         {t('asset_warranty_lifetime')}
                                                     </div>
                                                 ) : (
-                                                    <DateInput
-                                                        id={warrantyEndId}
-                                                        value={form.warranty_end}
-                                                        onChange={(v) => upd('warranty_end', v)}
-                                                        aria-invalid={!!err.warranty_end}
-                                                        aria-describedby={err.warranty_end ? `${warrantyEndId}-err` : undefined}
-                                                    />
+                                                    <DateInput value={form.warranty_end} onChange={(v) => upd('warranty_end', v)} />
                                                 )}
-                                                {err.warranty_end && (
-                                                    <p id={`${warrantyEndId}-err`} className="text-destructive text-xs">
-                                                        {err.warranty_end}
-                                                    </p>
-                                                )}
-                                            </div>
+                                            </Field>
                                         </div>
                                     </>
                                 )}

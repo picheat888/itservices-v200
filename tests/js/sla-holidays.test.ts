@@ -134,7 +134,8 @@ test('the holiday screen keeps focus, names the picked date and leaves the year 
         editor,
         /const \[first\] = \[\.\.\.append\(fixed\)\]\.sort\(byDate\);\s*\/\/[^\n]*\n\s*if \(first\) focusAfter\.current = `hol-n-\$\{first\.key\}`;/,
     );
-    assert.match(editor, /\{r\.date && `, \$\{fmt\.date\(r\.date\)\}`\}/);
+    // The field is a text box, so its value is read out after the label
+    assert.match(readFileSync(new URL('../../resources/js/shared/ui/date-input.tsx', import.meta.url), 'utf8'), /<input[\s\S]*?value=\{text\}/);
     assert.match(editor, /existing=\{tableDates\}/);
     // The count above the table leaves out rows that have no date yet
     assert.match(editor, /countKey\('set_hol_days', fmtN\(tableDates\.length\)\)/);

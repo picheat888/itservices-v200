@@ -7,8 +7,8 @@ import { getDefaultClassNames } from 'react-day-picker';
 interface CalendarProps {
     /** Currently selected day (single-date). */
     selected?: Date;
-    /** Fired when a day is picked (undefined when cleared). */
-    onSelect?: (date: Date | undefined) => void;
+    /** Fired when a day is picked, also the one already selected. */
+    onSelect: (date: Date) => void;
     /** date-fns locale for month/weekday names. */
     locale?: Locale;
     /** Month shown on first open (defaults to the selected day or today). */
@@ -26,6 +26,7 @@ export function Calendar({ selected, onSelect, locale, defaultMonth, min, max, c
             <ZoomDayPicker
                 picker={{
                     mode: 'single',
+                    required: true,
                     showOutsideDays: true,
                     selected,
                     onSelect,

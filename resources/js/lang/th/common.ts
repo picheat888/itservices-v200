@@ -166,6 +166,14 @@ export const common: Dict = {
     new_ticket: 'เปิด Ticket',
     submit_ticket: 'ส่งคำขอ',
     pick_date: 'เลือกวันที่',
+    date_name: 'วันที่',
+    date_pick_for: 'เลือก{name}',
+    date_change_for: 'เปลี่ยน{name} {date}',
+    date_example: 'เช่น {date}',
+    date_err_format: 'พิมพ์วันที่ให้ครบ เช่น {date}',
+    date_err_year: 'ใส่ปีให้ครบ 4 หลัก เช่น {date}',
+    date_err_missing: 'ไม่มีวันที่ {typed} ในปฏิทิน',
+    date_err_range: 'เลือกได้ตั้งแต่ {from} ถึง {to}',
     date_range_pick_start: 'คลิกวันเริ่มต้น',
     date_range_pick_end: 'คลิกวันสิ้นสุด',
     apply: 'นำไปใช้',
@@ -288,6 +296,11 @@ export const common: Dict = {
     // calendar.tsx — month navigation
     cal_prev: 'ก่อนหน้า',
     cal_next: 'ถัดไป',
+    cal_prev_month: 'เดือนก่อนหน้า',
+    cal_next_month: 'เดือนถัดไป',
+    cal_full_day: 'วัน{weekday}ที่ {date}',
+    cal_today: 'วันนี้',
+    cal_picked: 'เลือกอยู่',
 
     // empty states — การ์ดและตารางที่ไม่มีข้อมูล
     cmn_empty_bell_empty: 'ไม่มีการแจ้งเตือน',

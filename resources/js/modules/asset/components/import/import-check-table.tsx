@@ -3,7 +3,6 @@
 // Own table because DataTable has no row headers.
 import { useT } from '@/lang';
 import { SearchableSelect, type SearchOption } from '@/shared/components/searchable-select';
-import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { fillWords } from '@/shared/lib/fill-words';
 import { cn } from '@/shared/lib/utils';
@@ -336,9 +335,8 @@ interface DateCellProps {
     onEdit: EditHandler;
 }
 
-// Picked from the calendar; until then a date the file had wrong shows as the placeholder, so it can be seen
+// Until a date is typed or picked, one the file had wrong shows as the placeholder. Text that is no date goes to the row's own checks
 function DateCell({ row, column, controlLabel, edited, id, invalid, describedBy, onEdit }: DateCellProps) {
-    const fmt = useDateFormat();
     const current = row.values[column];
     const value = typeof current === 'string' && ISO_DAY.test(current) ? current : '';
     const typed = edited ? '' : (row.cells[column] ?? '').trim();
@@ -346,12 +344,14 @@ function DateCell({ row, column, controlLabel, edited, id, invalid, describedBy,
     return (
         <DateInput
             id={id}
-            aria-label={`${controlLabel} ${value ? fmt.date(value) : typed}`.trim()}
+            aria-label={`${controlLabel} ${value ? '' : typed}`.trim()}
+            aria-required
             aria-invalid={invalid}
             aria-describedby={describedBy}
             value={value}
             placeholder={typed || undefined}
             onChange={(next) => onEdit(row.line, column, next)}
+            onProblem={(_, text) => onEdit(row.line, column, text)}
             className={cn('h-9', invalid && 'border-destructive')}
         />
     );

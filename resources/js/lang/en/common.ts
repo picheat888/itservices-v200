@@ -166,6 +166,14 @@ export const common: Dict = {
     new_ticket: 'Open ticket',
     submit_ticket: 'Submit',
     pick_date: 'Pick a date',
+    date_name: 'date',
+    date_pick_for: 'Choose {name}',
+    date_change_for: 'Change {name}, {date}',
+    date_example: 'e.g. {date}',
+    date_err_format: 'Type the full date, e.g. {date}',
+    date_err_year: 'Type all 4 digits of the year, e.g. {date}',
+    date_err_missing: '{typed} is not a date on the calendar',
+    date_err_range: 'Choose a date from {from} to {to}',
     date_range_pick_start: 'Click a start date',
     date_range_pick_end: 'Click an end date',
     apply: 'Apply',
@@ -288,6 +296,11 @@ export const common: Dict = {
     // calendar.tsx — month navigation
     cal_prev: 'Previous',
     cal_next: 'Next',
+    cal_prev_month: 'Previous month',
+    cal_next_month: 'Next month',
+    cal_full_day: '{weekday} {date}',
+    cal_today: 'today',
+    cal_picked: 'selected',
 
     // empty states — การ์ดและตารางที่ไม่มีข้อมูล
     cmn_empty_bell_empty: 'No notifications',
