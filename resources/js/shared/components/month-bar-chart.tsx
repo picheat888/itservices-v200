@@ -2,8 +2,10 @@ import { useT } from '@/lang';
 import { EmptyState, type EmptyStateProps } from '@/shared/components/empty-state';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
+import { VISIBLE_COLUMNS } from '@/shared/lib/chart-scroll';
 import { countAxis } from '@/shared/lib/count-axis';
 import { cn } from '@/shared/lib/utils';
+import type { RefCallback } from 'react';
 
 /** One column of the chart. `month` is the column's start: 'YYYY-MM-DD' (day, week), 'YYYY-MM' or 'YYYY'. */
 export interface MonthBar {
@@ -17,6 +19,14 @@ export interface MonthBar {
  */
 export type BarUnit = 'day' | 'week' | 'month' | 'year';
 
+/** Sideways scrolling, from `useChartScroll`. `label` names the scroll area for screen readers. */
+export interface BarChartScroll {
+    ref: RefCallback<HTMLDivElement>;
+    onScroll: () => void;
+    hasOlder: boolean;
+    label: string;
+}
+
 export function MonthBarChart({
     data,
     empty,
@@ -24,6 +34,7 @@ export function MonthBarChart({
     unit = 'month',
     highlightLast = true,
     guides = false,
+    scroll,
 }: {
     data: MonthBar[];
     /** Shared empty state shown when every column is zero. */
@@ -34,6 +45,8 @@ export function MonthBarChart({
     highlightLast?: boolean;
     /** Horizontal guide lines at rounded counts, numbered on the left. */
     guides?: boolean;
+    /** Keeps bars at a readable width and scrolls to the older ones; without it every column fits the card. */
+    scroll?: BarChartScroll;
 }) {
     const fmt = useDateFormat();
     const fmtN = useNumberFormat();
@@ -69,8 +82,8 @@ export function MonthBarChart({
                 </div>
             )}
 
-            <div className="min-w-0 flex-1">
-                <div className="relative h-28">
+            <div className="relative min-w-0 flex-1">
+                <div className="absolute inset-x-0 top-0 h-28">
                     {guides &&
                         axis.ticks.map((tick) => (
                             <div
@@ -80,46 +93,60 @@ export function MonthBarChart({
                                 style={{ top: lineAt(tick) }}
                             />
                         ))}
-                    <div className="absolute inset-0 flex items-end gap-2.5">
-                        {data.map((d, i) => {
-                            const now = i === lastIndex;
-                            return (
-                                <div key={d.month} className="flex h-full flex-1 items-end justify-center">
-                                    <div
-                                        // min-h keeps an empty month visible as a baseline tick
-                                        className={cn(
-                                            'relative min-h-[3px] w-full max-w-[32px] rounded-t-md',
-                                            now ? 'bg-brand' : 'bg-[color-mix(in_srgb,var(--brand)_35%,var(--card))]',
-                                        )}
-                                        style={{ height: `${(d.count / max) * 100}%` }}
-                                    >
-                                        <span
-                                            className={cn(
-                                                'absolute -top-[18px] right-0 left-0 text-center text-[11px] font-semibold',
-                                                now ? 'text-brand' : 'text-muted-foreground',
-                                            )}
-                                        >
-                                            {fmtN(d.count)}
-                                        </span>
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
                 </div>
+                {/* pt/-mt keep the numbers above the bars inside the scroll area */}
+                <div
+                    key={scroll && `${data[0].month}-${data.length}`}
+                    {...(scroll && { ref: scroll.ref, onScroll: scroll.onScroll, role: 'region', 'aria-label': scroll.label, tabIndex: 0 })}
+                    className={cn(
+                        'relative',
+                        scroll &&
+                            'focus-visible:ring-ring -mt-[22px] overflow-x-auto overscroll-x-contain rounded-sm pt-[22px] [scrollbar-color:color-mix(in_srgb,var(--muted-foreground)_40%,transparent)_transparent] [scrollbar-width:thin] focus-visible:ring-2 focus-visible:outline-none',
+                        scroll?.hasOlder && '[mask-image:linear-gradient(to_right,transparent,black_44px)]',
+                    )}
+                >
+                    <div style={scroll && { width: `${(data.length / VISIBLE_COLUMNS) * 100}%` }}>
+                        <div className="flex h-28 items-end gap-2.5">
+                            {data.map((d, i) => {
+                                const now = i === lastIndex;
+                                return (
+                                    <div key={d.month} className="flex h-full flex-1 items-end justify-center">
+                                        <div
+                                            // min-h keeps an empty month visible as a baseline tick
+                                            className={cn(
+                                                'relative min-h-[3px] w-full max-w-[32px] rounded-t-md',
+                                                now ? 'bg-brand' : 'bg-[color-mix(in_srgb,var(--brand)_35%,var(--card))]',
+                                            )}
+                                            style={{ height: `${(d.count / max) * 100}%` }}
+                                        >
+                                            <span
+                                                className={cn(
+                                                    'absolute -top-[18px] right-0 left-0 text-center text-[11px] font-semibold',
+                                                    now ? 'text-brand' : 'text-muted-foreground',
+                                                )}
+                                            >
+                                                {fmtN(d.count)}
+                                            </span>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
 
-                {/* Column labels */}
-                <div className="mt-1.5 flex gap-2.5">
-                    {data.map((d, i) => {
-                        const now = i === lastIndex;
-                        const { mon, yy } = label(d.month);
-                        return (
-                            <div key={d.month} className="flex-1 text-center text-[10.5px] whitespace-nowrap">
-                                <b className={cn('block font-semibold', now ? 'text-brand' : 'text-foreground')}>{mon}</b>
-                                <span className="text-muted-foreground tabular-nums">{yy}</span>
-                            </div>
-                        );
-                    })}
+                        {/* Column labels */}
+                        <div className="mt-1.5 flex gap-2.5">
+                            {data.map((d, i) => {
+                                const now = i === lastIndex;
+                                const { mon, yy } = label(d.month);
+                                return (
+                                    <div key={d.month} className="flex-1 text-center text-[10.5px] whitespace-nowrap">
+                                        <b className={cn('block font-semibold', now ? 'text-brand' : 'text-foreground')}>{mon}</b>
+                                        <span className="text-muted-foreground tabular-nums">{yy}</span>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

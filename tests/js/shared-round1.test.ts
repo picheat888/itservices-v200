@@ -74,7 +74,7 @@ test('every touch-hit button is positioned, so the tap area sits on it', () => {
             literals++;
         }
     }
-    assert.equal(literals, 11);
+    assert.equal(literals, 12);
 });
 
 test('the page buttons are drawn in one place, the shared Pager', () => {

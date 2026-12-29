@@ -64,6 +64,8 @@ export const employee: Dict = {
     recent_hires: 'พนักงานเข้าใหม่ล่าสุด',
     emp_hires_trend: 'แนวโน้มการรับเข้า',
     emp_hires_trend_cap: 'จำนวนพนักงานที่เริ่มงานในแต่ละ{unit}',
+    emp_hires_trend_to_current: 'กลับปีปัจจุบัน',
+    emp_hires_trend_to_latest: 'กลับปีล่าสุด',
     emp_status_title: 'สถานะพนักงาน',
     emp_people: 'คน',
     emp_status_caption: 'ใช้งาน จากทั้งหมด {n} คน',

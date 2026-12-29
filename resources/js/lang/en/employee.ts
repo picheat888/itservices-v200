@@ -65,6 +65,8 @@ export const employee: Dict = {
     recent_hires: 'Recent hires',
     emp_hires_trend: 'Hiring trend',
     emp_hires_trend_cap: 'Employees who started each {unit}',
+    emp_hires_trend_to_current: 'Current year',
+    emp_hires_trend_to_latest: 'Latest year',
     emp_status_title: 'Employee status',
     emp_people: 'people',
     emp_status_caption: 'active of {n} staff',
