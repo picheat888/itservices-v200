@@ -539,7 +539,7 @@ export function MembersDrawer({
                                                     </div>
                                                     {levels.length > 0 && (
                                                         <Select value={level || levels[levels.length - 1]} onValueChange={setLevel}>
-                                                            <SelectTrigger className="h-9 w-32 shrink-0" aria-label={t('access_access_level')}>
+                                                            <SelectTrigger className="h-9 w-40 shrink-0" aria-label={t('access_access_level')}>
                                                                 <SelectValue />
                                                             </SelectTrigger>
                                                             <SelectContent>
