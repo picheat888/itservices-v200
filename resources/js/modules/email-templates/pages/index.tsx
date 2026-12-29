@@ -39,6 +39,7 @@ import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { useConfirm, useConfirmEdit } from '@/shared/ui/confirm-dialog';
 import { Dialog, DialogContent, DialogFooterBar, largeDialogContentClass, LockedFields } from '@/shared/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu';
 import { Input } from '@/shared/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -49,6 +50,7 @@ import {
     AlertTriangle,
     Bold,
     Check,
+    ChevronDown,
     ChevronUp,
     CornerDownLeft,
     Eye,
@@ -999,6 +1001,7 @@ function BodyEditor({
     const t = useT();
     const ref = useRef<HTMLTextAreaElement>(null);
     const hlRef = useRef<HTMLDivElement>(null);
+    const varPicked = useRef(false);
     const [issueAt, setIssueAt] = useState<{ line: number } | null>(null);
 
     const editBody = (build: (selected: string) => { text: string; selStart: number; selEnd: number }) => {
@@ -1021,6 +1024,17 @@ function BodyEditor({
         editBody((sel) => ({ text: before + sel + after, selStart: before.length, selEnd: before.length + sel.length }));
     const insert = (text: string) => editBody(() => ({ text, selStart: text.length, selEnd: text.length }));
     const insertVar = (key: string) => insert(`{{${key}}}`);
+    const pickVar = (key: string) => {
+        varPicked.current = true;
+        insertVar(key);
+    };
+    // After a pick the cursor stays in the body; closing without one returns focus to the button
+    const focusBodyAfterInsert = (event: Event) => {
+        if (!varPicked.current) return;
+        varPicked.current = false;
+        event.preventDefault();
+        ref.current?.focus();
+    };
     const insertLink = () =>
         editBody((sel) => {
             const text = `<a href="">${sel || t('email_link_text')}</a>`;
@@ -1072,22 +1086,24 @@ function BodyEditor({
                     <ToolBtn title={t('email_tool_link')} onClick={insertLink}>
                         <Link2 className="h-3.5 w-3.5" aria-hidden />
                     </ToolBtn>
-                    <select
-                        name="insert_variable"
-                        value=""
-                        onChange={(e) => {
-                            if (e.target.value) insertVar(e.target.value);
-                            e.currentTarget.value = '';
-                        }}
-                        aria-label={t('email_insert_var')}
-                        title={t('email_insert_var')}
-                        className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-brand/40 ml-auto h-7 cursor-pointer rounded bg-transparent px-1.5 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
-                    >
-                        <option value="">{`{{ }} ${t('email_insert_var')}`}</option>
-                        {offered.map((k) => (
-                            <option key={k} value={k}>{`{{${k}}}`}</option>
-                        ))}
-                    </select>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <button
+                                type="button"
+                                disabled={offered.length === 0}
+                                className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-brand/40 data-[state=open]:bg-accent ml-auto flex h-7 items-center gap-1 rounded px-1.5 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-hidden disabled:opacity-50"
+                            >
+                                <span aria-hidden>{'{{ }}'}</span>
+                                {t('email_insert_var')}
+                                <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+                            </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" onCloseAutoFocus={focusBodyAfterInsert} className="max-h-72 overflow-y-auto">
+                            {offered.map((k) => (
+                                <DropdownMenuItem key={k} onSelect={() => pickVar(k)} className="text-xs">{`{{${k}}}`}</DropdownMenuItem>
+                            ))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
                 {/* Coloured layer under a transparent, scroll-synced textarea */}
                 <div className="relative min-h-[10rem] flex-1">
