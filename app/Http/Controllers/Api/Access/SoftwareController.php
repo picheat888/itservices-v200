@@ -55,9 +55,10 @@ class SoftwareController extends Controller
     }
 
     /** List the active members (licence holders) of a software entry. */
-    public function members(Software $software): JsonResponse
+    public function members(Software $software, AccessService $svc): JsonResponse
     {
-        return AccessMembershipResource::collection($software->memberships()->active()->with(['employee', 'grantedBy'])->get())->response();
+        return AccessMembershipResource::collection($software->memberships()->active()->with(['employee', 'grantedBy'])->get())
+            ->additional(['meta' => ['last_change' => $svc->lastMemberChange($software)]])->response();
     }
 
     /** Grant an employee a licence for the software. */

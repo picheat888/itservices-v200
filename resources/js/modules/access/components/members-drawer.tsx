@@ -8,9 +8,10 @@ import { SearchableSelect, type SearchOption } from '@/shared/components/searcha
 import { SectionLabel } from '@/shared/components/section-label';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { UserAvatar } from '@/shared/components/user-avatar';
+import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
-import { useLocalName } from '@/shared/hooks/use-local-name';
+import { useLocalName, useLocalPair } from '@/shared/hooks/use-local-name';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { useRefetchOnOpen } from '@/shared/hooks/use-refetch-on-open';
 import { useRowSort } from '@/shared/hooks/use-row-sort';
@@ -93,6 +94,9 @@ const KIND_META: Record<AccessKind, { icon: typeof Users; color: string; eyebrow
     software: { icon: Package, color: '#f59e0b', eyebrow: 'access_software' },
 };
 
+// One shared empty list, so the memos below keep their input while loading
+const NO_MEMBERS: AccessMember[] = [];
+
 /** Centered dialog for a resource's people: owner tier, member table and an edit/delete footer. */
 export function MembersDrawer({
     target,
@@ -113,6 +117,8 @@ export function MembersDrawer({
     const t = useT();
     const fmtN = useNumberFormat();
     const nameOf = useLocalName();
+    const pairOf = useLocalPair();
+    const fmt = useDateFormat();
     const lang = useUiStore((s) => s.lang);
     const confirm = useConfirm();
     // Keep the last permission flags while the dialog animates closed
@@ -132,7 +138,10 @@ export function MembersDrawer({
 
     const kind = tgt?.kind ?? 'email-groups';
     const membersQuery = useResourceMembers(kind, tgt?.id ?? null, target != null);
-    const { data: members = [], isLoading } = membersQuery;
+    const { isLoading } = membersQuery;
+    const members = membersQuery.data?.members ?? NO_MEMBERS;
+    const lastChange = membersQuery.data?.lastChange;
+    const lastChangeBy = pairOf(lastChange?.by_name, lastChange?.by_name_th);
     useRefetchOnOpen(target != null, membersQuery);
     const { data: departments = [] } = useDepartments();
     const { addMember, revokeMember, remove } = useAccessMutations(kind);
@@ -395,7 +404,7 @@ export function MembersDrawer({
                             title={tgt.name}
                             code={tgt.code ?? undefined}
                             srDescription={tgt.name}
-                            headerRight={tgt.stamps && <RecordStamps className="text-right" {...tgt.stamps} />}
+                            headerRight={tgt.stamps && <RecordStamps withTime className="text-right" {...tgt.stamps} />}
                             subtitle={
                                 tgt.detail || (tgt.metaValue && kind !== 'email-groups') ? (
                                     <>
@@ -465,9 +474,17 @@ export function MembersDrawer({
 
                         {/* Members — fills the rest of the dialog */}
                         <div className="border-border flex min-h-0 flex-1 flex-col overflow-hidden border-t px-6 py-4">
-                            <SectionLabel>
-                                {t('access_members')} ({fmtN(members.length)})
-                            </SectionLabel>
+                            <div className="flex items-start justify-between gap-4">
+                                <SectionLabel className="shrink-0">
+                                    {t('access_members')} ({fmtN(members.length)})
+                                </SectionLabel>
+                                {lastChange && (
+                                    <div className="text-muted-foreground min-w-0 text-right text-[10.5px] leading-5">
+                                        {t('access_members_updated')} {fmt.dateTime(lastChange.at)}
+                                        {lastChangeBy && ` ${t('record_by')} ${lastChangeBy}`}
+                                    </div>
+                                )}
+                            </div>
                             <div className="flex min-h-0 flex-1 flex-col">
                                 <DataTable
                                     columns={columns}

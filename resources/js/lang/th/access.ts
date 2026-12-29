@@ -12,6 +12,7 @@ export const access: Dict = {
     access_file_shares: 'File Shares',
     access_social: 'Social / Internet',
     access_members: 'สมาชิก',
+    access_members_updated: 'อัปเดตล่าสุด',
     access_email_search: 'ค้นหาชื่อกลุ่ม, อีเมล, แผนก หรือเจ้าของ…',
     access_share_search: 'ค้นหาชื่อ, Path, แผนก หรือเจ้าของ…',
     access_social_search: 'ค้นหาชื่อหรือ URL…',

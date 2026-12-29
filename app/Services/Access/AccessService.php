@@ -11,6 +11,7 @@ use App\Models\AuditLog;
 use App\Models\Employee\Employee;
 use App\Support\EmailTable;
 use App\Support\OverviewPeriod;
+use App\Support\SystemTime;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\UploadedFile;
@@ -87,6 +88,30 @@ class AccessService
         }
 
         return $membership;
+    }
+
+    /**
+     * When and by whom a member was last added or revoked; null when the resource never had one.
+     *
+     * @return array{at: string|null, by_name: string|null, by_name_th: string|null}|null
+     */
+    public function lastMemberChange(Model $resource): ?array
+    {
+        $added = $resource->memberships()->with('grantedBy.employee')->latest()->latest('id')->first();
+        if ($added === null) {
+            return null;
+        }
+
+        $revoked = $resource->memberships()->whereNotNull('revoked_at')
+            ->with('revokedBy.employee')->latest('revoked_at')->latest('id')->first();
+        $revokedLast = $revoked !== null && $revoked->revoked_at >= $added->created_at;
+        $by = $revokedLast ? $revoked->revokedBy : $added->grantedBy;
+
+        return [
+            'at' => SystemTime::dateTime($revokedLast ? $revoked->revoked_at : $added->created_at),
+            'by_name' => $by?->name,
+            'by_name_th' => $by?->name_th,
+        ];
     }
 
     /**

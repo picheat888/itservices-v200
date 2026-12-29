@@ -6,6 +6,7 @@ export const access: Dict = {
     access_file_shares: 'File Shares',
     access_social: 'Social / Internet',
     access_members: 'Members',
+    access_members_updated: 'Last updated',
     access_email_search: 'Search group, email, department or owner…',
     access_share_search: 'Search name, path, department or owner…',
     access_social_search: 'Search name or URL…',

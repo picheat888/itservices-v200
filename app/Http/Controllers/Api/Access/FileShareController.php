@@ -72,9 +72,10 @@ class FileShareController extends Controller
     }
 
     /** List the active members of a file share. */
-    public function members(FileShare $fileShare): JsonResponse
+    public function members(FileShare $fileShare, AccessService $svc): JsonResponse
     {
-        return AccessMembershipResource::collection($fileShare->memberships()->active()->with(['employee', 'grantedBy'])->get())->response();
+        return AccessMembershipResource::collection($fileShare->memberships()->active()->with(['employee', 'grantedBy'])->get())
+            ->additional(['meta' => ['last_change' => $svc->lastMemberChange($fileShare)]])->response();
     }
 
     /** Grant an employee access to the file share. */

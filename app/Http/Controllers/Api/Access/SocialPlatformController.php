@@ -56,9 +56,10 @@ class SocialPlatformController extends Controller
     }
 
     /** List the active members of a social platform. */
-    public function members(SocialPlatform $socialPlatform): JsonResponse
+    public function members(SocialPlatform $socialPlatform, AccessService $svc): JsonResponse
     {
-        return AccessMembershipResource::collection($socialPlatform->memberships()->active()->with(['employee', 'grantedBy'])->get())->response();
+        return AccessMembershipResource::collection($socialPlatform->memberships()->active()->with(['employee', 'grantedBy'])->get())
+            ->additional(['meta' => ['last_change' => $svc->lastMemberChange($socialPlatform)]])->response();
     }
 
     /** Grant an employee access to the social platform (null access level). */

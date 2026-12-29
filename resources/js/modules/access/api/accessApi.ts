@@ -1,8 +1,10 @@
 import { overviewPeriodParams, type OverviewPeriod } from '@/shared/components/overview-period';
+import { hasFile, toFormData } from '@/shared/lib/form-data';
 import { ensureCsrf, http } from '@/shared/lib/http';
 import type {
     AccessKind,
     AccessMember,
+    AccessMemberChange,
     AccessSummary,
     ApiEnvelope,
     EmailGroup,
@@ -11,7 +13,6 @@ import type {
     SocialPlatform,
     Software,
 } from '@/shared/types';
-import { hasFile, toFormData } from '@/shared/lib/form-data';
 
 async function mutate<T>(method: 'post' | 'put' | 'delete', url: string, body?: unknown): Promise<T> {
     await ensureCsrf();
@@ -29,7 +30,10 @@ export const accessApi = {
     socialPlatforms: () => http.get<ApiEnvelope<SocialPlatform[]>>('/social-platforms').then((r) => r.data.data),
     software: () => http.get<ApiEnvelope<Software[]>>('/software').then((r) => r.data.data),
 
-    members: (kind: AccessKind, id: number) => http.get<ApiEnvelope<AccessMember[]>>(`/${kind}/${id}/members`).then((r) => r.data.data),
+    members: (kind: AccessKind, id: number) =>
+        http
+            .get<{ data: AccessMember[]; meta: { last_change: AccessMemberChange | null } }>(`/${kind}/${id}/members`)
+            .then((r) => ({ members: r.data.data, lastChange: r.data.meta.last_change })),
 
     createResource: async (kind: AccessKind, payload: Record<string, unknown>) => {
         if (!hasFile(payload)) return mutate<EmailGroup | FileShare | SocialPlatform | Software>('post', `/${kind}`, payload);

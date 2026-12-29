@@ -18,3 +18,8 @@ test('the members section hands the table a definite height and no longer scroll
     );
     assert.match(drawer, /<div className="flex min-h-0 flex-1 flex-col">\s*<DataTable/);
 });
+
+test('the members heading carries its own last-change line, with the time, beside the header stamps', () => {
+    assert.match(drawer, /\{lastChange && \([\s\S]*?t\('access_members_updated'\)\} \{fmt\.dateTime\(lastChange\.at\)\}/);
+    assert.match(drawer, /<RecordStamps withTime /);
+});

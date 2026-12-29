@@ -38,8 +38,8 @@ class EmailGroupResource extends JsonResource
             ])->values()),
             'members_count' => $this->resource->getAttributes()['members_count'] ?? ($this->relationLoaded('memberships') ? $this->memberships->count() : $this->memberships()->active()->count()),
             // When and by whom it was added / last changed (names when the index loaded creator/updater).
-            'created_at' => SystemTime::date($this->created_at),
-            'updated_at' => SystemTime::date($this->updated_at),
+            'created_at' => SystemTime::dateTime($this->created_at),
+            'updated_at' => SystemTime::dateTime($this->updated_at),
             'created_by_name' => $this->whenLoaded('creator', fn () => $this->creator?->name),
             'created_by_name_th' => $this->whenLoaded('creator', fn () => $this->creator?->name_th),
             'updated_by_name' => $this->whenLoaded('updater', fn () => $this->updater?->name),

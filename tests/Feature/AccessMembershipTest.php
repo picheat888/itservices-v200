@@ -5,11 +5,15 @@ namespace Tests\Feature;
 use App\Http\Resources\Access\AccessMembershipResource;
 use App\Models\Access\EmailGroup;
 use App\Models\Access\FileShare;
+use App\Models\Access\SocialPlatform;
+use App\Models\Access\Software;
 use App\Models\Employee\Employee;
 use App\Models\User;
 use App\Services\Access\AccessService;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AccessMembershipTest extends TestCase
@@ -62,6 +66,54 @@ class AccessMembershipTest extends TestCase
         $this->actingAs(User::factory()->create());
         $this->svc()->revoke($m->fresh());
         $this->assertSame($admin->id, $m->fresh()->revoked_by);
+    }
+
+    /** @return array<string, array{class-string<Model>, array<string, mixed>, string}> */
+    public static function registries(): array
+    {
+        return [
+            'email group' => [EmailGroup::class, ['name' => 'QA', 'email' => 'qa@x.co'], 'email-groups'],
+            'file share' => [FileShare::class, ['name' => 'Finance', 'path' => '//fs/finance'], 'file-shares'],
+            'social platform' => [SocialPlatform::class, ['name' => 'Facebook'], 'social-platforms'],
+            'software' => [Software::class, ['name' => 'Figma', 'license_type' => 'subscription'], 'software'],
+        ];
+    }
+
+    /** @param class-string<Model> $model */
+    #[DataProvider('registries')]
+    public function test_the_member_list_says_when_and_by_whom_it_last_changed(string $model, array $attributes, string $path): void
+    {
+        $this->travelTo('2026-12-01 08:00:00');
+        $resource = $model::create($attributes);
+        $adder = User::factory()->create(['role' => 'super']);
+        $remover = User::factory()->create(['role' => 'super']);
+        $first = Employee::create(['first_name' => 'A', 'last_name' => 'B']);
+        $second = Employee::create(['first_name' => 'C', 'last_name' => 'D']);
+        $level = $path === 'file-shares' ? ['access_level' => 'Read'] : [];
+        $url = "/api/{$path}/{$resource->id}/members";
+
+        $this->actingAs($adder)->getJson($url)->assertOk()->assertJsonPath('meta.last_change', null);
+
+        // A back-dated grant still counts from when it was entered
+        $this->travelTo('2026-12-02 09:15:00');
+        $membershipId = $this->postJson($url, ['employee_id' => $first->id, 'granted_at' => '2026-01-01', ...$level])->assertCreated()->json('data.id');
+        $this->getJson($url)->assertJsonPath('meta.last_change.at', '2026-12-02 09:15')
+            ->assertJsonPath('meta.last_change.by_name', $adder->name);
+
+        $this->travelTo('2026-12-03 14:30:00');
+        $this->actingAs($remover)->postJson("{$url}/{$membershipId}/revoke")->assertOk();
+        $this->getJson($url)->assertJsonCount(0, 'data')
+            ->assertJsonPath('meta.last_change.at', '2026-12-03 14:30')
+            ->assertJsonPath('meta.last_change.by_name', $remover->name);
+
+        $this->travelTo('2026-12-04 10:00:00');
+        $this->actingAs($adder)->postJson($url, ['employee_id' => $second->id, ...$level])->assertCreated();
+        $this->getJson($url)->assertJsonPath('meta.last_change.at', '2026-12-04 10:00')
+            ->assertJsonPath('meta.last_change.by_name', $adder->name);
+
+        // Members leave the resource's own stamp alone, which now carries its time
+        $this->getJson("/api/{$path}")->assertJsonPath('data.0.updated_at', '2026-12-01 08:00')
+            ->assertJsonPath('data.0.created_at', '2026-12-01 08:00');
     }
 
     public function test_making_a_member_the_owner_records_who_revoked_their_membership(): void

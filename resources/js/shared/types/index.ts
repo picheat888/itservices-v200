@@ -1279,6 +1279,13 @@ export interface AccessMember {
     revoked_by?: string | null;
 }
 
+/** When and by whom a resource's member list last changed (a member added or revoked). */
+export interface AccessMemberChange {
+    at: string | null;
+    by_name: string | null;
+    by_name_th: string | null;
+}
+
 export interface EmployeeAccessRow {
     id: number;
     resource_id: number;

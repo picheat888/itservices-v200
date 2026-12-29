@@ -73,11 +73,12 @@ class EmailGroupController extends Controller
     }
 
     /** List the active members of an email group. */
-    public function members(EmailGroup $emailGroup): JsonResponse
+    public function members(EmailGroup $emailGroup, AccessService $svc): JsonResponse
     {
         $members = $emailGroup->memberships()->active()->with(['employee', 'grantedBy'])->get();
 
-        return AccessMembershipResource::collection($members)->response();
+        return AccessMembershipResource::collection($members)
+            ->additional(['meta' => ['last_change' => $svc->lastMemberChange($emailGroup)]])->response();
     }
 
     /** Grant an employee access to the email group. */
