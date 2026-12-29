@@ -473,8 +473,7 @@ export function DataTable<T>({
                                         className={cn(
                                             // last:border-b-0, never border-0 (keeps a rowClassName left accent)
                                             'border-border/60 border-b last:border-b-0',
-                                            clickable &&
-                                                'row-hover focus-visible:outline-ring cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2',
+                                            clickable && 'row-hover row-focus cursor-pointer',
                                             rowClassName?.(row),
                                         )}
                                     >

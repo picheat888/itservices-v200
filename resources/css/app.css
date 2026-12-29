@@ -637,6 +637,36 @@
     --row-tint: var(--row-hover);
     background-color: var(--row-tint);
 }
+/* The focus ring of a table row. Pinned cells cover the row's own outline, so they draw their part of it;
+   in the last row it follows the table's rounded-xl corners. */
+.row-focus:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+}
+.row-focus:last-child:focus-visible {
+    border-radius: 0 0 11px 11px;
+}
+.row-focus:focus-visible > .pin-cell::after {
+    content: '';
+    position: absolute;
+    /* 1px up: over the border shared with the row above, where the outline starts */
+    inset: -1px 0 0;
+    pointer-events: none;
+    border: solid var(--ring);
+    border-width: 2px 0;
+}
+.row-focus:focus-visible > .pin-cell:first-child::after {
+    border-left-width: 2px;
+}
+.row-focus:focus-visible > .pin-cell:last-child::after {
+    border-right-width: 2px;
+}
+.row-focus:last-child:focus-visible > .pin-cell:first-child::after {
+    border-bottom-left-radius: 11px;
+}
+.row-focus:last-child:focus-visible > .pin-cell:last-child::after {
+    border-bottom-right-radius: 11px;
+}
 /* Hover only where a pointer can hover, so a tapped row on iPad does not stay tinted */
 @media (hover: hover) {
     .row-hover:hover {

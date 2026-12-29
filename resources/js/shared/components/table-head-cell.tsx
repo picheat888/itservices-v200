@@ -36,6 +36,8 @@ export function SortButton({ label, dir, picked, align, onClick }: SortButtonPro
             className={cn(
                 // Fills the header cell, so all of it can be pressed
                 'hover:text-foreground focus-visible:outline-ring flex h-full min-h-[calc(var(--head-h)-1px)] w-full items-center gap-1 px-[var(--row-px)] font-semibold tracking-wide uppercase focus-visible:outline-2 focus-visible:-outline-offset-2',
+                // The outer corners follow the table's rounded-xl frame, so the focus ring is not cut there
+                '[th:first-child>&]:rounded-tl-[11px] [th:last-child>&]:rounded-tr-[11px]',
                 align === 'right' && 'justify-end',
                 align === 'center' && 'justify-center',
                 picked && 'bg-brand/10 text-brand-ink hover:text-brand-ink',
