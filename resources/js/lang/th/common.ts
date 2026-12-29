@@ -297,6 +297,8 @@ export const common: Dict = {
     cmn_empty_record_missing_hint: 'ข้อมูลอาจถูกลบไปแล้ว หรือลิงก์ไม่ถูกต้อง',
     cmn_empty_search_select: 'ไม่พบรายการ',
     cmn_empty_search_select_hint: 'ลองค้นด้วยคำอื่น',
+    cmn_select_options: 'ตัวเลือก',
+    cmn_select_results: 'แสดง {n} รายการ',
     cmn_empty_searchable_select: 'ไม่พบรายการ',
     cmn_empty_searchable_select_hint: 'ลองค้นด้วยคำอื่น',
     cmn_empty_icon_picker: 'ไม่พบไอคอน',

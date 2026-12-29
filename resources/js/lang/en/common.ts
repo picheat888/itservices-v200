@@ -297,6 +297,8 @@ export const common: Dict = {
     cmn_empty_record_missing_hint: 'It may have been deleted, or the link is wrong.',
     cmn_empty_search_select: 'No match',
     cmn_empty_search_select_hint: 'Try other words.',
+    cmn_select_options: 'Options',
+    cmn_select_results: '{n} results shown',
     cmn_empty_searchable_select: 'No match',
     cmn_empty_searchable_select_hint: 'Try other words.',
     cmn_empty_icon_picker: 'No icon found',

@@ -1,8 +1,11 @@
 // SearchableSelect menu: room for the reload status from the start, and no on-screen keyboard on touch screens until the search box is tapped.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import {
     firstEnabled,
+    keyGoesToSearch,
     menuCoords,
     menuMinWidth,
     RELOAD_MENU_MIN_PX,
@@ -75,4 +78,44 @@ test('in a dialog the menu is placed against the dialog box', () => {
     const dialog = { left: 100, top: 50, bottom: 650 };
     assert.deepEqual(menuCoords(trigger, dialog, false), { left: 200, width: 176, top: 174, bottom: undefined });
     assert.deepEqual(menuCoords(trigger, dialog, true), { left: 200, width: 176, top: undefined, bottom: 474 });
+});
+
+test('with no row active yet, down starts at the first and up at the last', () => {
+    assert.equal(stepActive([false, false, false], -1, 1), 0);
+    assert.equal(stepActive([false, false, false], -1, -1), 2);
+    assert.equal(stepActive([true, false, false], -1, 1), 1);
+    assert.equal(stepActive([], -1, 1), -1);
+});
+
+test('the row Enter picks is the row that is highlighted, from the first typed letter', () => {
+    const src = readFileSync(join(import.meta.dirname, '../../resources/js/shared/components/searchable-select.tsx'), 'utf8');
+    assert.match(src, /\n\s+index === activeOption && 'bg-accent',/);
+    assert.match(src, /const highlighted = activeOption >= 0 && [^?]+\? filtered\[activeOption\]/);
+    assert.match(src, /if \(highlighted\) \{\s*choose\(highlighted\);/);
+    assert.match(src, /const from = activeOption >= 0 \? activeOption/);
+});
+
+test('a key pressed on the open menu goes to the search box, a shortcut or Tab does not', () => {
+    const press = (key: string, mods = {}) => keyGoesToSearch({ key, ctrlKey: false, metaKey: false, altKey: false, ...mods });
+    for (const key of ['s', 'ส', 'ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter']) assert.equal(press(key), true, key);
+    for (const key of ['Tab', 'Escape', 'Shift', 'PageDown']) assert.equal(press(key), false, key);
+    assert.equal(press('c', { ctrlKey: true }), false);
+    assert.equal(press('v', { metaKey: true }), false);
+});
+
+test('Home and End land on rows that can be chosen', () => {
+    assert.equal(firstEnabled([true, false, false], 0), 1);
+    assert.equal(stepActive([false, false, true], 0, -1), 1);
+});
+
+test('the list has a name and a search says how many rows it found', () => {
+    const src = readFileSync(join(import.meta.dirname, '../../resources/js/shared/components/searchable-select.tsx'), 'utf8');
+    assert.match(src, /role="listbox"\s+aria-label=/);
+    assert.match(src, /role="status" className="sr-only">\s*\{resultStatus\}/);
+});
+
+test('Tab takes the highlighted row from the search box, Shift+Tab does not', () => {
+    const src = readFileSync(join(import.meta.dirname, '../../resources/js/shared/components/searchable-select.tsx'), 'utf8');
+    assert.match(src, /if \(!e\.shiftKey && highlighted && e\.target === searchRef\.current\) \{\s*choose\(highlighted\);/);
+    assert.match(src, /const highlighted = activeOption >= 0 && !\(isAsync && loading\)/);
 });

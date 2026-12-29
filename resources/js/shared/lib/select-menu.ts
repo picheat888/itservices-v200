@@ -44,12 +44,21 @@ export function firstEnabled(disabled: readonly boolean[], from: number): number
     return -1;
 }
 
-/** The row an arrow key moves to from `from`, skipping rows that cannot be chosen (wrapping); -1 when none can. */
+/** The row an arrow key moves to from `from`, skipping rows that cannot be chosen (wrapping); -1 when none can. From -1 (no row yet) down lands on the first and up on the last. */
 export function stepActive(disabled: readonly boolean[], from: number, step: 1 | -1): number {
     const n = disabled.length;
+    const start = from < 0 && step < 0 ? 0 : from;
     for (let k = 1; k <= n; k++) {
-        const i = (((from + step * k) % n) + n) % n;
+        const i = (((start + step * k) % n) + n) % n;
         if (!disabled[i]) return i;
     }
     return -1;
+}
+
+const LIST_KEYS: readonly string[] = ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter'];
+
+/** Whether a key pressed on the open menu itself belongs to the search box: a typed character or a list key, not a shortcut. */
+export function keyGoesToSearch(e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean }): boolean {
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    return e.key.length === 1 || LIST_KEYS.includes(e.key);
 }

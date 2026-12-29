@@ -70,3 +70,7 @@ test('nothing is removed before the list ever loaded', () => {
 test('an empty value is never removed', () => {
     assert.equal(isRemovedValue('', [], true), false);
 });
+
+test('a reload does not activate a row before the user has', () => {
+    assert.equal(keepActiveIndex([], [{ value: 'hr' }, { value: 'qc' }], -1), -1);
+});

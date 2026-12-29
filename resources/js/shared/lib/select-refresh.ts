@@ -2,8 +2,11 @@
 
 type Valued = readonly { value: string }[];
 
-/** Where the highlighted option sits after a reload: the same value if it is still there, else clamped to the new end. */
+/** Where the highlighted option sits after a reload: the same value if it is still there, else clamped to the new end; -1 (no row yet) stays. */
 export function keepActiveIndex(prev: Valued, next: Valued, prevIndex: number): number {
+    if (prevIndex < 0) {
+        return prevIndex;
+    }
     const value = prev[prevIndex]?.value;
     const found = value === undefined ? -1 : next.findIndex((o) => o.value === value);
     if (found >= 0) {

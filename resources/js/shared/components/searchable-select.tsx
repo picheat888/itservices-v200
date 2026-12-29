@@ -1,10 +1,11 @@
 import { useT } from '@/lang';
 import { EmptyState } from '@/shared/components/empty-state';
 import { UserAvatar } from '@/shared/components/user-avatar';
+import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { usePresence } from '@/shared/hooks/use-presence';
 import type { SelectRefresh } from '@/shared/hooks/use-select-refresh';
 import { matchesAllWords, searchLabel } from '@/shared/lib/search-words';
-import { firstEnabled, menuCoords, menuMinWidth, searchGetsFocus, stepActive, type MenuCoords } from '@/shared/lib/select-menu';
+import { firstEnabled, keyGoesToSearch, menuCoords, menuMinWidth, searchGetsFocus, stepActive, type MenuCoords } from '@/shared/lib/select-menu';
 import { isRemovedValue, menuBody, nextActiveIndex, tabLeavesMenu } from '@/shared/lib/select-refresh';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
@@ -111,6 +112,7 @@ export function SearchableSelect({
     'aria-required'?: boolean;
 }) {
     const t = useT();
+    const fmtN = useNumberFormat();
     const listId = useId();
     const [open, setOpen] = useState(false);
     // A control locked while its menu is open closes the menu
@@ -119,7 +121,7 @@ export function SearchableSelect({
     }, [disabled]);
     const { mounted, closing } = usePresence(open);
     const [q, setQ] = useState('');
-    // Keyboard-highlighted option; shown only after an arrow key so mouse use looks unchanged
+    // The option Enter picks, highlighted once the user types or presses an arrow key; -1 before any
     const [activeIndex, setActiveIndex] = useState(0);
     const [keyboardNav, setKeyboardNav] = useState(false);
     // Off for a short list on a touch screen, so opening it doesn't raise the on-screen keyboard
@@ -142,6 +144,8 @@ export function SearchableSelect({
     const offFlags = filtered.map((o) => !!o.disabled);
     // Reserve the leading icon slot on every row when any option supplies one
     const hasIcons = options.some((o) => o.icon !== undefined);
+    // Where the highlight starts without a query: on the chosen option, else before the first
+    const chosenIndex = options.findIndex((o) => o.value === value);
     const optionId = (index: number) => `${listId}-opt-${index}`;
 
     // refresh: reload states, the highlight following its item, and a chosen value the list lost
@@ -256,6 +260,13 @@ export function SearchableSelect({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeIndex, keyboardNav, open]);
 
+    // New results start at the top, where the highlight is
+    useEffect(() => {
+        if (q) {
+            document.getElementById(listId)?.scrollTo({ top: 0 });
+        }
+    }, [q, listId]);
+
     // Measure the trigger, pick drop direction and portal target (coords relative to the dialog box, or the window)
     const place = () => {
         const el = ref.current;
@@ -287,12 +298,7 @@ export function SearchableSelect({
     const toggle = () => {
         if (!open) {
             place();
-            setActiveIndex(
-                Math.max(
-                    0,
-                    options.findIndex((o) => o.value === value),
-                ),
-            );
+            setActiveIndex(chosenIndex);
             if (reloading) refresh.refresh(false);
             const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
             setFocusSearch(searchGetsFocus({ coarsePointer, isAsync, optionCount: options.length }));
@@ -338,7 +344,11 @@ export function SearchableSelect({
         triggerRef.current?.focus();
     };
 
-    const onSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    const activeOption = keyboardNav || q ? firstEnabled(offFlags, Math.min(activeIndex, filtered.length - 1)) : -1;
+    /** The row Enter and Tab take: none before the user types or uses the arrows, or while a server search is running. */
+    const highlighted = activeOption >= 0 && !(isAsync && loading) ? filtered[activeOption] : undefined;
+
+    const onSearchKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
             setKeyboardNav(true);
@@ -347,26 +357,44 @@ export function SearchableSelect({
             }
             const step = e.key === 'ArrowDown' ? 1 : -1;
             setActiveIndex((i) => {
-                const next = stepActive(offFlags, Math.min(i, filtered.length - 1), step);
+                // From the row the user sees highlighted, which may sit past a disabled one
+                const from = activeOption >= 0 ? activeOption : Math.min(i, filtered.length - 1);
+                const next = stepActive(offFlags, from, step);
                 return next < 0 ? i : next;
             });
+            return;
+        }
+        // Home and End jump to the ends of the list; with Shift they still select text
+        if ((e.key === 'Home' || e.key === 'End') && !e.shiftKey && filtered.length > 0) {
+            e.preventDefault();
+            setKeyboardNav(true);
+            setActiveIndex(e.key === 'Home' ? firstEnabled(offFlags, 0) : stepActive(offFlags, 0, -1));
             return;
         }
         if (e.key === 'Enter') {
             // Keep Enter inside the menu so dialogs that submit on Enter don't save mid-filter
             e.stopPropagation();
             e.preventDefault();
-            const option = activeOption >= 0 ? filtered[activeOption] : undefined;
-            if (option && !(isAsync && loading) && (keyboardNav || q)) {
-                choose(option);
+            if (highlighted) {
+                choose(highlighted);
             }
             return;
         }
     };
 
-    // Tab moves through the search box and any reload button, then hands focus back to the trigger; the browser's Tab moves on from there
+    // Tab from the search box takes the highlighted row; with none it goes to any reload button, then out. The browser moves on from the trigger.
     const onMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+        // A touch screen with a keyboard: the first key moves focus from the menu to the search box, which takes the key
+        if (e.target === menuRef.current && keyGoesToSearch(e)) {
+            searchRef.current?.focus();
+            onSearchKeyDown(e);
+            return;
+        }
         if (e.key !== 'Tab') {
+            return;
+        }
+        if (!e.shiftKey && highlighted && e.target === searchRef.current) {
+            choose(highlighted);
             return;
         }
         const controls = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('input, button:not([tabindex="-1"]):not(:disabled)') ?? []);
@@ -377,7 +405,10 @@ export function SearchableSelect({
         }
     };
 
-    const activeOption = keyboardNav || q ? firstEnabled(offFlags, Math.min(activeIndex, filtered.length - 1)) : -1;
+    // What a screen reader hears after a search
+    const searchDone = q !== '' && (body === 'list' || body === 'empty') && !(isAsync && loading);
+    const resultCount = filtered.length > 0 ? t('cmn_select_results').replace('{n}', fmtN(filtered.length)) : t('cmn_empty_searchable_select');
+    const resultStatus = searchDone ? resultCount : '';
 
     // The menu body — shared between the inline and portaled wrappers.
     const menu = (
@@ -392,7 +423,8 @@ export function SearchableSelect({
                     value={q}
                     onChange={(e) => {
                         setQ(e.target.value);
-                        setActiveIndex(0);
+                        setActiveIndex(e.target.value ? 0 : chosenIndex);
+                        setKeyboardNav(false);
                     }}
                     onKeyDown={onSearchKeyDown}
                     role="combobox"
@@ -438,10 +470,14 @@ export function SearchableSelect({
                     </>
                 )}
             </div>
+            <span role="status" className="sr-only">
+                {resultStatus}
+            </span>
             <div
                 id={listId}
                 role="listbox"
-                className="overflow-y-auto py-1"
+                aria-label={ariaLabel ?? t('cmn_select_options')}
+                className="overflow-y-auto overscroll-contain py-1"
                 style={{ maxHeight: rowsMaxH ? Math.min(listMaxH, rowsMaxH) : listMaxH }}
             >
                 {body === 'skeleton' && (
@@ -488,13 +524,17 @@ export function SearchableSelect({
                             if (keyboardNav) {
                                 setKeyboardNav(false);
                             }
-                            setActiveIndex(index);
+                            if (!o.disabled) {
+                                setActiveIndex(index);
+                            }
                         }}
                         className={cn(
-                            'hover:bg-accent flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm',
+                            'flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm',
                             o.value === value && 'bg-accent/60',
-                            o.disabled && 'text-muted-foreground cursor-not-allowed hover:bg-transparent',
-                            keyboardNav && index === activeOption && 'bg-accent',
+                            o.disabled && 'text-muted-foreground cursor-not-allowed',
+                            // One highlight at a time: the pointer's own only while no row is active
+                            activeOption < 0 && !o.disabled && 'hover:bg-accent',
+                            index === activeOption && 'bg-accent',
                         )}
                     >
                         {o.avatar !== undefined && (
