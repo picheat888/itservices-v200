@@ -5,8 +5,9 @@ import { Button } from '@/shared/ui/button';
 import { Dialog, DialogContent, DialogFooterBar } from '@/shared/ui/dialog';
 import { AlertCircle, Crop, Loader2, ZoomIn, ZoomOut } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Area, MediaSize, Point } from 'react-easy-crop';
+import type { Area, MediaSize } from 'react-easy-crop';
 import Cropper from 'react-easy-crop';
+import { useSmoothZoom } from '../hooks/use-smooth-zoom';
 import { clipToImage, fallbackType, fitWholeZoom, photoFileName } from '../lib/crop-math';
 
 interface Props {
@@ -22,6 +23,9 @@ interface Props {
 
 /** Product crop frame, square, inside the 288px-tall cropper. */
 const PRODUCT_FRAME = 224;
+
+/** One press of − or +, as a share of the smallest zoom: 20 presses from end to end. */
+const ZOOM_STEP = 0.1;
 
 async function getCroppedFile(imageSrc: string, pixelCrop: Area, product: boolean): Promise<File> {
     return new Promise((resolve, reject) => {
@@ -73,11 +77,11 @@ async function getCroppedFile(imageSrc: string, pixelCrop: Area, product: boolea
 export function PhotoCropDialog({ imageSrc, onConfirm, onCancel, eyebrow, variant = 'avatar' }: Props) {
     const t = useT();
     const product = variant === 'product';
-    const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
-    const [zoom, setZoom] = useState(1);
-    const [minZoom, setMinZoom] = useState(1);
+    const { crop, setCrop, zoom, setZoom, target, minZoom, maxZoom, reset, stop, finish, zoomTo, zoomBy, onWheel } = useSmoothZoom();
     const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
     const [croppedPixels, setCroppedPixels] = useState<Area | null>(null);
+    // Same area for `apply`, which reads it right after finishing a running zoom
+    const latestPixels = useRef<Area | null>(null);
     const [applying, setApplying] = useState(false);
     const [failed, setFailed] = useState(false);
     // Keep the last image so the cropper still renders during the close (fade-out) animation.
@@ -88,15 +92,16 @@ export function PhotoCropDialog({ imageSrc, onConfirm, onCancel, eyebrow, varian
         if (!imageSrc) return; // closing → retain `src` so content stays visible while it animates out
         setSrc(imageSrc);
         setCrop({ x: 0, y: 0 });
-        setZoom(1);
-        setMinZoom(1);
+        reset(1);
         setNatural(null);
         setCroppedPixels(null);
+        latestPixels.current = null;
         setApplying(false);
         setFailed(false);
-    }, [imageSrc]);
+    }, [imageSrc, reset, setCrop]);
 
     const onCropComplete = useCallback((_: Area, pixels: Area) => {
+        latestPixels.current = pixels;
         setCroppedPixels(pixels);
     }, []);
 
@@ -105,11 +110,9 @@ export function PhotoCropDialog({ imageSrc, onConfirm, onCancel, eyebrow, varian
         (media: MediaSize) => {
             if (!product) return;
             setNatural({ width: media.naturalWidth, height: media.naturalHeight });
-            const whole = fitWholeZoom(media, PRODUCT_FRAME);
-            setMinZoom(whole);
-            setZoom(whole);
+            reset(fitWholeZoom(media, PRODUCT_FRAME));
         },
-        [product],
+        [product, reset],
     );
 
     // Product: measure again once the open animation ends; measured mid-zoom the picture reads 5% small and its edges get cut
@@ -118,9 +121,7 @@ export function PhotoCropDialog({ imageSrc, onConfirm, onCancel, eyebrow, varian
         if (!product || !cropper) return;
         cropper.computeSizes();
         if (!cropper.mediaSize.width || !cropper.mediaSize.height) return;
-        const whole = fitWholeZoom(cropper.mediaSize, PRODUCT_FRAME);
-        setMinZoom(whole);
-        setZoom(whole);
+        reset(fitWholeZoom(cropper.mediaSize, PRODUCT_FRAME));
     };
     const onOpened = (e: React.AnimationEvent<HTMLDivElement>) => {
         if (e.target === e.currentTarget) refit();
@@ -130,11 +131,13 @@ export function PhotoCropDialog({ imageSrc, onConfirm, onCancel, eyebrow, varian
     const offPicture = product && !!croppedPixels && !!natural && clipToImage(croppedPixels, natural, 1) === null;
 
     const apply = async () => {
-        if (!croppedPixels || !src) return;
+        finish();
+        const pixels = latestPixels.current;
+        if (!pixels || !src) return;
         setApplying(true);
         setFailed(false);
         try {
-            const file = await getCroppedFile(src, croppedPixels, product);
+            const file = await getCroppedFile(src, pixels, product);
             onConfirm(file);
         } catch {
             setApplying(false);
@@ -161,7 +164,7 @@ export function PhotoCropDialog({ imageSrc, onConfirm, onCancel, eyebrow, varian
                         crop={crop}
                         zoom={zoom}
                         minZoom={minZoom}
-                        maxZoom={minZoom * 3}
+                        maxZoom={maxZoom}
                         aspect={1}
                         cropShape={product ? 'rect' : 'round'}
                         cropSize={product ? { width: PRODUCT_FRAME, height: PRODUCT_FRAME } : undefined}
@@ -169,6 +172,8 @@ export function PhotoCropDialog({ imageSrc, onConfirm, onCancel, eyebrow, varian
                         showGrid={false}
                         onCropChange={setCrop}
                         onZoomChange={setZoom}
+                        onWheelRequest={onWheel}
+                        onInteractionStart={stop}
                         onCropComplete={onCropComplete}
                         onMediaLoaded={onMediaLoaded}
                         classes={{ cropAreaClassName: '!border-2 !border-white !text-black/55' }}
@@ -178,19 +183,39 @@ export function PhotoCropDialog({ imageSrc, onConfirm, onCancel, eyebrow, varian
                 {/* Zoom row and hint */}
                 <div className="border-border space-y-2 border-t px-6 py-3.5">
                     <div className="flex items-center gap-2">
-                        <ZoomOut className="text-muted-foreground h-4 w-4 shrink-0" aria-hidden />
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="text-muted-foreground shrink-0 touch-manipulation"
+                            onClick={() => zoomBy(-ZOOM_STEP)}
+                            disabled={target <= minZoom}
+                            aria-label={t('attachment_zoom_out')}
+                        >
+                            <ZoomOut aria-hidden />
+                        </Button>
                         <input
                             name="zoom"
                             type="range"
                             min={minZoom}
-                            max={minZoom * 3}
-                            step={product ? 0.01 : 0.1}
-                            value={zoom}
-                            onChange={(e) => setZoom(Number(e.target.value))}
+                            max={maxZoom}
+                            step={minZoom / 100}
+                            value={target}
+                            onChange={(e) => zoomTo(Number(e.target.value))}
                             aria-label={t('photo_crop_zoom')}
-                            className="accent-brand flex-1"
+                            className="accent-brand min-w-0 flex-1"
                         />
-                        <ZoomIn className="text-muted-foreground h-4 w-4 shrink-0" aria-hidden />
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="text-muted-foreground shrink-0 touch-manipulation"
+                            onClick={() => zoomBy(ZOOM_STEP)}
+                            disabled={target >= maxZoom}
+                            aria-label={t('attachment_zoom_in')}
+                        >
+                            <ZoomIn aria-hidden />
+                        </Button>
                     </div>
                     <p className="text-muted-foreground text-xs">{t('photo_crop_hint')}</p>
                 </div>

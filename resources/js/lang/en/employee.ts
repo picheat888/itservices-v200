@@ -366,7 +366,7 @@ export const employee: Dict = {
     emp_photo_err_type: 'Only PNG or JPG files are allowed',
     emp_photo_err_size: 'The photo must be 2 MB or smaller',
     photo_crop_title: 'Crop photo',
-    photo_crop_hint: 'Drag to reposition. Pinch, scroll or use the slider to zoom',
+    photo_crop_hint: 'Drag to reposition. Pinch, scroll, or use the buttons or slider to zoom',
     photo_crop_apply: 'Apply',
     photo_crop_applying: 'Applying…',
     photo_crop_zoom: 'Zoom',

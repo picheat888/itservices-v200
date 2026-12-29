@@ -50,3 +50,44 @@ export function clipToImage(
         dh: ((ey - sy) * out) / crop.height,
     };
 }
+
+/** How far the picture zooms in, as a multiple of its smallest zoom. */
+export const MAX_ZOOM_RATIO = 3;
+
+/** Keep a zoom between the smallest one and `MAX_ZOOM_RATIO` times it; a rounding error away from a limit counts as the limit. */
+export function clampZoom(zoom: number, min: number): number {
+    const max = min * MAX_ZOOM_RATIO;
+    const tolerance = min * 1e-6;
+    if (zoom <= min + tolerance) return min;
+    if (zoom >= max - tolerance) return max;
+    return zoom;
+}
+
+/** The zoom after `elapsed` ms of easing towards `target`; lands exactly on it once the gap is too small to see. */
+export function easeZoom(zoom: number, target: number, elapsed: number): number {
+    const next = target + (zoom - target) * Math.exp(-elapsed / 70);
+    return Math.abs(next - target) < target * 0.001 ? target : next;
+}
+
+/** The zoom a wheel event asks for: about 10% per mouse notch, and finer for a trackpad's small steps. */
+export function wheelZoom(zoom: number, e: { deltaY: number; deltaMode: number; ctrlKey: boolean }): number {
+    // Firefox reports lines (mode 1) instead of pixels
+    const pixels = e.deltaMode === 0 ? e.deltaY : e.deltaY * 33;
+    // A trackpad pinch arrives as ctrl + wheel with much smaller steps
+    const speed = e.ctrlKey && Math.abs(pixels) < 50 ? 0.01 : 0.001;
+    return zoom * Math.exp(-pixels * speed);
+}
+
+/** Picture position that keeps the spot under `anchor` (from the frame's centre) in place while the zoom changes. */
+export function cropAroundPoint(
+    crop: { x: number; y: number },
+    from: number,
+    to: number,
+    anchor: { x: number; y: number },
+): { x: number; y: number } {
+    const ratio = to / from;
+    return {
+        x: anchor.x + (crop.x - anchor.x) * ratio,
+        y: anchor.y + (crop.y - anchor.y) * ratio,
+    };
+}

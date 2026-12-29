@@ -364,7 +364,7 @@ export const employee: Dict = {
     emp_photo_err_type: 'ใช้ได้เฉพาะไฟล์ PNG หรือ JPG',
     emp_photo_err_size: 'รูปต้องมีขนาดไม่เกิน 2 MB',
     photo_crop_title: 'ครอปรูปภาพ',
-    photo_crop_hint: 'ลากเพื่อจัดตำแหน่ง ซูมด้วยการถ่างนิ้ว ล้อเมาส์ หรือแถบเลื่อน',
+    photo_crop_hint: 'ลากเพื่อจัดตำแหน่ง ซูมด้วยการถ่างนิ้ว ล้อเมาส์ ปุ่ม หรือแถบเลื่อน',
     photo_crop_apply: 'ใช้รูปนี้',
     photo_crop_applying: 'กำลังประมวลผล…',
     photo_crop_zoom: 'ซูม',
