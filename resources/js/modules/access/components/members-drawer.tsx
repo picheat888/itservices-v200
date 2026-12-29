@@ -9,6 +9,7 @@ import { SectionLabel } from '@/shared/components/section-label';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { UserAvatar } from '@/shared/components/user-avatar';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
+import { normalizeSearch } from '@/shared/hooks/use-debounced-search';
 import { useDiscardGuard } from '@/shared/hooks/use-discard-guard';
 import { useFormRebase } from '@/shared/hooks/use-form-rebase';
 import { useLocalName, useLocalPair } from '@/shared/hooks/use-local-name';
@@ -19,6 +20,7 @@ import { useSavingLock } from '@/shared/hooks/use-saving-lock';
 import { useSeedOnce } from '@/shared/hooks/use-seed-once';
 import { refusalReason, refusalText } from '@/shared/lib/api-errors';
 import { localName } from '@/shared/lib/local-name';
+import { matchesAllWords } from '@/shared/lib/search-words';
 import { cn } from '@/shared/lib/utils';
 import type { AccessKind, AccessMember, EmployeeOption, Lang } from '@/shared/types';
 import { Button } from '@/shared/ui/button';
@@ -96,6 +98,12 @@ const KIND_META: Record<AccessKind, { icon: typeof Users; color: string; eyebrow
 
 // One shared empty list, so the memos below keep their input while loading
 const NO_MEMBERS: AccessMember[] = [];
+
+/** What the server's employee search looks in: name (also typed without the space), code and department, in both languages. */
+const employeeSearch = (e: EmployeeOption) => {
+    const names = [e.name, e.name_th].filter(Boolean).join(' ');
+    return [names, names.replace(/\s+/g, ''), e.code, e.department, e.department_th].filter(Boolean).join(' ');
+};
 
 /** Centered dialog for a resource's people: owner tier, member table and an edit/delete footer. */
 export function MembersDrawer({
@@ -221,7 +229,7 @@ export function MembersDrawer({
 
     const deptTag = useMemo(() => new Map(departments.map((d) => [d.id, d.tag])), [departments]);
 
-    // Members and the owner, left out of the add-member picker so nobody is added twice
+    // Members and the owner cannot be picked in the add-member picker, so nobody is added twice
     const takenIds = useMemo(() => {
         const ids = new Set(members.map((m) => m.employee_id));
         if (tgt?.ownerEmployeeId) ids.add(tgt.ownerEmployeeId);
@@ -237,7 +245,7 @@ export function MembersDrawer({
     const empById = useMemo(() => new Map(knownEmployees.map((e) => [e.id, e])), [knownEmployees]);
     // Resigned members/owners get a red badge — their access is likely stale.
     const isResigned = (employeeId: number | null | undefined) => employeeId != null && empById.get(employeeId)?.status === 'resigned';
-    const { employees: addEmployees, pickerProps: addPickerProps } = useEmployeePicker({ exclude: [...takenIds] });
+    const { employees: addEmployees, pickerProps: addPickerProps, term: addTerm } = useEmployeePicker({ exclude: [...takenIds] });
     const { employees: ownerEmployees, pickerProps: ownerPickerProps } = useEmployeePicker();
     // Newest grant first ("YYYY-MM-DD HH:mm" sorts as text), then id
     const sortedMembers = useMemo(
@@ -255,7 +263,19 @@ export function MembersDrawer({
         tag: e.department_id != null ? (deptTag.get(e.department_id) ?? undefined) : undefined,
         search: '',
     });
-    const addOpts = addEmployees.map(empOption);
+    // Shown only while searching, below the people who can be added
+    const takenMatches = normalizeSearch(addTerm)
+        ? knownEmployees.filter((e) => takenIds.has(e.id) && matchesAllWords(employeeSearch(e), addTerm))
+        : [];
+    const addOpts: SearchOption[] = [
+        // The last page stays up while the next loads, so it can still hold someone just added
+        ...addEmployees.filter((e) => !takenIds.has(e.id)).map(empOption),
+        ...takenMatches.map((e) => ({
+            ...empOption(e),
+            hint: t(e.id === tgt?.ownerEmployeeId ? 'access_is_owner' : 'access_is_member'),
+            disabled: true,
+        })),
+    ];
     const ownerOpts = ownerEmployees.map(empOption);
     const addChosen = empById.get(Number(empId));
     const ownerChosen = empById.get(Number(ownerId));

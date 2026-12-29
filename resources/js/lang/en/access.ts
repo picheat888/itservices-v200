@@ -20,6 +20,8 @@ export const access: Dict = {
     access_owner_hint: 'Approves requests',
     access_add: 'Add',
     access_add_member: 'Add member',
+    access_is_member: 'Already a member',
+    access_is_owner: 'Owner',
     access_revoke: 'Revoke',
     access_path: 'Path',
     access_policy: 'Policy',

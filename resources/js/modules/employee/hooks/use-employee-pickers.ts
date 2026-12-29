@@ -40,7 +40,7 @@ export function useEmployeesByIds(ids: readonly (number | null | undefined)[]) {
     });
 }
 
-/** Wires a SearchableSelect: spread `pickerProps` on it and build its options from `employees`. */
+/** Wires a SearchableSelect: spread `pickerProps` on it and build its options from `employees`. `term` is the typed text. */
 export function useEmployeePicker(filters: SearchFilters = {}) {
     const t = useT();
     const [term, setTerm] = useState('');
@@ -53,5 +53,5 @@ export function useEmployeePicker(filters: SearchFilters = {}) {
         () => ({ onSearch: setTerm, onOpenChange: setOpen, loading: pending, searchPlaceholder }),
         [pending, searchPlaceholder],
     );
-    return { employees: data ?? [], pickerProps };
+    return { employees: data ?? [], pickerProps, term };
 }

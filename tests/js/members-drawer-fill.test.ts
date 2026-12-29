@@ -23,3 +23,16 @@ test('the members heading carries its own last-change line, with the time, besid
     assert.match(drawer, /\{lastChange && \([\s\S]*?t\('access_members_updated'\)\} \{fmt\.dateTime\(lastChange\.at\)\}/);
     assert.match(drawer, /<RecordStamps withTime /);
 });
+
+test('searching the add-member picker shows members and the owner, marked and not pickable', () => {
+    assert.match(drawer, /takenMatches = normalizeSearch\(addTerm\)\s*\? knownEmployees\.filter/);
+    assert.match(drawer, /'access_is_owner' : 'access_is_member'\),\s*disabled: true/);
+});
+
+test('someone just added is not offered again while the list reloads', () => {
+    assert.match(drawer, /addEmployees\.filter\(\(e\) => !takenIds\.has\(e\.id\)\)\.map\(empOption\)/);
+});
+
+test('a member is also found by first and last name typed together, as the server search does', () => {
+    assert.match(drawer, /names\.replace\(\/\\s\+\/g, ''\)/);
+});

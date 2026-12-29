@@ -26,6 +26,8 @@ export const access: Dict = {
     access_owner_hint: 'ผู้อนุมัติคำขอ',
     access_add: 'เพิ่ม',
     access_add_member: 'เพิ่มสมาชิก',
+    access_is_member: 'เป็นสมาชิกแล้ว',
+    access_is_owner: 'เป็นเจ้าของ',
     access_revoke: 'ถอนสิทธิ์',
     access_path: 'Path',
     access_policy: 'นโยบาย',
