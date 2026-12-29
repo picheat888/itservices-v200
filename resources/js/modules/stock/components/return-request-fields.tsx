@@ -5,7 +5,7 @@ import { EmptyState } from '@/shared/components/empty-state';
 import { Field, FormErrorBanner } from '@/shared/components/field';
 import { SearchableSelect, type SearchOption } from '@/shared/components/searchable-select';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
-import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
+import { normalizeSearch, useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import { useNumberFormat } from '@/shared/hooks/use-number-format';
 import { localPair, nameSearch } from '@/shared/lib/local-name';
 import { digitsOnly } from '@/shared/lib/number';
@@ -129,7 +129,7 @@ function RequestPicker({
                     placeholder={t('stock_return_request_pick')}
                     searchPlaceholder={t('stock_return_request_ph')}
                     onSearch={setQuery}
-                    loading={list.isFetching}
+                    loading={normalizeSearch(query) !== search || list.isFetching}
                     emptyHint={t('stock_empty_return_requests_hint')}
                 />
             </Field>
