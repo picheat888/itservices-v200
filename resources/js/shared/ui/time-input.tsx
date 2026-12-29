@@ -3,6 +3,7 @@ import { Clock, X } from 'lucide-react';
 import * as React from 'react';
 
 import { useT } from '@/lang';
+import { useCloseOnEscape } from '@/shared/hooks/use-close-on-escape';
 import { useCloseOnScroll } from '@/shared/hooks/use-close-on-scroll';
 import { cn } from '@/shared/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
@@ -103,6 +104,7 @@ export function TimeInput({ value, onChange, id, disabled, className, placeholde
     const contentRef = React.useRef<HTMLDivElement>(null);
     const close = React.useCallback(() => setOpen(false), []);
     const returnFocus = useCloseOnScroll(open, container, contentRef, triggerRef, close);
+    useCloseOnEscape(open, close);
 
     const [hour = '', minute = ''] = value ? value.split(':') : [];
     const showClear = clearable && !!value && !disabled;

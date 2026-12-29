@@ -4,6 +4,7 @@ import { Calendar as CalendarIcon, X } from 'lucide-react';
 import * as React from 'react';
 
 import { useT } from '@/lang';
+import { useCloseOnEscape } from '@/shared/hooks/use-close-on-escape';
 import { useCloseOnScroll } from '@/shared/hooks/use-close-on-scroll';
 import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { useFullDate } from '@/shared/hooks/use-full-date';
@@ -98,19 +99,7 @@ export function DateInput({
     const contentRef = React.useRef<HTMLDivElement>(null);
     const close = React.useCallback(() => setOpen(false), []);
     const returnFocus = useCloseOnScroll(open, container, contentRef, triggerRef, close);
-    // Escape closes only the calendar; caught at window capture, ahead of the dialog's own document listener
-    React.useEffect(() => {
-        if (!open) return;
-        const onKey = (event: KeyboardEvent) => {
-            if (event.key !== 'Escape') return;
-            event.stopPropagation();
-            event.preventDefault();
-            close();
-        };
-        window.addEventListener('keydown', onKey, true);
-        return () => window.removeEventListener('keydown', onKey, true);
-    }, [open, close]);
-
+    useCloseOnEscape(open, close);
     const selected = toDate(value);
     const example = fmt.date(`${new Date().getFullYear()}-03-05`);
 

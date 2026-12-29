@@ -112,9 +112,12 @@ test('Enter after typing takes the date and does not reach the form, which would
     );
 });
 
-test('Escape in the calendar does not reach the dialog behind it', () => {
+test('Escape in the date or time picker does not reach the dialog behind it', () => {
     assert.match(
-        read('shared/ui/date-input.tsx'),
+        read('shared/hooks/use-close-on-escape.ts'),
         /'Escape'\) return;\s*event\.stopPropagation\(\);[\s\S]*?window\.addEventListener\('keydown', onKey, true\)/,
     );
+    for (const file of ['shared/ui/date-input.tsx', 'shared/ui/time-input.tsx']) {
+        assert.match(read(file), /useCloseOnEscape\(open, close\);/, file);
+    }
 });
