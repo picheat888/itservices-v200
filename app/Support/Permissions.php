@@ -177,10 +177,10 @@ class Permissions
                 'stock.module', 'stock.request', 'stock.view', 'stock.view_dashboard', 'stock.view_request',
                 'tickets.create', 'tickets.edit_own', 'tickets.forward', 'tickets.jobs', 'tickets.level_cctv', 'tickets.level_hardware', 'tickets.level_network', 'tickets.level_other', 'tickets.level_software', 'tickets.level_telephone', 'tickets.module', 'tickets.my', 'tickets.resolve', 'tickets.set_work_class', 'tickets.view_all', 'tickets.view_dashboard',
             ],
-            // HR Recruit — the employee register, plus self-service
+            // HR Recruit — the employee register and its units, plus self-service
             'hr' => [
                 'dashboard.view_hr',
-                'employees.add', 'employees.edit', 'employees.module', 'employees.resign', 'employees.view', 'employees.view_dashboard', 'employees.view_department', 'employees.view_org', 'employees.view_position', 'employees.view_section',
+                'employees.add', 'employees.department_add', 'employees.department_edit', 'employees.edit', 'employees.module', 'employees.position_add', 'employees.position_edit', 'employees.resign', 'employees.section_add', 'employees.section_edit', 'employees.view', 'employees.view_dashboard', 'employees.view_department', 'employees.view_org', 'employees.view_position', 'employees.view_section',
                 'profile.return_assets',
                 'reports.employees', 'reports.export', 'reports.module', 'reports.schedule',
                 'requests.module', 'requests.submit',

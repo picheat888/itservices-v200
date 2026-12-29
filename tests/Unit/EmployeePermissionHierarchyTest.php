@@ -53,6 +53,17 @@ class EmployeePermissionHierarchyTest extends TestCase
         }
     }
 
+    public function test_hr_defaults_add_and_edit_units_but_never_delete_them(): void
+    {
+        $hr = Permissions::defaults()['hr'];
+        foreach (['department', 'section', 'position'] as $unit) {
+            $this->assertContains("employees.{$unit}_add", $hr);
+            $this->assertContains("employees.{$unit}_edit", $hr);
+            $this->assertNotContains("employees.{$unit}_delete", $hr);
+        }
+        $this->assertNotContains('employees.position_special', $hr);
+    }
+
     public function test_admin_and_hr_defaults_include_module_and_view_groups(): void
     {
         foreach (['admin', 'hr'] as $role) {
@@ -61,8 +72,6 @@ class EmployeePermissionHierarchyTest extends TestCase
             $this->assertContains('employees.view_dashboard', $g);
             $this->assertContains('employees.view_org', $g);
         }
-        // Org CRUD stays super-only: not granted to admin/hr by default.
         $this->assertNotContains('employees.section_add', Permissions::defaults()['admin']);
-        $this->assertNotContains('employees.position_delete', Permissions::defaults()['hr']);
     }
 }
