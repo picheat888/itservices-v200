@@ -5,12 +5,13 @@ import { useDateFormat } from '@/shared/hooks/use-date-format';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
+import { ZoomDayPicker } from '@/shared/ui/zoom-day-picker';
 import { useUiStore } from '@/stores/ui';
 import { differenceInCalendarDays, format, isAfter, isSameDay, subMonths } from 'date-fns';
 import { enUS, th } from 'date-fns/locale';
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Calendar as CalendarIcon } from 'lucide-react';
 import * as React from 'react';
-import { DayPicker, getDefaultClassNames, type DateRange } from 'react-day-picker';
+import { getDefaultClassNames, type DateRange } from 'react-day-picker';
 
 /** Parse "YYYY-MM-DD" as a LOCAL date (no timezone shift). */
 function toDate(value: string): Date | undefined {
@@ -86,12 +87,7 @@ export function DateRangeInput({
     const shown: DateRange | undefined = pickingEnd ? { from: draft?.from, to: draft?.from } : draft;
     // Saturdays and Sundays except the range's two ends (white-on-brand) and blocked days (greyed).
     const isWeekendText = (date: Date) =>
-        (date.getDay() === 0 || date.getDay() === 6) &&
-        !(shown?.from && isSameDay(date, shown.from)) &&
-        !(shown?.to && isSameDay(date, shown.to)) &&
-        !(maxDate && isAfter(date, maxDate));
-    const navButton =
-        'text-muted-foreground hover:text-foreground hover:bg-accent pointer-events-auto grid h-7 w-7 place-items-center rounded-md transition-colors';
+        !(shown?.from && isSameDay(date, shown.from)) && !(shown?.to && isSameDay(date, shown.to)) && !(maxDate && isAfter(date, maxDate));
     const edge = 'bg-brand/10 [&>button]:bg-brand [&>button]:hover:bg-brand [&>button]:font-medium [&>button]:text-white';
     const hint = !draft?.from ? t('date_range_pick_start') : t('date_range_pick_end');
     const tooLong = maxDays != null && !!draft?.from && !!draft.to && differenceInCalendarDays(draft.to, draft.from) + 1 > maxDays;
@@ -117,58 +113,25 @@ export function DateRangeInput({
             </PopoverTrigger>
             {/* Same layer as the filter panel, so a range opened inside one shows over it */}
             <PopoverContent align={align} className="z-[9999] w-auto select-none">
-                <DayPicker
-                    mode="range"
-                    numberOfMonths={2}
-                    defaultMonth={subMonths(lastShown, 1)}
-                    endMonth={maxDate}
-                    selected={shown}
-                    onSelect={(_, day) => pick(day)}
-                    disabled={maxDate ? { after: maxDate } : undefined}
-                    locale={locale}
-                    formatters={{ formatCaption: (date) => `${format(date, 'LLLL', { locale })} ${fmt.year(date.getFullYear())}` }}
-                    // Weekends in bold red, like a wall calendar — both locales start the week on Sunday, so
-                    // they are the first and last columns. The red is important so it also wins over the
-                    // range's brand text; the range ends are left out by isWeekendText instead.
-                    modifiers={{ weekend: { dayOfWeek: [0, 6] }, weekendText: isWeekendText }}
-                    modifiersClassNames={{
-                        weekend: '[&>button]:font-semibold',
-                        weekendText: '[&>button]:text-destructive!',
-                    }}
-                    classNames={{
-                        weekdays: cn(
-                            base.weekdays,
-                            '[&>th:first-child]:text-destructive [&>th:last-child]:text-destructive [&>th:first-child]:font-bold [&>th:last-child]:font-bold',
-                        ),
-                        months: cn(base.months, 'relative flex gap-6'),
-                        month: cn(base.month, 'space-y-3'),
-                        month_caption: cn(base.month_caption, 'flex h-8 items-center justify-center'),
-                        caption_label: cn(base.caption_label, 'text-sm font-semibold capitalize'),
-                        nav: cn(base.nav, 'pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between'),
-                        button_previous: cn(base.button_previous, navButton, 'aria-disabled:pointer-events-none aria-disabled:opacity-30'),
-                        button_next: cn(base.button_next, navButton, 'aria-disabled:pointer-events-none aria-disabled:opacity-30'),
-                        month_grid: cn(base.month_grid, 'w-full border-collapse'),
-                        weekday: cn(base.weekday, 'text-muted-foreground h-8 w-9 pb-1 text-[11px] font-normal'),
-                        day: cn(base.day, 'p-0 text-center'),
-                        day_button: cn(
-                            base.day_button,
-                            'hover:bg-accent grid h-9 w-9 place-items-center rounded-md text-sm font-normal transition-colors',
-                        ),
-                        range_start: cn(base.range_start, 'rounded-l-md', edge),
-                        range_end: cn(base.range_end, 'rounded-r-md', edge),
-                        range_middle: cn(base.range_middle, 'bg-brand/10 [&>button]:text-brand [&>button]:hover:bg-brand/15 [&>button]:rounded-none'),
-                        today: cn(base.today, '[&>button]:border-brand/60 [&>button]:border'),
-                        disabled: cn(base.disabled, 'opacity-35 [&>button]:cursor-not-allowed [&>button]:hover:bg-transparent'),
-                        hidden: cn(base.hidden, 'invisible'),
-                    }}
-                    components={{
-                        Chevron: ({ orientation, className: chevronClass }) =>
-                            orientation === 'left' ? (
-                                <ChevronLeft className={cn('h-4 w-4', chevronClass)} aria-hidden="true" />
-                            ) : (
-                                <ChevronRight className={cn('h-4 w-4', chevronClass)} aria-hidden="true" />
+                <ZoomDayPicker
+                    picker={{
+                        mode: 'range',
+                        numberOfMonths: 2,
+                        selected: shown,
+                        onSelect: (_, day) => pick(day),
+                        classNames: {
+                            range_start: cn(base.range_start, 'rounded-l-md', edge),
+                            range_end: cn(base.range_end, 'rounded-r-md', edge),
+                            range_middle: cn(
+                                base.range_middle,
+                                'bg-brand/10 [&>button]:text-brand [&>button]:hover:bg-brand/15 [&>button]:rounded-none',
                             ),
+                        },
                     }}
+                    startAt={subMonths(lastShown, 1)}
+                    isWeekendText={isWeekendText}
+                    max={maxDate}
+                    locale={locale}
                 />
                 <div className="mt-2 flex items-center justify-between gap-4 border-t pt-3">
                     {draft?.from && draft.to ? (

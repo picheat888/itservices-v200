@@ -259,15 +259,15 @@ test('a name that ends or starts with a weekday word stays whole', () => {
 test('the holiday date picker opens on the edited year and stays inside it', () => {
     const editor = readFileSync(new URL('../../resources/js/modules/settings/components/sla-holiday-editor-dialog.tsx', import.meta.url), 'utf8');
     const input = readFileSync(new URL('../../resources/js/shared/ui/date-input.tsx', import.meta.url), 'utf8');
-    const calendar = readFileSync(new URL('../../resources/js/shared/ui/calendar.tsx', import.meta.url), 'utf8');
+    const calendar = readFileSync(new URL('../../resources/js/shared/ui/zoom-day-picker.tsx', import.meta.url), 'utf8');
     assert.match(editor, /const openMonth = today\.startsWith\(`\$\{year\}-`\) \? today : `\$\{year\}-01-01`/);
     assert.match(editor, /min=\{`\$\{year\}-01-01`\}\s*max=\{`\$\{year\}-12-31`\}\s*defaultMonth=\{openMonth\}/);
     assert.match(
         input,
         /min=\{toDate\(min \?\? ''\)\}\s*max=\{toDate\(max \?\? ''\)\}\s*defaultMonth=\{selected \?\? toDate\(defaultMonth \?\? ''\)\}/,
     );
-    assert.match(calendar, /startMonth=\{min\}\s*endMonth=\{max\}\s*disabled=\{outOfRange\}/);
-    assert.match(calendar, /disabled=\{monthOutside\(viewYear, i\)\}/);
+    assert.match(calendar, /startMonth=\{min\}\s*endMonth=\{max\}\s*disabled=\{\[\.\.\.\(min \? \[\{ before: min \}\]/);
+    assert.match(calendar, /disabled=\{isOutside\(monthIndex\(month\)\)\}/);
     assert.match(calendar, /disabled=\{y < lowYear \|\| y > highYear\}/);
 });
 
