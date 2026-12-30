@@ -640,6 +640,7 @@ export default function AccessControlPage() {
         actionsCol<FileShare>(openFileShare),
     ];
 
+    // Policy and members widen with the screen up to 1920px, where the name column is 484px
     const spColumns: Column<SocialPlatform>[] = [
         {
             key: 'name',
@@ -658,13 +659,20 @@ export default function AccessControlPage() {
                 />
             ),
         },
-        { key: 'policy', sortable: 'asc', resizeMin: 110, header: t('access_policy'), width: '200px', render: (p) => <TruncText text={p.policy} /> },
+        {
+            key: 'policy',
+            sortable: 'asc',
+            resizeMin: 110,
+            header: t('access_policy'),
+            width: 'clamp(200px, calc(200px + (100vw - 1180px) * 0.496), 567px)',
+            render: (p) => <TruncText text={p.policy} />,
+        },
         {
             key: 'members',
             sortable: 'desc',
             resizeMin: 120,
             header: t('access_members'),
-            width: '164px',
+            width: 'clamp(164px, calc(164px + (100vw - 1180px) * 0.284), 374px)',
             render: (p) => <AvatarStack members={p.members ?? []} total={p.members_count} />,
         },
         actionsCol<SocialPlatform>(openSocial),
