@@ -356,7 +356,16 @@ test('the access resource form reads seats in use, the key switch and the logo f
     const src = read('modules/access/components/resource-modal.tsx');
     assert.ok(!src.includes('(curRow as Software).seats_used'), 'seats in use from the click-time row');
     assert.ok(!src.includes('(row as Software | SocialPlatform).logo_url'), 'logo from the click-time row');
-    assert.ok(src.includes('const current = live ?? row;'));
+    assert.ok(src.includes('const openRow = live ?? row;'));
+});
+
+test('the access resource form keeps the record it was opened on while it closes', () => {
+    const src = read('modules/access/components/resource-modal.tsx');
+    // A closed parent passes no row, which must not read as "add new" (key switch on, no logo, Save lit).
+    assert.ok(src.includes('const current = open ? openRow : shownRow;'));
+    assert.ok(src.includes("const sw = curKind === 'software' ? (current as Software | null) : null;"), 'key switch');
+    assert.ok(src.includes("const hasLogo = curKind === 'software' || curKind === 'social-platforms';"), 'logo');
+    assert.ok(src.includes('disabled={!!current && !isDirty}'), 'save button');
 });
 
 test('a failed background refetch on an empty search still says no results', () => {

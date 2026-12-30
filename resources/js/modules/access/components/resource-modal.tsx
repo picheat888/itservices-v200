@@ -238,13 +238,24 @@ export function ResourceModal({
 
     // The row as the server last sent it, once the registry list has it
     const live = row && fresh && fresh.id === row.id ? fresh : null;
-    const current = live ?? row;
+    const openRow = live ?? row;
+    // Keep the shown kind and row while the dialog animates closed
+    const [shownKind, setShownKind] = useState(kind);
+    const [shownRow, setShownRow] = useState<AnyResource | null>(openRow);
+    useEffect(() => {
+        if (open) {
+            setShownKind(kind);
+            setShownRow(openRow);
+        }
+    }, [open, kind, openRow]);
+    const curKind = open ? kind : shownKind;
+    const current = open ? openRow : shownRow;
     // Save stays disabled until something changes: the form against its base, plus the logo and key controls
     const initialStoreKey = useMemo(() => {
-        const sw = kind === 'software' ? (current as Software | null) : null;
+        const sw = curKind === 'software' ? (current as Software | null) : null;
         const licence = sw?.license_type ?? 'subscription';
         return sw ? !!sw.product_key : (LICENSE_CARDS.find((c) => c.value === licence)?.expectsKey ?? false);
-    }, [kind, current]);
+    }, [curKind, current]);
     const isDirty = JSON.stringify(form) !== JSON.stringify(base) || logo !== null || removeLogo || storeKey !== initialStoreKey;
     const guardClose = useDiscardGuard(open && isDirty);
     const lock = useSavingLock(create.isPending || update.isPending);
@@ -273,7 +284,7 @@ export function ResourceModal({
     }, [initialStoreKey]);
 
     // Kinds that carry an uploadable logo (software licences + social platforms).
-    const hasLogo = kind === 'software' || kind === 'social-platforms';
+    const hasLogo = curKind === 'software' || curKind === 'social-platforms';
     // Live preview: a freshly cropped file wins; otherwise the saved logo (unless removed).
     const logoPreview = useMemo(() => {
         if (logo) return URL.createObjectURL(logo);
@@ -300,18 +311,6 @@ export function ResourceModal({
         }
         setCropSrc(URL.createObjectURL(file));
     };
-
-    // Keep the shown kind and row while the dialog animates closed
-    const [shownKind, setShownKind] = useState(kind);
-    const [shownRow, setShownRow] = useState<AnyResource | null>(row);
-    useEffect(() => {
-        if (open) {
-            setShownKind(kind);
-            setShownRow(row);
-        }
-    }, [open, kind, row]);
-    const curKind = open ? kind : shownKind;
-    const curRow = open ? row : shownRow;
 
     // Update a field and clear its error as soon as the user starts correcting it.
     const set = (k: keyof FormState, v: string) => {
@@ -360,8 +359,7 @@ export function ResourceModal({
     );
     const brandOptions = useMemo(() => brands.map((b) => ({ value: String(b.id), label: b.name, search: b.name })), [brands]);
     // Licences already granted; an edited seat count may not go below this.
-    const seatsRow = open ? current : curRow;
-    const seatsInUse = curKind === 'software' && seatsRow ? ((seatsRow as Software).seats_used ?? 0) : 0;
+    const seatsInUse = curKind === 'software' && current ? ((current as Software).seats_used ?? 0) : 0;
     const seatsBelowUseMsg = t('access_err_seats_below_used').replaceAll('{n}', String(seatsInUse));
 
     // Basic email shape check for instant feedback (backend re-validates with the full rule).
@@ -376,14 +374,14 @@ export function ResourceModal({
             else if (!EMAIL_RE.test(form.email.trim())) e.email = t('access_err_email');
             if (!form.department_id) e.department_id = t('access_err_required');
             // A new email group must also pick an owner (the workflow approver).
-            if (!curRow && !form.owner_employee_id) e.owner_employee_id = t('access_err_required');
+            if (!current && !form.owner_employee_id) e.owner_employee_id = t('access_err_required');
         }
         if (curKind === 'file-shares') {
             if (!form.path.trim()) e.path = t('access_err_required');
             if (!form.department_id) e.department_id = t('access_err_required');
             if (!form.size_value.trim()) e.size_value = t('access_err_required');
             // A new file share must also pick an owner (matches email groups).
-            if (!curRow && !form.owner_employee_id) e.owner_employee_id = t('access_err_required');
+            if (!current && !form.owner_employee_id) e.owner_employee_id = t('access_err_required');
         }
         if (curKind === 'software' && !form.seats_unlimited) {
             if (!form.seats.trim()) e.seats = t('access_err_seats_required');
@@ -465,8 +463,10 @@ export function ResourceModal({
                     icon={HEAD[curKind].icon}
                     accent={HEAD[curKind].color}
                     eyebrow={titleByKind[curKind]}
-                    title={curKind === 'software' ? t(curRow ? 'access_edit_software' : 'access_add_software') : curRow ? t('edit') : t('access_add')}
-                    code={curRow?.code ?? undefined}
+                    title={
+                        curKind === 'software' ? t(current ? 'access_edit_software' : 'access_add_software') : current ? t('edit') : t('access_add')
+                    }
+                    code={current?.code ?? undefined}
                     srDescription={titleByKind[curKind]}
                 />
 
@@ -510,7 +510,7 @@ export function ResourceModal({
                                         flagRemoved
                                     />
                                 </Field>
-                                {!curRow && (
+                                {!current && (
                                     <Field label={t('access_owner_approver')} required name="owner_employee_id" error={errors.owner_employee_id}>
                                         <SearchableSelect
                                             value={form.owner_employee_id}
@@ -601,7 +601,7 @@ export function ResourceModal({
                                         )}
                                     </div>
                                 </Field>
-                                {!curRow && (
+                                {!current && (
                                     <Field label={t('access_owner')} required name="owner_employee_id" error={errors.owner_employee_id}>
                                         <SearchableSelect
                                             value={form.owner_employee_id}
@@ -772,7 +772,7 @@ export function ResourceModal({
                         <Button variant="ghost" onClick={() => guardClose(onClose)}>
                             {t('cancel')}
                         </Button>
-                        <SaveButton loading={create.isPending || update.isPending} onClick={submit} disabled={!!row && !isDirty} />
+                        <SaveButton loading={create.isPending || update.isPending} onClick={submit} disabled={!!current && !isDirty} />
                     </div>
                 </DialogFooterBar>
             </FormDialogContent>
