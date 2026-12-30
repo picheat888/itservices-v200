@@ -30,5 +30,5 @@ export {
 export { useLocationMutations, useLocations } from './hooks/use-locations';
 export { usePositionMembers, usePositionMutations, usePositions } from './hooks/use-positions';
 export { useSectionMembers, useSectionMutations, useSections } from './hooks/use-sections';
-export { HELD_STATUS_META } from './lib/held-assets';
+export { HELD_STATUS_META, heldAssetName } from './lib/held-assets';
 export const EmployeesPage = lazyPage(() => import('./pages'));

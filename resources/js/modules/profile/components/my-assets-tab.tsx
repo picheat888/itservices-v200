@@ -11,7 +11,7 @@ import {
     type AcceptFailureReason,
     type AcceptVariables,
 } from '@/modules/asset';
-import { HELD_STATUS_META } from '@/modules/employee';
+import { HELD_STATUS_META, heldAssetName } from '@/modules/employee';
 import { EmptyPane } from '@/shared/components/empty-pane';
 import { ModelPhoto } from '@/shared/components/model-photo';
 import { ModelPhotoLightbox, type LightboxPhoto } from '@/shared/components/model-photo-lightbox';
@@ -52,6 +52,17 @@ function ColumnHeader({ dateLabel }: { dateLabel: string }) {
             <div className="text-center">{dateLabel}</div>
             <div />
         </HeadRow>
+    );
+}
+
+/** Brand in grey, then the model. */
+function DeviceName({ asset, className }: { asset: Asset; className: string }) {
+    const name = heldAssetName(asset);
+    return (
+        <span className={cn('truncate text-xs', className)} title={name.full}>
+            {name.brand && <span className="text-muted-foreground font-medium">{name.brand} </span>}
+            {name.model}
+        </span>
     );
 }
 
@@ -156,7 +167,7 @@ export function MyAssetsTab({ assets, loading, canReturn }: { assets: Asset[]; l
             variant: 'warn',
             title: t('asset_return'),
             description: t('my_assets_return_confirm'),
-            entity: { name: a.model ?? a.asset_code, sub: a.asset_code },
+            entity: { name: heldAssetName(a).full, sub: a.asset_code },
             confirmText: t('asset_return'),
             action: () => requestReturn.mutateAsync({ id: a.id }),
         });
@@ -205,7 +216,7 @@ export function MyAssetsTab({ assets, loading, canReturn }: { assets: Asset[]; l
                                     <ModelPhoto
                                         size={40}
                                         src={a.model_photo_url}
-                                        alt={a.model ?? a.asset_code}
+                                        alt={heldAssetName(a).full}
                                         onOpen={() => openPhoto(a)}
                                         fallback={
                                             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
@@ -215,7 +226,7 @@ export function MyAssetsTab({ assets, loading, canReturn }: { assets: Asset[]; l
                                     />
                                     <div className="flex min-w-0 flex-col gap-0.5">
                                         <div className="flex min-w-0 items-center gap-1.5">
-                                            <span className="truncate text-xs font-bold">{a.model ?? a.asset_code}</span>
+                                            <DeviceName asset={a} className="font-bold" />
                                             {!accepted && !refused && (
                                                 <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-px text-[10px] font-bold tracking-wide text-emerald-700 uppercase dark:text-emerald-400">
                                                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -291,7 +302,7 @@ export function MyAssetsTab({ assets, loading, canReturn }: { assets: Asset[]; l
                                     <ModelPhoto
                                         size={40}
                                         src={a.model_photo_url}
-                                        alt={a.model ?? a.asset_code}
+                                        alt={heldAssetName(a).full}
                                         onOpen={() => openPhoto(a)}
                                         fallback={
                                             <div className="bg-muted text-muted-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-lg">
@@ -300,7 +311,7 @@ export function MyAssetsTab({ assets, loading, canReturn }: { assets: Asset[]; l
                                         }
                                     />
                                     <div className="flex min-w-0 flex-col gap-0.5">
-                                        <span className="truncate text-xs font-medium">{a.model ?? a.asset_code}</span>
+                                        <DeviceName asset={a} className="font-medium" />
                                         <div className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-[11px] font-medium">
                                             <span className="truncate">{typeLabel(a)}</span>
                                             <span className={cn('ml-1 h-1.5 w-1.5 shrink-0 rounded-full', meta?.dot ?? 'bg-muted-foreground')} />
