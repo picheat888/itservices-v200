@@ -2,6 +2,7 @@
 import { useT } from '@/lang';
 import { FocusDialogHeader } from '@/shared/components/dialog-header';
 import { DisabledReason } from '@/shared/components/disabled-reason';
+import { EmptyState } from '@/shared/components/empty-state';
 import { StatusBadge } from '@/shared/components/status-badge';
 import { localName } from '@/shared/lib/local-name';
 import { formatNumber } from '@/shared/lib/number';
@@ -81,6 +82,15 @@ const gbOf = (r: Resource) => (r.size && r.size.value > 0 ? r.size.value * (TO_G
 /** แผนก · แชร์ · จัดสรร · สัดส่วน · ไม่จำกัด */
 const SPACE_COLS = ['w-[24%]', 'w-[10%]', 'w-[14%]', 'w-[40%]', 'w-[12%]'];
 
+/** Social / Internet has no departments: that type shows who is in several resources instead. */
+const isSocial = (filters: TabularFilters) => filters.type === 'social_platform';
+
+/** Switches the list's segment; "in several" lists by person, so one person's resources sit together. */
+function toState(filters: TabularFilters, state: string): TabularFilters {
+    if (state === 'multi') return { state, sort: 'employee' };
+    return filters.state === 'multi' && filters.sort === 'employee' ? { state, sort: 'resource' } : { state };
+}
+
 /* ─────────────────────────── segments and the list's heading ─────────────────────────── */
 
 /** The type filter as segments in the filter bar, each with its resources. */
@@ -93,28 +103,33 @@ export function AccessMembersTypeSegments({ filters, patch }: { filters: Tabular
             label={t('rep_fl_ac_type')}
             options={registryOptions(t, MEMBER_TYPES, data?.types)}
             value={(filters.type as AccessType | null | undefined) ?? null}
-            onChange={(type) => patch({ type, resource: null })}
+            onChange={(type) => {
+                // Cross-department and in-several exist on their own types only.
+                const stays = filters.state !== 'cross' && filters.state !== 'multi';
+                patch({ type, resource: null, ...(stays ? {} : toState(filters, 'active')) });
+            }}
         />
     );
 }
 
-/** Beside the list's heading: active / cross / revoked, and the order. */
+/** Beside the list's heading: active / cross (in several, for Social / Internet) / revoked, and the order. */
 export function AccessMembersListLead({ filters, patch }: { filters: TabularFilters; patch: Patch }) {
     const t = useT();
     const { data } = useAccessMembersBreakdown(filters);
     const sort = (filters.sort as string | null | undefined) ?? 'resource';
+    const states = isSocial(filters) ? (['active', 'multi', 'revoked'] as const) : (['active', 'cross', 'revoked'] as const);
 
     return (
         <>
             <Segments
                 label={t('rep_fl_ar_state')}
-                options={(['active', 'cross', 'revoked'] as const).map((s) => ({
+                options={states.map((s) => ({
                     value: s as string,
                     label: t(`rep_ar_state_${s}`),
                     count: data ? data.states[s] : null,
                 }))}
                 value={(filters.state as string | null | undefined) ?? 'active'}
-                onChange={(state) => patch({ state })}
+                onChange={(state) => patch(toState(filters, state))}
             />
             <span className="text-muted-foreground inline-flex items-center gap-2 text-xs">
                 {t('rep_fl_ar_sort')}
@@ -133,6 +148,26 @@ export function AccessMembersListLead({ filters, patch }: { filters: TabularFilt
             </span>
         </>
     );
+}
+
+/** "3 คน รวม 6 แถว" while the list shows the people in several resources. */
+export function AccessMembersRowsCount({ filters, total }: { filters: TabularFilters; total: number }) {
+    const t = useT();
+    const lang = useUiStore((s) => s.lang);
+    const { data } = useAccessMembersBreakdown(filters);
+    if (!data) return null;
+    return t('rep_ar_multi_count').replace('{people}', count(data.multi_people, lang)).replace('{n}', count(total, lang));
+}
+
+/** Said when nobody is in several resources; null leaves the shared words for a list narrowed further. */
+export function multiEmptyState(filters: TabularFilters) {
+    const narrowed = filters.search || filters.resource || filters.department_id || filters.todo;
+    return isSocial(filters) && filters.state === 'multi' && !narrowed ? <MultiEmpty /> : null;
+}
+
+function MultiEmpty() {
+    const t = useT();
+    return <EmptyState kind="clear" title={t('rep_empty_access_members_multi')} hint={t('rep_empty_access_members_multi_hint')} />;
 }
 
 /* ─────────────────────────── File Share space ─────────────────────────── */
@@ -344,6 +379,7 @@ function Todo({ r }: { r: Resource }) {
     if (r.owner_issue === 'gone') lines.push({ tone: 'bad', text: t('rep_ar_todo_owner_gone') });
     if (r.owner_issue === 'none') lines.push({ tone: 'warn', text: t('rep_ar_todo_owner_none') });
     if (r.mix.cross > 0) lines.push({ tone: 'warn', text: t('rep_ar_todo_confirm_cross').replace('{n}', count(r.mix.cross, lang)) });
+    if (r.multi > 0) lines.push({ tone: 'warn', text: t('rep_ar_todo_multi').replace('{n}', count(r.multi, lang)) });
     if (r.members === 0) lines.push({ tone: 'muted', text: t('rep_ar_todo_no_members') });
     if (lines.length === 0) lines.push({ tone: 'ok', text: t('rep_ar_todo_none') });
     return <TodoLines lines={lines} />;
@@ -379,7 +415,7 @@ function ResourceTableCard({ resources, filters, patch }: { resources: Resource[
     const scale = Math.max(1, ...resources.map((r) => r.members));
     const legend = MIX.filter((m) => resources.some((r) => r.mix[m.key] > 0));
     const pick = (r: Resource) => {
-        patch({ resource: keyOf(r), state: 'active' });
+        patch({ resource: keyOf(r), ...toState(filters, 'active') });
         requestAnimationFrame(scrollToRows);
     };
 
@@ -430,7 +466,8 @@ function ResourceTableCard({ resources, filters, patch }: { resources: Resource[
                                     const apart = r.members === 0 && used.length > 0 && (i === 0 || shown[i - 1].members > 0);
                                     const picked = filters.resource === keyOf(r);
                                     const row = pickRow(picked, r.members > 0 ? () => (picked ? patch({ resource: null }) : pick(r)) : null);
-                                    const sub = [r.detail, sizeText(t, lang, r.size)].filter((s): s is string => Boolean(s));
+                                    const address = isSocial(filters) ? (r.policy ?? r.detail) : r.detail;
+                                    const sub = [address, sizeText(t, lang, r.size)].filter((s): s is string => Boolean(s));
                                     return (
                                         <tr
                                             key={keyOf(r)}
@@ -447,7 +484,10 @@ function ResourceTableCard({ resources, filters, patch }: { resources: Resource[
                                                         <ResourceHead r={r} />
                                                     </div>
                                                     <div
-                                                        className="text-muted-foreground flex max-w-[16rem] gap-x-3 text-xs"
+                                                        className={cn(
+                                                            'text-muted-foreground flex gap-x-3 text-xs',
+                                                            isSocial(filters) ? 'max-w-[22rem]' : 'max-w-[16rem]',
+                                                        )}
                                                         title={sub.join('\n')}
                                                         translate="no"
                                                     >

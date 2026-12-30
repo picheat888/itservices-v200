@@ -159,7 +159,8 @@ function TabularReportRows({
                         <div className="flex shrink-0 items-center gap-3">
                             {data && (
                                 <span className="text-muted-foreground text-xs tabular-nums">
-                                    {t('rep_rows_count').replace('{n}', formatNumber(data.meta.total, lang))}
+                                    {extras.rowsCount?.({ filters, total: data.meta.total }) ??
+                                        t('rep_rows_count').replace('{n}', formatNumber(data.meta.total, lang))}
                                 </span>
                             )}
                             <span aria-hidden className="bg-border h-5 w-px" />
@@ -357,6 +358,8 @@ export interface TabularReportExtras {
     rowsOnlyFilters?: string[];
     /** A control beside the rows card's heading, for a filter that narrows only the list. */
     rowsLead?: (ctx: { filters: TabularFilters; patch: (next: TabularFilters) => void }) => React.ReactNode;
+    /** The row count at the right of the rows card's heading, when "ทั้งหมด N รายการ" says too little; null = the shared words. */
+    rowsCount?: (ctx: { filters: TabularFilters; total: number }) => React.ReactNode;
     /** A band at the top of the rows card, above its heading (what the list is narrowed to); null draws nothing. */
     rowsHead?: (ctx: { filters: TabularFilters; patch: (next: TabularFilters) => void }) => React.ReactNode;
     beforeTable?: (ctx: { filters: TabularFilters; patch: (next: TabularFilters) => void }) => React.ReactNode;

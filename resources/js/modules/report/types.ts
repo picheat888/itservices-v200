@@ -651,6 +651,10 @@ export interface AccessMembersResource extends AccessResource {
     owner_issue: 'none' | 'gone' | null;
     members: number;
     mix: Record<AccessMemberKind, number>;
+    /** Members who are in another Social / Internet resource too; 0 unless that type is picked. */
+    multi: number;
+    /** A Social / Internet resource's antivirus or GPO policy. */
+    policy: string | null;
     read: number;
     write: number;
     /** A file share's size as typed; 0 = unlimited. */
@@ -661,8 +665,10 @@ export interface AccessMembersResource extends AccessResource {
 export interface AccessMembersBreakdown {
     /** Resources per registry whatever the type filter. */
     types: Record<string, number>;
-    /** The list's active / cross-department / revoked segments. */
-    states: { active: number; cross: number; revoked: number };
+    /** The list's segments, in rows; `multi` = members in more than one Social / Internet resource. */
+    states: { active: number; cross: number; multi: number; revoked: number };
+    /** The people behind `states.multi`. */
+    multi_people: number;
     /** Most to do first. */
     resources: AccessMembersResource[];
     /** The picked resource's review sheet: every active member by name. */

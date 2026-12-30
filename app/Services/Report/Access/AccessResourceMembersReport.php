@@ -4,6 +4,7 @@ namespace App\Services\Report\Access;
 
 use App\Models\Access\AccessMembership;
 use App\Models\Access\FileShare;
+use App\Models\Access\SocialPlatform;
 use App\Models\Employee\Department;
 use App\Models\User;
 use App\Services\Report\Tabular\Options;
@@ -21,6 +22,8 @@ use Illuminate\Support\Collection;
  * "ตรวจสอบสมาชิกและเจ้าของ": each email group, file share and social account with its owner and members,
  * one row per member, for the owner to review; breakdown() feeds the resource table, the File Share
  * space cards and one resource's member review sheet (sheet(), also printed as a PDF).
+ * Social / Internet has no department to compare, so on that type the report points out the people in
+ * more than one resource instead: their antivirus / GPO policies no longer add up to the member counts.
  */
 class AccessResourceMembersReport extends TabularReport
 {
@@ -32,7 +35,7 @@ class AccessResourceMembersReport extends TabularReport
         'cross' => 'rep_ar_todo_cross', 'empty' => 'rep_ar_todo_empty',
     ];
 
-    private const STATE_KEYS = ['active' => 'rep_ar_state_active', 'cross' => 'rep_ar_state_cross', 'revoked' => 'rep_ar_state_revoked'];
+    private const STATE_KEYS = ['active' => 'rep_ar_state_active', 'cross' => 'rep_ar_state_cross', 'multi' => 'rep_ar_state_multi', 'revoked' => 'rep_ar_state_revoked'];
 
     private const SORT_KEYS = [
         'resource' => 'rep_ar_sort_resource', 'employee' => 'rep_ar_sort_employee', 'department' => 'rep_ar_sort_department',
@@ -57,6 +60,9 @@ class AccessResourceMembersReport extends TabularReport
 
     /** @var array<string, Collection<int, AccessMembership>> activeMembers() per filter set, within one request */
     private array $members = [];
+
+    /** @var Collection<int, Collection<int, string>>|null inSeveralSocial(), within one request */
+    private ?Collection $inSeveral = null;
 
     public function key(): string
     {
@@ -141,7 +147,7 @@ class AccessResourceMembersReport extends TabularReport
                 ->when($filters['department_id'] ?? null, fn (Builder $q, $id) => $q->where('department_id', (int) $id))
                 ->when($filters['search'] ?? null, fn (Builder $q, string $search) => SearchTerms::apply($q, $search, ['code', 'name', self::DETAIL_COLUMNS[$type], self::activeMember()]))
                 ->orderBy('code')->get()
-                ->each(fn (Model $r) => $rows->push($this->figuresOf($r, $type)));
+                ->each(fn (Model $r) => $rows->push($this->figuresOf($r, $type, countSeveral: $this->isSocialOnly($filters))));
         }
 
         $todo = $filters['todo'] ?? null;
@@ -160,11 +166,12 @@ class AccessResourceMembersReport extends TabularReport
 
     /**
      * One resource: its owner, its members by where they sit (in its department, another, gone, or
-     * it has no department), Read / Read-Write for a file share, and its size.
+     * it has no department), Read / Read-Write for a file share, and its size. `multi` counts the
+     * members who are in another Social / Internet resource too, when asked.
      *
      * @return array<string, mixed>
      */
-    private function figuresOf(Model $resource, string $type): array
+    private function figuresOf(Model $resource, string $type, bool $countSeveral = false): array
     {
         $ownable = in_array($type, AccessFacts::OWNABLE, true);
         $owner = $ownable ? $resource->getRelationValue('owner') : null;
@@ -178,17 +185,57 @@ class AccessResourceMembersReport extends TabularReport
         }
         $issue = ! $ownable ? null : ($owner === null ? 'none' : ($owner->hasLeft() ? 'gone' : null));
         $members = array_sum($mix);
+        $multi = $countSeveral
+            ? $resource->getRelationValue('memberships')->filter(fn (AccessMembership $m) => $this->inSeveralSocial()->has($m->employee_id))->count()
+            : 0;
 
         return AccessFacts::resource($resource, $type) + [
             'owner' => $owner ? AccessFacts::person($owner) : null,
             'owner_issue' => $issue,
             'members' => $members,
             'mix' => $mix,
+            'multi' => $multi,
+            'policy' => $resource instanceof SocialPlatform ? ($resource->policy ?: null) : null,
             'read' => $levels['Read'],
             'write' => $levels['Write'],
             'size' => $resource instanceof FileShare && $resource->size !== null ? ['value' => (int) $resource->size, 'unit' => $resource->size_unit] : null,
-            'rank' => $mix['gone'] * 1000 + ($issue ? 100 : 0) + $mix['cross'] * 10 - ($members ? 0 : 1),
+            'rank' => $mix['gone'] * 1000 + ($issue ? 100 : 0) + ($mix['cross'] + $multi) * 10 - ($members ? 0 : 1),
         ];
+    }
+
+    /** @param  array<string, mixed>  $filters */
+    private function isSocialOnly(array $filters): bool
+    {
+        return ($filters['type'] ?? null) === 'social_platform';
+    }
+
+    /**
+     * The people who are active members of more than one Social / Internet resource, whatever the
+     * page's filters: employee id → the codes by resource id.
+     *
+     * @return Collection<int, Collection<int, string>>
+     */
+    private function inSeveralSocial(): Collection
+    {
+        $active = fn () => AccessMembership::query()->where('resource_type', 'social_platform')->whereNull('revoked_at');
+
+        return $this->inSeveral ??= $active()
+            ->join('social_platforms', 'social_platforms.id', '=', 'access_memberships.resource_id')
+            ->whereIn('employee_id', $active()->select('employee_id')->groupBy('employee_id')->havingRaw('COUNT(DISTINCT resource_id) > 1'))
+            ->orderBy('social_platforms.code')
+            ->get(['employee_id', 'resource_id', 'social_platforms.code'])
+            ->groupBy('employee_id')
+            ->map(fn (Collection $rows) => $rows->pluck('code', 'resource_id'));
+    }
+
+    /** The codes of the other Social / Internet resources an active member is in ("SM-0002, SM-0008"); null when none. */
+    private function otherSocial(AccessMembership $m): ?string
+    {
+        if ($m->resource_type !== 'social_platform' || $m->revoked_at !== null) {
+            return null;
+        }
+
+        return $this->inSeveralSocial()->get($m->employee_id)?->except($m->resource_id)->implode(', ');
     }
 
     /** Where a member sits next to the resource: gone (has left), open (no department to compare), in its department, or across. */
@@ -234,11 +281,19 @@ class AccessResourceMembersReport extends TabularReport
             ->with(['employee.department', 'grantedBy:id,name,employee_id', 'grantedBy.employee:id,first_name_th,last_name_th', 'revokedBy:id,name,employee_id', 'revokedBy.employee:id,first_name_th,last_name_th'])
             ->when($state !== 'revoked', fn (Builder $q) => $q->whereNull('access_memberships.revoked_at'))
             ->when($state === 'revoked', fn (Builder $q) => $q->whereNotNull('access_memberships.revoked_at'))
-            ->when($state === 'cross', fn (Builder $q) => $q->whereIn('access_memberships.id', $this->crossIds($filters)));
+            ->when($state === 'cross', fn (Builder $q) => $q->whereIn('access_memberships.id', $this->crossIds($filters)))
+            ->when($state === 'multi', fn (Builder $q) => $q->where('access_memberships.resource_type', 'social_platform')
+                ->whereIn('access_memberships.employee_id', $this->inSeveralSocial()->keys()));
 
         $byName = AccessFacts::orderByHolder(...);
 
-        return match ($filters['sort'] ?? 'resource') {
+        $sort = $filters['sort'] ?? 'resource';
+        if ($state === 'multi' && $sort === 'employee') {
+            // One person's rows together, the latest grant last
+            return $byName($query)->orderBy('access_memberships.employee_id')->orderBy('access_memberships.granted_at')->orderBy('access_memberships.id');
+        }
+
+        return match ($sort) {
             'employee' => $byName($query)->orderBy('access_memberships.resource_type')->orderBy('access_memberships.resource_id'),
             'department' => $byName($query->orderBy(Department::query()->select('name')->whereColumn('departments.id', 'employees.department_id'))),
             'newest' => $query->orderByDesc('access_memberships.granted_at')->orderByDesc('access_memberships.id'),
@@ -277,6 +332,7 @@ class AccessResourceMembersReport extends TabularReport
         return [
             'level' => 'Read = อ่านอย่างเดียว, Read/Write = อ่านและเขียน (ระดับของ File Share), สมาชิก = สิทธิ์ที่ไม่มีระดับ เช่นสมาชิก Email Group',
             'status' => 'ถอนแล้ว = ถอนสิทธิ์แล้ว, ผู้ลาออกยังถือ = ยังไม่ถอนและผู้ถือลาออกโดยพ้นวันทำงานวันสุดท้ายแล้วหรือไม่ได้บันทึกวันสุดท้าย, ใช้งาน (ข้ามแผนก) = แผนกผู้ถือต่างจากแผนกของ Resource (เฉพาะ Email Group และ File Share), ใช้งาน = กรณีอื่น',
+            'other_resources' => 'รหัสของ Social / Internet รายการอื่นที่พนักงานคนนี้เป็นสมาชิกอยู่ด้วย ว่าง = อยู่ Resource เดียว ถอนแล้ว หรือเป็น Resource ประเภทอื่น',
             'left_days' => 'จำนวนวันจากวันทำงานวันสุดท้ายถึงวันที่ส่งออก ว่าง = ยังไม่ลาออก หรือไม่ได้บันทึกวันสุดท้าย',
             'resource_detail' => 'ที่อยู่ของ Resource: Email Group = อีเมลกลุ่ม, File Share = Path, Social / Internet = URL, Software = ยี่ห้อผู้ผลิต',
             'revoked_by' => 'ชื่อบัญชีผู้ใช้ที่กดถอนสิทธิ์ ว่าง = ยังไม่ถอน',
@@ -313,6 +369,8 @@ class AccessResourceMembersReport extends TabularReport
             ReportColumn::dateTime('granted_at', 'วันที่ให้', fn (AccessMembership $m) => $m->granted_at)->labelKey('rep_c_ac_granted_at'),
             ReportColumn::person('granted_by', 'ผู้ให้', fn (AccessMembership $m) => $m->grantedBy)->labelKey('rep_c_ac_granted_by'),
             ReportColumn::enum('status', 'สถานะ', fn (AccessMembership $m) => $this->status($m), self::STATUS_KEYS, self::STATUS_TH),
+            ReportColumn::text('other_resources', 'Resource อื่นที่อยู่ด้วย', fn (AccessMembership $m) => $this->otherSocial($m))
+                ->labelKey('rep_c_ar_other_resources')->hiddenByDefault(),
             ReportColumn::number('left_days', 'ลาออกมาแล้ว (วัน)', fn (AccessMembership $m) => $m->employee?->hasLeft() ? AccessFacts::daysOut($m->employee) : null)
                 ->labelKey('rep_c_ac_left_days')->hiddenByDefault(),
             ReportColumn::dateTime('revoked_at', 'วันที่ถอน', fn (AccessMembership $m) => $m->revoked_at)->labelKey('rep_c_ac_revoked_at')->hiddenByDefault(),
@@ -352,7 +410,7 @@ class AccessResourceMembersReport extends TabularReport
         $sum = fn (string $part) => $resources->sum(fn (array $r) => $r['mix'][$part]);
         $byType = $resources->countBy('type');
         $total = $resources->sum('members');
-        $socialOnly = ($filters['type'] ?? null) === 'social_platform';
+        $socialOnly = $this->isSocialOnly($filters);
         $ownable = $resources->whereIn('type', AccessFacts::OWNABLE);
 
         return [
@@ -360,14 +418,12 @@ class AccessResourceMembersReport extends TabularReport
                 'key' => $type, 'label_key' => AccessFacts::TYPE_KEYS[$type], 'short_key' => AccessFacts::TYPE_SHORT_KEYS[$type], 'tone' => AccessFacts::TYPE_TONES[$type], 'value' => (int) $byType->get($type, 0),
             ], ($filters['type'] ?? null) ? [$filters['type']] : self::TYPES)),
             ReportSummary::make('ar_members', 'สมาชิกทั้งหมด', $total)->withNote([
-                'label_key' => 'rep_n_ar_members',
+                'label_key' => $socialOnly ? 'rep_n_ar_members_people' : 'rep_n_ar_members',
                 'values' => ['people' => $members->pluck('employee_id')->unique()->count()],
             ]),
-            ReportSummary::make('ar_cross', 'สมาชิกข้ามแผนก', $socialOnly ? null : $sum('cross'))
+            $socialOnly ? $this->multiTile($resources, $members) : ReportSummary::make('ar_cross', 'สมาชิกข้ามแผนก', $sum('cross'))
                 ->withShareOf($resources->sum(fn (array $r) => $r['mix']['in_dept'] + $r['mix']['cross']))
-                ->withNote($socialOnly
-                    ? ['label_key' => 'rep_n_ar_cross_social']
-                    : ['label_key' => $sum('cross') > 0 ? 'rep_n_ar_cross' : 'rep_n_ar_cross_none', 'values' => ['n' => $resources->filter(fn (array $r) => $r['mix']['cross'] > 0)->count()]]),
+                ->withNote(['label_key' => $sum('cross') > 0 ? 'rep_n_ar_cross' : 'rep_n_ar_cross_none', 'values' => ['n' => $resources->filter(fn (array $r) => $r['mix']['cross'] > 0)->count()]]),
             ReportSummary::make('ar_leavers', 'ผู้ลาออกยังเป็นสมาชิก', $sum('gone'))->withAttention('red')->withNote([
                 'label_key' => $sum('gone') > 0 ? 'rep_n_ar_leavers' : 'rep_n_ar_leavers_none',
                 'values' => ['n' => $resources->filter(fn (array $r) => $r['mix']['gone'] > 0)->count()],
@@ -377,6 +433,37 @@ class AccessResourceMembersReport extends TabularReport
                 ['key' => 'gone', 'label_key' => 'rep_ac_care_owner_gone', 'short_key' => 'rep_ac_care_owner_gone_short', 'tone' => 'soft-red', 'value' => $ownable->where('owner_issue', 'gone')->count()],
             ]),
         ];
+    }
+
+    /**
+     * The people in more than one Social / Internet resource, in place of the cross-department tile.
+     *
+     * @param  Collection<int, array<string, mixed>>  $resources
+     * @param  Collection<int, AccessMembership>  $members
+     */
+    private function multiTile(Collection $resources, Collection $members): ReportSummary
+    {
+        $people = $this->peopleInSeveral($members);
+
+        return ReportSummary::make('ar_multi', 'อยู่หลาย Resource', $people)->withAttention('amber')->withNote([
+            'label_key' => $people > 0 ? 'rep_n_ar_multi' : 'rep_n_ar_multi_none',
+            'values' => ['n' => $resources->where('multi', '>', 0)->count()],
+        ]);
+    }
+
+    /** @param  Collection<int, AccessMembership>  $members  active members */
+    private function peopleInSeveral(Collection $members): int
+    {
+        return $this->inSeveralRows($members)->unique('employee_id')->count();
+    }
+
+    /**
+     * @param  Collection<int, AccessMembership>  $members  active members
+     * @return Collection<int, AccessMembership>
+     */
+    private function inSeveralRows(Collection $members): Collection
+    {
+        return $members->filter(fn (AccessMembership $m) => $m->resource_type === 'social_platform' && $this->inSeveralSocial()->has($m->employee_id));
     }
 
     /**
@@ -395,7 +482,11 @@ class AccessResourceMembersReport extends TabularReport
 
         return [
             'types' => collect(self::TYPES)->mapWithKeys(fn (string $t) => [$t => $everyType->where('type', $t)->count()])->all(),
-            'states' => ['active' => $members->count(), 'cross' => $members->where('kind', 'cross')->count(), 'revoked' => $revoked],
+            'states' => [
+                'active' => $members->count(), 'cross' => $members->where('kind', 'cross')->count(),
+                'multi' => $this->inSeveralRows($members)->count(), 'revoked' => $revoked,
+            ],
+            'multi_people' => $this->peopleInSeveral($members),
             'resources' => $resources->map(fn (array $r) => collect($r)->except('rank')->all())->all(),
             // Only while the picked resource is still among the filtered ones; the page clears a stale pick.
             'sheet' => $resources->contains(fn (array $r) => "{$r['type']}:{$r['id']}" === ($filters['resource'] ?? null)) ? $this->sheet($filters) : null,
@@ -437,7 +528,7 @@ class AccessResourceMembersReport extends TabularReport
     }
 
     /**
-     * The resource table and the space by department as sheets.
+     * The resource table and the space by department as sheets; Social / Internet alone has no space.
      *
      * @param  array<string, mixed>  $filters
      * @return list<array{title: string, headings: list<string>, rows: list<list<string|int|float|null>>}>
@@ -450,12 +541,12 @@ class AccessResourceMembersReport extends TabularReport
         $shares = $resources->where('type', 'file_share')->filter(fn (array $r) => $r['size'] !== null);
         $gb = fn (array $r) => $r['size']['value'] * (self::TO_GB[$r['size']['unit']] ?? 0);
 
-        return [
+        $sections = [
             [
                 'title' => 'Resource',
-                'headings' => ['ประเภท', 'รหัส', 'ชื่อ', 'อีเมล / Path / URL', 'แผนก', 'เจ้าของ', 'สมาชิก', 'ในแผนก', 'ข้ามแผนก', 'ผู้ลาออก', 'Read', 'Read/Write', 'ขนาด'],
+                'headings' => ['ประเภท', 'รหัส', 'ชื่อ', 'อีเมล / Path / URL', 'Policy', 'แผนก', 'เจ้าของ', 'สมาชิก', 'ในแผนก', 'ข้ามแผนก', 'ผู้ลาออก', 'Read', 'Read/Write', 'ขนาด'],
                 'rows' => $resources->map(fn (array $r) => [
-                    AccessFacts::TYPE_TH[$r['type']], $r['code'], $r['name'], $r['detail'], $name($r['department']),
+                    AccessFacts::TYPE_TH[$r['type']], $r['code'], $r['name'], $r['detail'], $r['policy'], $name($r['department']),
                     $r['owner'] ? "{$name($r['owner'])} ({$r['owner']['code']})" : ($r['owner_issue'] === 'none' ? 'ไม่มีเจ้าของ' : null),
                     $r['members'], $r['mix']['in_dept'], $r['mix']['cross'], $r['mix']['gone'],
                     $r['type'] === 'file_share' ? $r['read'] : null, $r['type'] === 'file_share' ? $r['write'] : null, $size($r['size']),
@@ -472,5 +563,7 @@ class AccessResourceMembersReport extends TabularReport
                     ])->values()->all(),
             ],
         ];
+
+        return $this->isSocialOnly($filters) ? [$sections[0]] : $sections;
     }
 }

@@ -62,7 +62,7 @@ export function ResourceCell({ row, withType = false }: { row: AccessRow; withTy
             </div>
             <div className="text-muted-foreground flex max-w-[16rem] gap-x-3 text-xs" title={sub.join('\n')} translate="no">
                 {sub.map((part) => (
-                    <span key={part} className="truncate">
+                    <span key={part} className={part === row.resource_code ? 'shrink-0' : 'truncate'}>
                         {part}
                     </span>
                 ))}
@@ -127,6 +127,22 @@ export function StatusCell({ row }: { row: AccessRow }) {
         default:
             return <None />;
     }
+}
+
+/** The status, with the other Social / Internet resources the member is in under it. */
+export function SocialStatusCell({ row }: { row: AccessRow }) {
+    const t = useT();
+    const others = str(row.other_resources);
+    return (
+        <div>
+            <StatusCell row={row} />
+            {others && (
+                <div className="mt-0.5 text-xs whitespace-nowrap text-amber-700 dark:text-amber-300">
+                    {t('rep_ar_also_in').replace('{codes}', others)}
+                </div>
+            )}
+        </div>
+    );
 }
 
 /** The department column with "→ ของ <dept>" under a cross-department holder's own department. */

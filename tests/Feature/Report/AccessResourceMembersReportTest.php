@@ -171,8 +171,94 @@ class AccessResourceMembersReportTest extends TestCase
         $this->assertSame(['none' => 1, 'gone' => 1], array_column($summary['ar_owner']['split'], 'value', 'key'));
 
         $social = collect($this->actingAs($this->userWith())->getJson('/api/reports/tabular/access.resource_members/rows?type=social_platform')->json('summary'))->keyBy('key');
-        $this->assertNull($social['ar_cross']['value']);
-        $this->assertSame('rep_n_ar_cross_social', $social['ar_cross']['note']['label_key']);
+        $this->assertFalse($social->has('ar_cross'));
+        $this->assertSame(0, $social['ar_multi']['value']);
+        $this->assertSame('rep_n_ar_multi_none', $social['ar_multi']['note']['label_key']);
+        $this->assertSame('rep_n_ar_members_people', $social['ar_members']['note']['label_key']);
+    }
+
+    /**
+     * EMP-A in three social resources, EMP-B in two, EMP-D in one with a second one revoked.
+     *
+     * @return array<string, int>
+     */
+    private function seedSeveralSocial(): array
+    {
+        $this->set['sp2'] = SocialPlatform::create(['code' => 'SM-0002', 'name' => 'Facebook', 'url' => 'facebook.com', 'policy' => 'Allow Facebook Policy']);
+        $this->set['sp3'] = SocialPlatform::create(['code' => 'SM-0003', 'name' => 'YouTube', 'url' => 'youtube.com']);
+        $grant = fn (string $resource, string $code, string $at, array $extra = []) => AccessMembership::create([
+            'resource_type' => 'social_platform', 'resource_id' => $this->set[$resource]->getKey(),
+            'employee_id' => Employee::where('code', $code)->value('id'), 'granted_at' => $at, ...$extra,
+        ])->id;
+
+        return [
+            'a1' => $this->grants['m5']->id,
+            'a3' => $grant('sp3', 'EMP-A', '2026-05-02 09:00'),
+            'a2' => $grant('sp2', 'EMP-A', '2026-05-03 09:00'),
+            'b2' => $grant('sp2', 'EMP-B', '2026-05-04 09:00'),
+            'b1' => $grant('sp1', 'EMP-B', '2026-05-05 09:00'),
+            'd1' => $grant('sp1', 'EMP-D', '2026-05-06 09:00'),
+            'd2' => $grant('sp2', 'EMP-D', '2026-05-06 09:00', ['revoked_at' => '2026-06-01 09:00']),
+        ];
+    }
+
+    public function test_social_lists_the_people_in_several_resources_by_person_oldest_grant_first(): void
+    {
+        $id = $this->seedSeveralSocial();
+        $social = '?type=social_platform';
+
+        $this->assertSame(
+            [$id['a1'], $id['a3'], $id['a2'], $id['b2'], $id['b1']],
+            $this->rowIds($social.'&state=multi&sort=employee'),
+        );
+        $this->assertSame([$id['d2']], $this->rowIds($social.'&state=revoked'));
+
+        $rows = collect($this->actingAs($this->userWith())->getJson('/api/reports/tabular/access.resource_members/rows'.$social)->json('data'))->keyBy('id');
+        $this->assertSame('SM-0002, SM-0003', $rows[$id['a1']]['other_resources']);
+        $this->assertSame('SM-0001', $rows[$id['b2']]['other_resources']);
+        // The second resource was revoked, so this person is in one only.
+        $this->assertNull($rows[$id['d1']]['other_resources']);
+    }
+
+    public function test_social_counts_people_in_several_resources_on_the_tile_and_each_resource(): void
+    {
+        $this->seedSeveralSocial();
+        $user = $this->userWith();
+
+        $tile = collect($this->actingAs($user)->getJson('/api/reports/tabular/access.resource_members/rows?type=social_platform')->json('summary'))->firstWhere('key', 'ar_multi');
+        $this->assertSame(2, $tile['value']);
+        $this->assertSame('amber', $tile['attention']);
+        $this->assertSame(['label_key' => 'rep_n_ar_multi', 'values' => ['n' => 3]], $tile['note']);
+
+        $data = $this->actingAs($user)->getJson('/api/reports/access/resource-members/breakdown?type=social_platform')->json('data');
+        $this->assertSame(['active' => 6, 'cross' => 0, 'multi' => 5, 'revoked' => 1], $data['states']);
+        $this->assertSame(2, $data['multi_people']);
+        $this->assertSame(['SM-0001' => 2, 'SM-0002' => 2, 'SM-0003' => 1], array_column($data['resources'], 'multi', 'code'));
+        $this->assertSame('Allow Facebook Policy', collect($data['resources'])->firstWhere('code', 'SM-0002')['policy']);
+    }
+
+    /** A search narrows whose rows show, never whether the person is in several resources. */
+    public function test_a_search_keeps_the_other_resources_it_leaves_out(): void
+    {
+        $id = $this->seedSeveralSocial();
+
+        $rows = $this->actingAs($this->userWith())->getJson('/api/reports/tabular/access.resource_members/rows?type=social_platform&state=multi&search=YouTube')->json('data');
+        $this->assertSame([$id['a3']], array_column($rows, 'id'));
+        $this->assertSame('SM-0001, SM-0002', $rows[0]['other_resources']);
+    }
+
+    public function test_the_other_types_keep_their_cross_department_view(): void
+    {
+        $this->seedSeveralSocial();
+        $user = $this->userWith();
+
+        $data = $this->actingAs($user)->getJson('/api/reports/access/resource-members/breakdown')->json('data');
+        $this->assertSame([0], array_values(array_unique(array_column($data['resources'], 'multi'))));
+        $summary = $this->actingAs($user)->getJson('/api/reports/tabular/access.resource_members/rows')->json('summary');
+        $this->assertSame(['ar_resources', 'ar_members', 'ar_cross', 'ar_leavers', 'ar_owner'], array_column($summary, 'key'));
+        // Email and file rows never name other resources.
+        $rows = $this->actingAs($user)->getJson('/api/reports/tabular/access.resource_members/rows?type=email_group')->json('data');
+        $this->assertSame([null], array_values(array_unique(array_column($rows, 'other_resources'))));
     }
 
     public function test_a_type_filter_splits_the_resource_tile_by_that_type_only(): void
@@ -188,7 +274,7 @@ class AccessResourceMembersReportTest extends TestCase
         $data = $this->actingAs($this->userWith())->getJson('/api/reports/access/resource-members/breakdown')->assertOk()->json('data');
 
         $this->assertSame(['email_group' => 1, 'file_share' => 3, 'social_platform' => 1], $data['types']);
-        $this->assertSame(['active' => 5, 'cross' => 1, 'revoked' => 1], $data['states']);
+        $this->assertSame(['active' => 5, 'cross' => 1, 'multi' => 0, 'revoked' => 1], $data['states']);
         $this->assertSame(['FS-0001', 'FS-0002', 'MG-0001', 'SM-0001', 'FS-0003'], array_column($data['resources'], 'code'));
 
         $fs1 = $data['resources'][0];
@@ -258,6 +344,22 @@ class AccessResourceMembersReportTest extends TestCase
         $space = collect($sections[1]['rows'])->keyBy(0);
         $this->assertEquals(['ฝ่ายควบคุมคุณภาพ', 2, 500, 1], $space['ฝ่ายควบคุมคุณภาพ']);
         $this->assertEquals(['ฝ่ายผลิต', 1, 1024, 0], $space['ฝ่ายผลิต']);
+    }
+
+    public function test_the_social_file_names_the_policy_and_leaves_out_the_file_share_space(): void
+    {
+        $this->seedSeveralSocial();
+        $report = app(AccessResourceMembersReport::class);
+        $sections = $report->exportSections($this->userWith(), $report->resolveFilters(['type' => 'social_platform']));
+
+        $this->assertSame(['Resource'], array_column($sections, 'title'));
+        $this->assertSame('Policy', $sections[0]['headings'][4]);
+        $this->assertSame('Allow Facebook Policy', collect($sections[0]['rows'])->firstWhere(1, 'SM-0002')[4]);
+        $this->assertCount(count($sections[0]['headings']), $sections[0]['rows'][0]);
+
+        $columns = fn (array $list) => array_column(array_map(fn ($c) => ['key' => $c->key], $list), 'key');
+        $this->assertContains('other_resources', $columns($report->sheetColumns()));
+        $this->assertContains('other_resources', $columns($report->exportColumns()));
     }
 
     public function test_a_picked_resource_the_filters_leave_out_has_no_sheet(): void
