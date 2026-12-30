@@ -2403,7 +2403,7 @@ export const report: Dict = {
         'จำนวนสมาชิกที่ยังไม่ถอนของผู้ลาออกที่พ้นวันทำงานวันสุดท้ายแล้ว ตอนนี้ บรรทัดล่างคือจำนวน Resource ที่ยังมีคนกลุ่มนี้',
     rep_info_access_resource_members_ar_owner: 'จำนวน Email Group และ File Share ที่ไม่มีเจ้าของ หรือเจ้าของลาออกแล้ว ตอนนี้',
     rep_info_access_software_licenses_sl_software:
-        'จำนวนซอฟต์แวร์ในทะเบียนตามตัวกรอง แยกตามประเภท License ซื้อขาด รายเดือน/รายปี ฟรี และ Open Source ตัวที่ไม่ระบุประเภทไม่อยู่ในส่วนแยก',
+        'จำนวนซอฟต์แวร์ในทะเบียนตามตัวกรอง แยกตามประเภท License ซื้อขาด รายเดือน/ปี ฟรี และ Open Source ตัวที่ไม่ระบุประเภทไม่อยู่ในส่วนแยก',
     rep_info_access_software_licenses_sl_bought:
         'จำนวน License รวมของซอฟต์แวร์ที่กำหนดจำนวนไว้ แยกเป็นผู้ที่ยังทำงาน ผู้ลาออกที่ยังถือ และที่ยังว่าง ตอนนี้',
     rep_info_access_software_licenses_sl_used:

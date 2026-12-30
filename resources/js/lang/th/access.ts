@@ -76,7 +76,7 @@ export const access: Dict = {
     access_seats_over: 'ใช้เกินจำนวน License',
     access_notes: 'หมายเหตุ',
     access_lic_perpetual: 'ซื้อขาด',
-    access_lic_subscription: 'รายเดือน/รายปี',
+    access_lic_subscription: 'รายเดือน/ปี',
     access_lic_free: 'ฟรี',
     access_lic_open_source: 'โอเพนซอร์ส',
     access_logo_err_type: 'รองรับเฉพาะไฟล์ PNG, JPG หรือ WebP',
