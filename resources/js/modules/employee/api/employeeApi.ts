@@ -40,6 +40,7 @@ export interface EmployeeHeldAsset {
     id: number;
     asset_code: string;
     tag: string | null;
+    brand: string | null;
     model: string | null;
     model_photo_url?: string | null;
     type: string | null;

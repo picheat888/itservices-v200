@@ -26,7 +26,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { useUiStore } from '@/stores/ui';
 import { Check, Copy, Folder, Globe, Laptop, Mail, Package, Tag, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { EmployeeHeldAsset, EmployeeRequestedTicket, EmployeeServiceRequest } from '../api/employeeApi';
-import { HELD_STATUS_META } from '../lib/held-assets';
+import { HELD_STATUS_META, heldAssetName } from '../lib/held-assets';
 
 const TICKET_STATUSES: TicketStatus[] = ['open', 'in_progress', 'completed', 'canceled'];
 
@@ -232,7 +232,7 @@ export function AssetsPane({ assets, lang, loading, empty }: { assets: EmployeeH
     const fmt = useDateFormat();
     const dateWidth = useDateColumnWidth();
     const sorted = useRowSort(assets, {
-        device: (a) => a.model ?? a.asset_code,
+        device: (a) => heldAssetName(a).full,
         tag: (a) => a.tag,
         serial: (a) => a.serial ?? a.asset_code,
         received: (a) => a.owned_since,
@@ -252,12 +252,13 @@ export function AssetsPane({ assets, lang, loading, empty }: { assets: EmployeeH
             render: (a) => {
                 const meta = HELD_STATUS_META[a.status] ?? null;
                 const type = localPair(a.type, a.type_th, lang) ?? '—';
+                const name = heldAssetName(a);
                 return (
                     <div className="flex min-w-0 items-center gap-2.5">
                         <ModelPhoto
                             size={32}
                             src={a.model_photo_url}
-                            alt={a.model ?? a.asset_code}
+                            alt={name.full}
                             fallback={
                                 <div className="bg-accent text-muted-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
                                     <Laptop className="h-4 w-4" />
@@ -265,7 +266,10 @@ export function AssetsPane({ assets, lang, loading, empty }: { assets: EmployeeH
                             }
                         />
                         <div className="min-w-0">
-                            <div className="truncate text-xs font-medium">{a.model ?? a.asset_code}</div>
+                            <div className="truncate text-xs font-medium" title={name.full}>
+                                {name.brand && <span className="text-muted-foreground">{name.brand} </span>}
+                                {name.model}
+                            </div>
                             {/* Type, then the status with its dot */}
                             <div className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-[11px] font-medium">
                                 <span>{type}</span>

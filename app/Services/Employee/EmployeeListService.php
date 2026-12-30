@@ -82,7 +82,7 @@ class EmployeeListService
     public function assets(Employee $employee): Collection
     {
         return Asset::query()
-            ->with(['category', 'model'])
+            ->with(['category', 'brand', 'model'])
             ->where('owner_employee_id', $employee->id)
             ->orderByDesc('owned_since')
             ->get()
@@ -90,6 +90,7 @@ class EmployeeListService
                 'id' => $a->id,
                 'asset_code' => $a->asset_code,
                 'tag' => $a->tag,
+                'brand' => $a->brand?->name,
                 'model' => $a->model?->name,
                 'model_photo_url' => $a->model?->photo_url,
                 'type' => $a->category?->name,

@@ -681,13 +681,14 @@ class EmployeeApiTest extends TestCase
         $viewer = User::factory()->create(['role' => 'user']);
         RolePermission::create(['role_id' => $viewer->role_id, 'permission' => 'employees.view', 'allowed' => true]);
         $emp = Employee::create(['first_name' => 'Holder', 'last_name' => 'Person']);
-        Asset::factory()->create(['status' => 'deployed', 'owner_employee_id' => $emp->id, 'tag' => 'NB-1']);
+        $asset = Asset::factory()->create(['status' => 'deployed', 'owner_employee_id' => $emp->id, 'tag' => 'NB-1']);
 
         $this->actingAs($viewer);
         $this->getJson("/api/employees/{$emp->id}/assets")
             ->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.tag', 'NB-1');
+            ->assertJsonPath('data.0.tag', 'NB-1')
+            ->assertJsonPath('data.0.brand', $asset->brand->name);
     }
 
     /** Listing an employee's held assets requires employees.view. */

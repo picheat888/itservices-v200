@@ -22,7 +22,7 @@ import { AlertTriangle, Box, Laptop, Loader2, Tag, UserMinus } from 'lucide-reac
 import { useEffect, useState } from 'react';
 import type { EmployeeHeldAsset } from '../api/employeeApi';
 import { useEmployeeAssets, useEmployeeMutations } from '../hooks/use-employees';
-import { HELD_STATUS_META } from '../lib/held-assets';
+import { HELD_STATUS_META, heldAssetName } from '../lib/held-assets';
 
 /** Equipment rows shown at once. The panel holds this many so paging never resizes the dialog. */
 const ASSETS_PER_PAGE = 4;
@@ -302,15 +302,19 @@ function HeldAssetsList({ assets, loading, failed, lang }: { assets: EmployeeHel
             {assets.map((a) => {
                 const meta = HELD_STATUS_META[a.status] ?? null;
                 const type = localPair(a.type, a.type_th, lang) ?? '—';
+                const name = heldAssetName(a);
                 return (
                     <div key={a.id} className="flex h-16 items-center gap-3 px-3">
                         <div className="bg-accent text-muted-foreground flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
                             <Laptop className="h-4 w-4" />
                         </div>
-                        {/* Model over serial, type and status over the asset tag */}
+                        {/* Brand and model over serial, type and status over the asset tag */}
                         <div className="min-w-0 flex-1">
                             <div className="flex items-baseline gap-2">
-                                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{a.model ?? a.asset_code}</span>
+                                <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={name.full}>
+                                    {name.brand && <span className="text-muted-foreground font-medium">{name.brand} </span>}
+                                    {name.model}
+                                </span>
                                 <span className="text-muted-foreground shrink-0 text-xs">{a.serial ?? a.asset_code}</span>
                             </div>
                             <div className="mt-0.5 flex items-center gap-2">
